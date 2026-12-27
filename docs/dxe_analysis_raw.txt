@@ -1,0 +1,743 @@
+
+==================== ClockDxe (NP05J) vs pagani/ClockDxe.efi ====================
+  Functions: NP05J=358, pagani=365, string-matched=62
+  High-similarity diff functions: 12
+  [sim=0.994] NP05J func=0x5dfc (foff=0x5dfc, 168 insns) | anchor='DALSYS_LOGEVENT_FATAL_ERROR: Unable to allocate %lu bytes for detected'
+     REPLACE:
+       NP05J: 0x6038(0x6038): add x1, x1, #0xb94 [0x912e5021]
+       REF  : 0x6064: add x1, x1, #0x14 [0x91005021]
+  [sim=0.992] NP05J func=0x2390 (foff=0x2390, 133 insns) | anchor='(Length - 1) <= (0xFFFFFFFFFFFFFFFFULL - (UINTN)DestinationBuffer)'
+     REPLACE:
+       NP05J: 0x23dc(0x23dc): add x2, x2, #0x9f5 [0x9127d442]
+       REF  : 0x23dc: add x2, x2, #0x1d [0x91007442]
+  [sim=0.982] NP05J func=0xb9e4 (foff=0xb9e4, 114 insns) | anchor='aop_apps'
+     REPLACE:
+       NP05J: 0xba80(0xba80): add x10, x10, #0xb9c [0x912e714a]
+       REF  : 0xbee4: add x10, x10, #0 [0x9100014a]
+     REPLACE:
+       NP05J: 0xba90(0xba90): add x11, x11, #0xbac [0x912eb16b]
+       REF  : 0xbef4: add x11, x11, #0x10 [0x9100416b]
+  [sim=0.971] NP05J func=0x39ec (foff=0x39ec, 35 insns) | anchor='!EFI_ERROR (status)'
+     REPLACE:
+       NP05J: 0x3a4c(0x3a4c): ldr x8, [x8, #0x40] [0xf9402108]
+       REF  : 0x3a4c: ldr x8, [x8, #0x6b0] [0xf9435908]
+  [sim=0.967] NP05J func=0x3ae0 (foff=0x3ae0, 60 insns) | anchor='pszFmt'
+     REPLACE:
+       NP05J: 0x3b20(0x3b20): ldr x8, [x21, #0x48] [0xf94026a8]
+       REF  : 0x3b20: ldr x8, [x21, #0x6b8] [0xf9435ea8]
+     REPLACE:
+       NP05J: 0x3b70(0x3b70): ldr x8, [x21, #0x48] [0xf94026a8]
+       REF  : 0x3b70: ldr x8, [x21, #0x6b8] [0xf9435ea8]
+  [sim=0.945] NP05J func=0x2e70 (foff=0x2e70, 55 insns) | anchor='TableGuid != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x2ef4(0x2ef4): add x0, x0, #0x15 [0x91005400]
+       REF  : 0x2ef4: add x0, x0, #0x63d [0x9118f400]
+     REPLACE:
+       NP05J: 0x2efc(0x2efc): add x2, x2, #0x1f [0x91007c42]
+       REF  : 0x2efc: add x2, x2, #0x647 [0x91191c42]
+     REPLACE:
+       NP05J: 0x2f10(0x2f10): add x0, x0, #0x15 [0x91005400]
+       REF  : 0x2f10: add x0, x0, #0x63d [0x9118f400]
+  [sim=0.943] NP05J func=0x31f0 (foff=0x31f0, 35 insns) | anchor='mHobList != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x3200(0x3200): ldr x0, [x19, #0x28] [0xf9401660]
+       REF  : 0x3200: ldr x0, [x19, #0x698] [0xf9434e60]
+     REPLACE:
+       NP05J: 0x324c(0x324c): ldr x0, [x19, #0x28] [0xf9401660]
+       REF  : 0x324c: ldr x0, [x19, #0x698] [0xf9434e60]
+  [sim=0.938] NP05J func=0x2e28 (foff=0x2e28, 16 insns) | anchor='gRT != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x2e5c(0x2e5c): add x2, x2, #1 [0x91000442]
+       REF  : 0x2e5c: add x2, x2, #0x629 [0x9118a442]
+  [sim=0.889] NP05J func=0x3d58 (foff=0x3d58, 54 insns) | anchor='Locate DTBExtnProtocol failed: %r'
+     REPLACE:
+       NP05J: 0x3d68(0x3d68): ldr x8, [x19, #0x70] [0xf9403a68]
+       REF  : 0x3d68: ldr x8, [x19, #0x6e0] [0xf9437268]
+     REPLACE:
+       NP05J: 0x3dac(0x3dac): str xzr, [x19, #0x70] [0xf9003a7f]
+       REF  : 0x3dac: str xzr, [x19, #0x6e0] [0xf903727f]
+     REPLACE:
+       NP05J: 0x3dc4(0x3dc4): ldr x8, [x8, #0x70] [0xf9403908]
+       REF  : 0x3dc4: ldr x8, [x8, #0x6e0] [0xf9437108]
+     REPLACE:
+       NP05J: 0x3de0(0x3de0): ldr x8, [x8, #0x70] [0xf9403908]
+       REF  : 0x3de0: ldr x8, [x8, #0x6e0] [0xf9437108]
+     REPLACE:
+       NP05J: 0x3dfc(0x3dfc): ldr x8, [x8, #0x70] [0xf9403908]
+       REF  : 0x3dfc: ldr x8, [x8, #0x6e0] [0xf9437108]
+     REPLACE:
+       NP05J: 0x3e18(0x3e18): ldr x8, [x8, #0x70] [0xf9403908]
+       REF  : 0x3e18: ldr x8, [x8, #0x6e0] [0xf9437108]
+  [sim=0.875] NP05J func=0x392c (foff=0x392c, 48 insns) | anchor='Module cannot re-initialize DAL module environment'
+     REPLACE:
+       NP05J: 0x3944(0x3944): ldrb w8, [x20, #0x30] [0x3940c288]
+       REF  : 0x3944: ldrb w8, [x20, #0x6a0] [0x395a8288]
+     REPLACE:
+       NP05J: 0x3968(0x3968): strb w8, [x20, #0x30] [0x3900c288]
+       REF  : 0x3968: strb w8, [x20, #0x6a0] [0x391a8288]
+     REPLACE:
+       NP05J: 0x3984(0x3984): str x9, [x19, #0x38] [0xf9001e69]
+       REF  : 0x3984: str x9, [x19, #0x6a8] [0xf9035669]
+     REPLACE:
+       NP05J: 0x3994(0x3994): ldr x0, [x19, #0x38] [0xf9401e60]
+       REF  : 0x3994: ldr x0, [x19, #0x6a8] [0xf9435660]
+     REPLACE:
+       NP05J: 0x39a4(0x39a4): ldr x8, [x8, #0x40] [0xf9402108]
+       REF  : 0x39a4: ldr x8, [x8, #0x6b0] [0xf9435908]
+     REPLACE:
+       NP05J: 0x39bc(0x39bc): ldr x8, [x8, #0x48] [0xf9402508]
+       REF  : 0x39bc: ldr x8, [x8, #0x6b8] [0xf9435d08]
+  [sim=0.818] NP05J func=0x2f4c (foff=0x2f4c, 88 insns) | anchor='gDS != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x2f64(0x2f64): add x1, x1, #0 [0x91000021]
+       REF  : 0x2f64: add x1, x1, #0x670 [0x9119c021]
+     REPLACE:
+       NP05J: 0x2fa4(0x2fa4): ldr x8, [x8] [0xf9400108]
+       REF  : 0x2fa4: ldr x8, [x8, #0x670] [0xf9433908]
+     REPLACE:
+       NP05J: 0x2ff0(0x2ff0): ldr w8, [x20, #8] [0xb9400a88] ; 0x2ff4(0x2ff4): ldr x2, [x21, #0x10] [0xf9400aa2]
+       REF  : 0x2ff0: ldr w8, [x20, #0x678] [0xb9467a88] ; 0x2ff4: ldr x2, [x21, #0x680] [0xf94342a2]
+     REPLACE:
+       NP05J: 0x3010(0x3010): str x0, [x21, #0x10] [0xf9000aa0]
+       REF  : 0x3010: str x0, [x21, #0x680] [0xf90342a0]
+     REPLACE:
+       NP05J: 0x3018(0x3018): ldr w8, [x20, #8] [0xb9400a88] ; 0x301c(0x301c): ldr x2, [x22, #0x18] [0xf9400ec2]
+       REF  : 0x3018: ldr w8, [x20, #0x678] [0xb9467a88] ; 0x301c: ldr x2, [x22, #0x688] [0xf94346c2]
+     REPLACE:
+       NP05J: 0x3030(0x3030): str x0, [x22, #0x18] [0xf9000ec0]
+       REF  : 0x3030: str x0, [x22, #0x688] [0xf90346c0]
+  [sim=0.732] NP05J func=0x4c00 (foff=0x4c00, 56 insns) | anchor='%a: LevelGet failed.'
+     REPLACE:
+       NP05J: 0x4c00(0x4c00): sub sp, sp, #0x30 [0xd100c3ff]
+       REF  : 0x4c00: sub sp, sp, #0x50 [0xd10143ff]
+     REPLACE:
+       NP05J: 0x4c08(0x4c08): stp x20, x19, [sp, #0x20] [0xa9024ff4]
+       REF  : 0x4c08: stp x24, x23, [sp, #0x20] [0xa9025ff8] ; 0x4c0c: stp x22, x21, [sp, #0x30] [0xa90357f6] ; 0x4c10: stp x20, x19, [sp, #0x40] [0xa9044ff4]
+     REPLACE:
+       NP05J: 0x4c24(0x4c24): mov w20, wzr [0x2a1f03f4]
+       REF  : 0x4c2c: mov w21, wzr [0x2a1f03f5]
+     REPLACE:
+       NP05J: 0x4c50(0x4c50): adrp x8, #0x3b000 [0xf00001a8]
+       REF  : 0x4c58: mov w22, #-4 [0x12800076] ; 0x4c5c: adrp x23, #0x3f000 [0xf00001d7] ; 0x4c60: mov x24, #-0x7ffffffffffffff9 [0xb2410ff8] ; 0x4c64: ldr x0, [x23, #0xe38] [0xf9471ee0]
+     DELETE:
+       NP05J: 0x4c60(0x4c60): ldr x0, [x8, #0x7c8] [0xf943e500]
+       REF  : 
+     INSERT:
+       NP05J: 
+       REF  : 0x4c7c: add w8, w22, #1 [0x110006c8] ; 0x4c80: cmp x0, x24 [0xeb18001f] ; 0x4c84: ccmp w22, #0, #4, eq [0x7a400ac4] ; 0x4c88: mov w22, w8 [0x2a0803f6] ; 0x4c8c: b.ne #0x4c64 [0x54fffec1] ; 0x4c90: mov x21, x0 [0xaa0003f5]
+
+==================== RscDxe (NP05J) vs onyx/RscDxe.efi ====================
+  Functions: NP05J=132, onyx=137, string-matched=23
+  High-similarity diff functions: 0
+
+==================== FeatureEnablerDxe (NP05J) vs onyx/FeatureEnablerDxe.efi ====================
+  Functions: NP05J=85, onyx=85, string-matched=20
+  High-similarity diff functions: 1
+  [sim=0.992] NP05J func=0x1478 (foff=0x1478, 121 insns) | anchor='FeatureEnablerDxe: gEfiChipInfoProtocolGuid->GetChipFamily() failed.'
+     REPLACE:
+       NP05J: 0x150c(0x150c): cmp x9, #0x220 [0xf108813f]
+       REF  : 0x150c: cmp x9, #0x330 [0xf10cc13f]
+
+==================== SPMI (NP05J) vs pagani/SPMIDxe.efi ====================
+  Functions: NP05J=130, pagani=130, string-matched=18
+  High-similarity diff functions: 0
+
+==================== PmicDxe (NP05J) vs annibale/PmicDxeLa.efi ====================
+  Functions: NP05J=905, annibale=970, string-matched=84
+  High-similarity diff functions: 13
+  [sim=0.999] NP05J func=0x22964 (foff=0x22964, 725 insns) | anchor='Invalid vadc device tree'
+     REPLACE:
+       NP05J: 0x229b0(0x229b0): ldr q0, [x8, #0x20] [0x3dc00900]
+       REF  : 0x26c60: ldr q0, [x8, #0x7d0] [0x3dc1f500]
+  [sim=0.998] NP05J func=0x214b0 (foff=0x214b0, 570 insns) | anchor='-+   0X0x'
+     REPLACE:
+       NP05J: 0x21a9c(0x21a9c): add x14, x14, #5 [0x910015ce]
+       REF  : 0x25d4c: add x14, x14, #0x7bd [0x911ef5ce]
+  [sim=0.996] NP05J func=0x1bb1c (foff=0x1bb1c, 251 insns) | anchor='Resource Pointer = %d, Client Pointer = %d'
+     REPLACE:
+       NP05J: 0x1bd88(0x1bd88): add x0, x0, #0xf08 [0x913c2000]
+       REF  : 0x1ee98: add x0, x0, #0x18 [0x91006000]
+  [sim=0.995] NP05J func=0x3aa8 (foff=0x3aa8, 184 insns) | anchor='TestSPMIDbgDriver: Mem Alloc for Read Buf failed'
+     REPLACE:
+       NP05J: 0x3afc(0x3afc): add x9, x9, #0x8d7 [0x91235d29]
+       REF  : 0x3b48: add x9, x9, #0x1f [0x91007d29]
+  [sim=0.992] NP05J func=0x167f4 (foff=0x167f4, 238 insns) | anchor='NPA Log'
+     REPLACE:
+       NP05J: 0x16a40(0x16a40): add x0, x0, #0x18 [0x91006000]
+       REF  : 0x19798: add x0, x0, #0xf6e [0x913db800]
+     REPLACE:
+       NP05J: 0x16b34(0x16b34): add x1, x1, #0x20 [0x91008021]
+       REF  : 0x1988c: add x1, x1, #0xf76 [0x913dd821]
+  [sim=0.990] NP05J func=0x16d34 (foff=0x16d34, 100 insns) | anchor='Invalid Input Parameters node_rsrc = %d, rsrc = &d'
+     REPLACE:
+       NP05J: 0x16dec(0x16dec): add x1, x1, #0xb9 [0x9102e421]
+       REF  : 0x19b44: add x1, x1, #0x11 [0x91004421]
+  [sim=0.985] NP05J func=0x17f60 (foff=0x17f60, 68 insns) | anchor='/pm/'
+     REPLACE:
+       NP05J: 0x18030(0x18030): add x1, x1, #0x20 [0x91008021]
+       REF  : 0x1ad88: add x1, x1, #0xf76 [0x913dd821]
+  [sim=0.974] NP05J func=0x1ed34 (foff=0x1ed34, 189 insns) | anchor='SPMI bus busy'
+     REPLACE:
+       NP05J: 0x1ed60(0x1ed60): ldrb w8, [x8, #0x8ca] [0x39632908]
+       REF  : 0x21e88: ldrb w8, [x8, #0xfa] [0x3943e908]
+     REPLACE:
+       NP05J: 0x1ed70(0x1ed70): ldr x8, [x8, #0x8b8] [0xf9445d08]
+       REF  : 0x21e98: ldr x8, [x8, #0xe8] [0xf9407508]
+     REPLACE:
+       NP05J: 0x1ef58(0x1ef58): strb w9, [x8, #0x8b1] [0x3922c509]
+       REF  : 0x22080: strb w9, [x8, #0xe1] [0x39038509]
+     REPLACE:
+       NP05J: 0x1ef64(0x1ef64): ldrb w8, [x8, #0x8ae] [0x3962b908]
+       REF  : 0x2208c: ldrb w8, [x8, #0xde] [0x39437908]
+     REPLACE:
+       NP05J: 0x1effc(0x1effc): ldr x0, [x8, #0x8c0] [0xf9446100]
+       REF  : 0x22124: ldr x0, [x8, #0xf0] [0xf9407900]
+  [sim=0.969] NP05J func=0x1eb88 (foff=0x1eb88, 96 insns) | anchor='ERROR: Fail to map SPMI debug register interface'
+     REPLACE:
+       NP05J: 0x1eba0(0x1eba0): ldrb w8, [x22, #0x8ca] [0x39632ac8]
+       REF  : 0x21cc8: ldrb w8, [x22, #0xfa] [0x3943eac8]
+     REPLACE:
+       NP05J: 0x1ebcc(0x1ebcc): ldr x9, [x8, #0x8b8] [0xf9445d09]
+       REF  : 0x21cf4: ldr x9, [x8, #0xe8] [0xf9407509]
+     REPLACE:
+       NP05J: 0x1ece4(0x1ece4): strb w8, [x22, #0x8ca] [0x39232ac8]
+       REF  : 0x21e0c: strb w8, [x22, #0xfa] [0x3903eac8]
+  [sim=0.900] NP05J func=0x1912c (foff=0x1912c, 191 insns) | anchor='Therm: %d Ohm'
+     REPLACE:
+       NP05J: 0x191ac(0x191ac): adrp x23, #0x35000 [0x900000f7] ; 0x191b0(0x191b0): mov w21, #0xc350 [0x52986a15]
+       REF  : 0x1bfb0: mov w23, #-9 [0x12800117] ; 0x1bfb4: mov w21, #0x1f4 [0x52803e95] ; 0x1bfb8: mov w22, #0xc350 [0x52986a16]
+     REPLACE:
+       NP05J: 0x191e8(0x191e8): b #0x1920c [0x14000009] ; 0x191ec(0x191ec): cmp w9, #3 [0x71000d3f] ; 0x191f0(0x191f0): b.ne #0x19208 [0x540000c1] ; 0x191f4(0x191f4): ldr w0, [x8, #8] [0xb9400900] ; 0x191f8(0x191f8): sub x3, x29, #8 [0xd10023a3] ; 0x191fc(0x191fc): mov w2, wzr [0x2a1f03e2]
+       REF  : 0x1bfd0: orr w20, w20, w0 [0x2a000294]
+     REPLACE:
+       NP05J: 0x19204(0x19204): b #0x1920c [0x14000002] ; 0x19208(0x19208): mov w0, #4 [0x52800080]
+       REF  : 0x1bfd8: mov w0, w21 [0x2a1503e0] ; 0x1bfdc: bl #0x16090 [0x97ffe82d]
+     DELETE:
+       NP05J: 0x19210(0x19210): orr w9, w22, w20 [0x2a1402c9] ; 0x19214(0x19214): orr w20, w9, w0 [0x2a000134]
+       REF  : 
+     REPLACE:
+       NP05J: 0x19220(0x19220): mov w0, w21 [0x2a1503e0]
+       REF  : 0x1bfec: mov w0, w22 [0x2a1603e0]
+     INSERT:
+       NP05J: 
+       REF  : 0x1bff4: cbz w23, #0x1c0ac [0x340005d7]
+  [sim=0.889] NP05J func=0x18f28 (foff=0x18f28, 38 insns) | anchor='BATT_ID_OHMS'
+     REPLACE:
+       NP05J: 0x18f6c(0x18f6c): mov w3, #0x165 [0x52802ca3]
+       REF  : 0x1bd18: mov w3, #0x175 [0x52802ea3]
+     INSERT:
+       NP05J: 
+       REF  : 0x1bd24: adrp x19, #0x3d000 [0xd0000113] ; 0x1bd28: ldr x8, [x19, #0xd08] [0xf9468668] ; 0x1bd2c: ldrb w8, [x8, #0xda] [0x39436908] ; 0x1bd30: cbz w8, #0x1bd58 [0x34000148]
+     INSERT:
+       NP05J: 
+       REF  : 0x1bd40: ldr x8, [x19, #0xd08] [0xf9468668]
+     DELETE:
+       NP05J: 0x18f88(0x18f88): mov w0, #7 [0x528000e0]
+       REF  : 
+     INSERT:
+       NP05J: 
+       REF  : 0x1bd50: ldr w0, [x8, #4] [0xb9400500]
+  [sim=0.840] NP05J func=0x1a884 (foff=0x1a884, 258 insns) | anchor='Wireless'
+     REPLACE:
+       NP05J: 0x1a88c(0x1a88c): str x25, [sp, #0x80] [0xf90043f9]
+       REF  : 0x1d81c: stp x26, x25, [sp, #0x80] [0xa90867fa]
+     REPLACE:
+       NP05J: 0x1a8a4(0x1a8a4): adrp x24, #0x35000 [0xf00000d8] ; 0x1a8a8(0x1a8a8): stur wzr, [x29, #-8] [0xb81f83bf]
+       REF  : 0x1d834: adrp x25, #0x3d000 [0x90000119] ; 0x1d838: stur wzr, [x29, #-0x10] [0xb81f03bf]
+     REPLACE:
+       NP05J: 0x1a8b0(0x1a8b0): stur xzr, [x29, #-0x10] [0xf81f03bf]
+       REF  : 0x1d840: stur xzr, [x29, #-0x18] [0xf81e83bf]
+     REPLACE:
+       NP05J: 0x1a8b8(0x1a8b8): ldr x8, [x24, #0x4d8] [0xf9426f08] ; 0x1a8bc(0x1a8bc): add x0, x29, #0x18 [0x910063a0] ; 0x1a8c0(0x1a8c0): stur wzr, [x29, #-0x18] [0xb81e83bf] ; 0x1a8c4(0x1a8c4): stur xzr, [x29, #-0x20] [0xf81e03bf]
+       REF  : 0x1d848: ldr x8, [x25, #0xd08] [0xf9468728] ; 0x1d84c: sub x0, x29, #8 [0xd10023a0] ; 0x1d850: stur wzr, [x29, #-0x20] [0xb81e03bf] ; 0x1d854: stur xzr, [x29, #-0x28] [0xf81d83bf]
+     REPLACE:
+       NP05J: 0x1a8d8(0x1a8d8): str w9, [x29, #0x18] [0xb9001ba9] ; 0x1a8dc(0x1a8dc): stur w10, [x29, #-4] [0xb81fc3aa] ; 0x1a8e0(0x1a8e0): bl #0x145ec [0x97ffe743] ; 0x1a8e4(0x1a8e4): ldr w8, [x29, #0x18] [0xb9401ba8]
+       REF  : 0x1d868: stp w10, w9, [x29, #-0xc] [0x293ea7aa] ; 0x1d86c: bl #0x17290 [0x97ffe689] ; 0x1d870: ldur w8, [x29, #-8] [0xb85f83a8]
+     REPLACE:
+       NP05J: 0x1a8fc(0x1a8fc): sub x0, x29, #4 [0xd10013a0] ; 0x1a900(0x1a900): bl #0x13f58 [0x97ffe596] ; 0x1a904(0x1a904): ldur w8, [x29, #-4] [0xb85fc3a8]
+       REF  : 0x1d888: sub x0, x29, #0xc [0xd10033a0] ; 0x1d88c: bl #0x16ad0 [0x97ffe491] ; 0x1d890: ldur w8, [x29, #-0xc] [0xb85f43a8]
+
+==================== TzDxeLA (NP05J) vs pagani/TzDxeLA.efi ====================
+  Functions: NP05J=225, pagani=225, string-matched=56
+  High-similarity diff functions: 2
+  [sim=0.998] NP05J func=0x3814 (foff=0x3814, 468 insns) | anchor='Failed to locate chipinfo protocol %r'
+     REPLACE:
+       NP05J: 0x3da8(0x3da8): add x1, x1, #0xff7 [0x913fdc21]
+       REF  : 0x3da8: add x1, x1, #9 [0x91002421]
+  [sim=0.969] NP05J func=0xb428 (foff=0xb428, 32 insns) | anchor='FvDevicePathNode != ((void *) 0)'
+     REPLACE:
+       NP05J: 0xb49c(0xb49c): add x2, x2, #0xfef [0x913fbc42]
+       REF  : 0xb49c: add x2, x2, #3 [0x91000c42]
+
+==================== UFSDxe (NP05J) vs pagani/UFSDxe.efi ====================
+  Functions: NP05J=450, pagani=450, string-matched=118
+  High-similarity diff functions: 6
+  [sim=0.997] NP05J func=0x40dc (foff=0x40dc, 741 insns) | anchor='UFS_DRVR'
+     REPLACE:
+       NP05J: 0x4220(0x4220): add x1, x1, #0xcbb [0x9132ec21]
+       REF  : 0x4220: add x1, x1, #0xb [0x91002c21]
+     REPLACE:
+       NP05J: 0x4240(0x4240): add x1, x1, #0xcc8 [0x91332021]
+       REF  : 0x4240: add x1, x1, #0x18 [0x91006021]
+  [sim=0.992] NP05J func=0x1c38 (foff=0x1c38, 129 insns) | anchor='GetSupportedLbaWriteProtectTypes: Get device info failed, status 0x%x'
+     REPLACE:
+       NP05J: 0x1cf4(0x1cf4): add x1, x1, #0xb [0x91002c21]
+       REF  : 0x1cf4: add x1, x1, #0x35b [0x910d6c21]
+  [sim=0.979] NP05J func=0xd8c8 (foff=0xd8c8, 144 insns) | anchor='UFS Boot LUN: %d'
+     REPLACE:
+       NP05J: 0xd8f0(0xd8f0): ldrb w8, [x8, #0x5a] [0x39416908]
+       REF  : 0xd8f0: ldrb w8, [x8, #0x5e] [0x39417908]
+     REPLACE:
+       NP05J: 0xd93c(0xd93c): strb w3, [x8, #0x6c] [0x3901b103]
+       REF  : 0xd93c: strb w3, [x8, #0x70] [0x3901c103]
+     REPLACE:
+       NP05J: 0xd944(0xd944): strb w9, [x8, #0x5a] [0x39016909]
+       REF  : 0xd944: strb w9, [x8, #0x5e] [0x39017909]
+  [sim=0.957] NP05J func=0xd470 (foff=0xd470, 253 insns) | anchor='UFS Total Size: %d GB'
+     REPLACE:
+       NP05J: 0xd4a0(0xd4a0): ldrb w8, [x19, #0x8e] [0x39423a68]
+       REF  : 0xd4a0: ldrb w8, [x19, #0x92] [0x39424a68]
+     REPLACE:
+       NP05J: 0xd4d0(0xd4d0): ldrb w9, [x19, #0xb9] [0x3942e669]
+       REF  : 0xd4d0: ldrb w9, [x19, #0xbd] [0x3942f669]
+     REPLACE:
+       NP05J: 0xd4e4(0xd4e4): ldrh w8, [x19, #0xa8] [0x79415268]
+       REF  : 0xd4e4: ldrh w8, [x19, #0xac] [0x79415a68]
+     REPLACE:
+       NP05J: 0xd504(0xd504): ldrb w8, [x19, #0x98] [0x39426268]
+       REF  : 0xd504: ldrb w8, [x19, #0x9c] [0x39427268]
+     REPLACE:
+       NP05J: 0xd734(0xd734): strb w8, [x19, #0x8e] [0x39023a68]
+       REF  : 0xd734: strb w8, [x19, #0x92] [0x39024a68]
+     REPLACE:
+       NP05J: 0xd784(0xd784): ldrb w8, [x19, #0x51] [0x39414668]
+       REF  : 0xd784: ldrb w8, [x19, #0x55] [0x39415668]
+  [sim=0.938] NP05J func=0x9508 (foff=0x9508, 16 insns) | anchor='gRT != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x953c(0x953c): add x2, x2, #0x10 [0x91004042]
+       REF  : 0x953c: add x2, x2, #0x360 [0x910d8042]
+  [sim=0.916] NP05J func=0xd294 (foff=0xd294, 119 insns) | anchor='UFS Spec Version: %d.%x'
+     REPLACE:
+       NP05J: 0xd2d0(0xd2d0): ldrb w8, [x19, #0x8c] [0x39423268]
+       REF  : 0xd2d0: ldrb w8, [x19, #0x90] [0x39424268]
+     REPLACE:
+       NP05J: 0xd3d0(0xd3d0): strb w8, [x19, #0x98] [0x39026268]
+       REF  : 0xd3d0: strb w8, [x19, #0x9c] [0x39027268]
+     REPLACE:
+       NP05J: 0xd3dc(0xd3dc): strh w9, [x19, #0x9e] [0x79013e69] ; 0xd3e0(0xd3e0): strh w10, [x19, #0xa0] [0x7901426a] ; 0xd3e4(0xd3e4): strh w8, [x19, #0xa8] [0x79015268]
+       REF  : 0xd3dc: strh w9, [x19, #0xa2] [0x79014669] ; 0xd3e0: strh w10, [x19, #0xa4] [0x79014a6a] ; 0xd3e4: strh w8, [x19, #0xac] [0x79015a68]
+     REPLACE:
+       NP05J: 0xd444(0xd444): str w8, [x19, #0xac] [0xb900ae68]
+       REF  : 0xd444: str w8, [x19, #0xb0] [0xb900b268]
+     REPLACE:
+       NP05J: 0xd454(0xd454): strh w9, [x19, #0xb0] [0x79016269]
+       REF  : 0xd454: strh w9, [x19, #0xb4] [0x79016a69]
+     REPLACE:
+       NP05J: 0xd45c(0xd45c): strh w8, [x19, #0xb2] [0x79016668] ; 0xd460(0xd460): str w10, [x19, #0xb8] [0xb900ba6a] ; 0xd464(0xd464): strb w9, [x19, #0x8c] [0x39023269]
+       REF  : 0xd45c: strh w8, [x19, #0xb6] [0x79016e68] ; 0xd460: str w10, [x19, #0xbc] [0xb900be6a] ; 0xd464: strb w9, [x19, #0x90] [0x39024269]
+
+==================== UsbConfigDxe (NP05J) vs pagani/UsbConfigDxe.efi ====================
+  Functions: NP05J=265, pagani=265, string-matched=117
+  High-similarity diff functions: 5
+  [sim=0.998] NP05J func=0x4470 (foff=0x4470, 422 insns) | anchor='%a: UsbStartController: Error - Core %d. ModeType %d.'
+     REPLACE:
+       NP05J: 0x4720(0x4720): add x1, x1, #0xd [0x91003421]
+       REF  : 0x4720: add x1, x1, #0xff1 [0x913fc421]
+  [sim=0.995] NP05J func=0x75ac (foff=0x75ac, 207 insns) | anchor='%a: Invalid Parameters: UsbPortHandle %p, Message %p, PayloadSize %p, '
+     REPLACE:
+       NP05J: 0x77f4(0x77f4): add x9, x9, #0 [0x91000129]
+       REF  : 0x77f4: add x9, x9, #0xfc8 [0x913f2129]
+  [sim=0.981] NP05J func=0x9ce8 (foff=0x9ce8, 54 insns) | anchor='usb_shared_hs_phy_init dt_error'
+     REPLACE:
+       NP05J: 0x9d60(0x9d60): add x0, x0, #0x4e [0x91013800]
+       REF  : 0x9d60: add x0, x0, #0x16 [0x91005800]
+  [sim=0.974] NP05J func=0x795c (foff=0x795c, 38 insns) | anchor='%a: Invalid Parameters: UsbPortHandle %p, CcOutStatus %p'
+     REPLACE:
+       NP05J: 0x7984(0x7984): add x9, x9, #4 [0x91001129]
+       REF  : 0x7984: add x9, x9, #0xfcc [0x913f3129]
+  [sim=0.958] NP05J func=0x743c (foff=0x743c, 48 insns) | anchor='UsbConfigPortsSetSimulate'
+     REPLACE:
+       NP05J: 0x7464(0x7464): add x1, x1, #8 [0x91002021]
+       REF  : 0x7464: add x1, x1, #0xfd0 [0x913f4021]
+     REPLACE:
+       NP05J: 0x74d0(0x74d0): add x1, x1, #0x4b [0x91012c21]
+       REF  : 0x74d0: add x1, x1, #0x13 [0x91004c21]
+
+==================== UsbPwrCtrlDxe (NP05J) vs annibale/UsbPwrCtrlDxe.efi ====================
+  Functions: NP05J=129, annibale=134, string-matched=33
+  High-similarity diff functions: 6
+  [sim=0.996] NP05J func=0x1b80 (foff=0x1b80, 1061 insns) | anchor='(Buffer != ((void *) 0))'
+     REPLACE:
+       NP05J: 0x1c1c(0x1c1c): ldr w8, [x8, #0xe7c] [0xb94e7d08]
+       REF  : 0x1c1c: ldr w8, [x8, #0xa0] [0xb940a108]
+     REPLACE:
+       NP05J: 0x1c50(0x1c50): ldr w8, [x8, #0xe80] [0xb94e8108]
+       REF  : 0x1c50: ldr w8, [x8, #0xa4] [0xb940a508]
+     REPLACE:
+       NP05J: 0x1c8c(0x1c8c): ldr w20, [x8, #0xe7c] [0xb94e7d14]
+       REF  : 0x1c8c: ldr w20, [x8, #0xa0] [0xb940a114]
+     REPLACE:
+       NP05J: 0x1ccc(0x1ccc): ldr w20, [x8, #0xe80] [0xb94e8114]
+       REF  : 0x1ccc: ldr w20, [x8, #0xa4] [0xb940a514]
+  [sim=0.984] NP05J func=0x1824 (foff=0x1824, 64 insns) | anchor='Format != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x186c(0x186c): ldr w9, [x9, #0xe74] [0xb94e7529]
+       REF  : 0x186c: ldr w9, [x9, #0x98] [0xb9409929]
+  [sim=0.978] NP05J func=0x2ce0 (foff=0x2ce0, 45 insns) | anchor='List != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x2d00(0x2d00): ldr w8, [x8, #0xe84] [0xb94e8508]
+       REF  : 0x2d00: ldr w8, [x8, #0xa8] [0xb940a908]
+  [sim=0.971] NP05J func=0x2ef8 (foff=0x2ef8, 34 insns) | anchor='String != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x2f18(0x2f18): ldr w9, [x9, #0xe7c] [0xb94e7d29]
+       REF  : 0x2f18: ldr w9, [x9, #0xa0] [0xb940a129]
+  [sim=0.963] NP05J func=0x3c24 (foff=0x3c24, 27 insns) | anchor='ARM Architectural Timer is not available in the CPU, hence this librar'
+     REPLACE:
+       NP05J: 0x3c84(0x3c84): add x2, x2, #3 [0x91000c42]
+       REF  : 0x3cb4: add x2, x2, #0x233 [0x9108cc42]
+  [sim=0.945] NP05J func=0x3860 (foff=0x3860, 55 insns) | anchor='TableGuid != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x38e4(0x38e4): add x0, x0, #0xddd [0x91377400]
+       REF  : 0x3914: add x0, x0, #0xd [0x91003400]
+     REPLACE:
+       NP05J: 0x38ec(0x38ec): add x2, x2, #0xde7 [0x91379c42]
+       REF  : 0x391c: add x2, x2, #0x17 [0x91005c42]
+     REPLACE:
+       NP05J: 0x3900(0x3900): add x0, x0, #0xddd [0x91377400]
+       REF  : 0x3930: add x0, x0, #0xd [0x91003400]
+
+==================== QcomChargerDxeLA (NP05J) vs annibale/QcomChargerDxeLA.efi ====================
+  Functions: NP05J=367, annibale=359, string-matched=130
+  High-similarity diff functions: 21
+  [sim=0.995] NP05J func=0xd77c (foff=0xd77c, 395 insns) | anchor='QcomChargerDxe:: %a Get ChargerPD Logs failed'
+     REPLACE:
+       NP05J: 0xd908(0xd908): add x23, x23, #0xff8 [0x913fe2f7]
+       REF  : 0x11000: add x23, x23, #0xc [0x910032f7]
+     REPLACE:
+       NP05J: 0xdbb4(0xdbb4): add x22, x22, #0xff8 [0x913fe2d6]
+       REF  : 0x112ac: add x22, x22, #0xc [0x910032d6]
+  [sim=0.994] NP05J func=0xe44c (foff=0xe44c, 351 insns) | anchor='/sw/pmic/qcom-chgr-cfg/plt-common'
+     REPLACE:
+       NP05J: 0xe57c(0xe57c): add x1, x1, #0xafc [0x912bf021]
+       REF  : 0x11dbc: add x1, x1, #4 [0x91001021]
+     REPLACE:
+       NP05J: 0xe594(0xe594): add x1, x1, #0xb0b [0x912c2c21]
+       REF  : 0x11dd4: add x1, x1, #0x13 [0x91004c21]
+  [sim=0.992] NP05J func=0xbc90 (foff=0xbc90, 262 insns) | anchor='ChargerLibTarget_GetBatteryVoltageStatus'
+     REPLACE:
+       NP05J: 0xbe6c(0xbe6c): mov w0, #-0x80000000 [0x52b00000]
+       REF  : 0xf3b0: mov w0, #2 [0x52800040]
+     REPLACE:
+       NP05J: 0xbea0(0xbea0): mov w0, #-0x80000000 [0x52b00000]
+       REF  : 0xf3e4: mov w0, #2 [0x52800040]
+  [sim=0.991] NP05J func=0x68f8 (foff=0x68f8, 107 insns) | anchor='Invalid SMEM memory type, %d, requested.'
+     REPLACE:
+       NP05J: 0x6934(0x6934): cmp w20, #0x1f2 [0x7107ca9f]
+       REF  : 0x12ea8: cmp w20, #0x1f6 [0x7107da9f]
+  [sim=0.990] NP05J func=0xc224 (foff=0xc224, 206 insns) | anchor='ChargerLibTarget_PetChgWdog'
+     REPLACE:
+       NP05J: 0xc50c(0xc50c): add x2, x2, #0xb52 [0x912d4842]
+       REF  : 0xfa50: add x2, x2, #0x15 [0x91005442]
+     REPLACE:
+       NP05J: 0xc534(0xc534): add x2, x2, #0xb52 [0x912d4842]
+       REF  : 0xfa78: add x2, x2, #0x15 [0x91005442]
+  [sim=0.990] NP05J func=0x5228 (foff=0x5228, 1061 insns) | anchor='(Buffer != ((void *) 0))'
+     REPLACE:
+       NP05J: 0x52c4(0x52c4): ldr w8, [x8, #0x60c] [0xb9460d08]
+       REF  : 0x5db4: ldr w8, [x8, #0x84] [0xb9408508]
+     REPLACE:
+       NP05J: 0x52f8(0x52f8): ldr w8, [x8, #0x610] [0xb9461108]
+       REF  : 0x5de8: ldr w8, [x8, #0x88] [0xb9408908]
+     REPLACE:
+       NP05J: 0x5334(0x5334): ldr w20, [x8, #0x60c] [0xb9460d14]
+       REF  : 0x5e24: ldr w20, [x8, #0x84] [0xb9408514]
+     REPLACE:
+       NP05J: 0x5374(0x5374): ldr w20, [x8, #0x610] [0xb9461114]
+       REF  : 0x5e64: ldr w20, [x8, #0x88] [0xb9408914]
+     REPLACE:
+       NP05J: 0x571c(0x571c): add x12, x12, #0xff8 [0x913fe18c]
+       REF  : 0x620c: add x12, x12, #0xc [0x9100318c]
+     REPLACE:
+       NP05J: 0x5768(0x5768): add x11, x11, #0xff8 [0x913fe16b]
+       REF  : 0x6258: add x11, x11, #0xc [0x9100316b]
+  [sim=0.989] NP05J func=0x10e9c (foff=0x10e9c, 88 insns) | anchor='gDS != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x10ee8(0x10ee8): add x2, x2, #0x598 [0x91166042]
+       REF  : 0xa5b4: add x2, x2, #0x10 [0x91004042]
+  [sim=0.984] NP05J func=0x1029c (foff=0x1029c, 64 insns) | anchor='Length <= _gPcd_FixedAtBuild_PcdMaximumUnicodeStringLength'
+     REPLACE:
+       NP05J: 0x10330(0x10330): ldr w8, [x8, #0x610] [0xb9461108]
+       REF  : 0x994c: ldr w8, [x8, #0x88] [0xb9408908]
+  [sim=0.984] NP05J func=0x10c18 (foff=0x10c18, 64 insns) | anchor='Console != ((void *) 0)'
+     REPLACE:
+       NP05J: 0x10c48(0x10c48): ldr w8, [x8, #0x618] [0xb9461908]
+       REF  : 0xa274: ldr w8, [x8, #0x90] [0xb9409108]
+  [sim=0.982] NP05J func=0x3514 (foff=0x3514, 111 insns) | anchor='QcomChargerDxe:: %a Battery Profile Loading is enabled'
+     REPLACE:
+       NP05J: 0x35ac(0x35ac): add x1, x1, #0x1d [0x91007421]
+       REF  : 0x3c88: add x1, x1, #0xc47 [0x91311c21]
+     REPLACE:
+       NP05J: 0x35d0(0x35d0): add x1, x1, #0x1d [0x91007421]
+       REF  : 0x3cac: add x1, x1, #0xc47 [0x91311c21]
+  [sim=0.980] NP05J func=0x3d2c (foff=0x3d2c, 148 insns) | anchor='QcomChargerDxe:: %a Retrieve Error.. XBL Core allocating SMEM now'
+     INSERT:
+       NP05J: 
+       REF  : 0x44f4: adrp x9, #0x1f000 [0xf00000c9]
+     INSERT:
+       NP05J: 
+       REF  : 0x4504: ldrb w9, [x9, #0x808] [0x39602129]
+     REPLACE:
+       NP05J: 0x3e44(0x3e44): str w8, [x20, #0x1c] [0xb9001e88]
+       REF  : 0x4528: stp w8, w9, [x20, #0x1c] [0x2903a688]
+  [sim=0.978] NP05J func=0xfe08 (foff=0xfe08, 45 insns) | anchor='List != ((void *) 0)'
+     REPLACE:
+       NP05J: 0xfe28(0xfe28): ldr w8, [x8, #0x614] [0xb9461508]
+       REF  : 0x9200: ldr w8, [x8, #0x8c] [0xb9408d08]
+
+==================== ButtonsDxe (NP05J) vs pagani/ButtonsDxe.efi ====================
+  Functions: NP05J=136, pagani=139, string-matched=37
+  High-similarity diff functions: 1
+  [sim=0.978] NP05J func=0x21b0 (foff=0x21b0, 45 insns) | anchor='InternalBaseLibIsListValid (FirstEntry)'
+     REPLACE:
+       NP05J: 0x2220(0x2220): add x2, x2, #0x1b [0x91006c42]
+       REF  : 0x2220: add x2, x2, #0x45b [0x91116c42]
+
+==================== UsbMsdDxe (NP05J) vs pagani/UsbMsdDxe.efi ====================
+  Functions: NP05J=151, pagani=146, string-matched=51
+  High-similarity diff functions: 3
+  [sim=0.997] NP05J func=0x763c (foff=0x763c, 1061 insns) | anchor='(Buffer != ((void *) 0))'
+     REPLACE:
+       NP05J: 0x7858(0x7858): add x14, x14, #0x280 [0x910a01ce]
+       REF  : 0x7838: add x14, x14, #4 [0x910011ce]
+     REPLACE:
+       NP05J: 0x7e58(0x7e58): add x14, x14, #0x280 [0x910a01ce]
+       REF  : 0x7e38: add x14, x14, #4 [0x910011ce]
+     REPLACE:
+       NP05J: 0x7eb0(0x7eb0): add x14, x14, #0x280 [0x910a01ce]
+       REF  : 0x7e90: add x14, x14, #4 [0x910011ce]
+  [sim=0.997] NP05J func=0x2848 (foff=0x2848, 329 insns) | anchor='ProcessStdRequest'
+     REPLACE:
+       NP05J: 0x29dc(0x29dc): ldr x22, [x8, #0x78] [0xf9403d16]
+       REF  : 0x29dc: ldr x22, [x8, #0xe18] [0xf9470d16]
+  [sim=0.953] NP05J func=0x25bc (foff=0x25bc, 64 insns) | anchor="%a: THIS SHOULDN'T HAPPEN!!"
+     REPLACE:
+       NP05J: 0x25e8(0x25e8): add x2, x2, #0x25d [0x91097442]
+       REF  : 0x25e8: add x2, x2, #0x1d [0x91007442]
+     REPLACE:
+       NP05J: 0x2608(0x2608): add x2, x2, #0x25d [0x91097442]
+       REF  : 0x2608: add x2, x2, #0x1d [0x91007442]
+     REPLACE:
+       NP05J: 0x2644(0x2644): add x2, x2, #0x25d [0x91097442]
+       REF  : 0x2644: add x2, x2, #0x1d [0x91007442]
+
+==================== DisplayDxe (NP05J) vs aston/DisplayDxe.efi ====================
+  Functions: NP05J=708, aston=675, string-matched=137
+  High-similarity diff functions: 49
+  [sim=0.985] NP05J func=0x269c4 (foff=0x269c4, 66 insns) | anchor='L:Firmware Volume:'
+     INSERT:
+       NP05J: 
+       REF  : 0x27a28: add x29, sp, #0x20 [0x910083fd]
+     DELETE:
+       NP05J: 0x269d4(0x269d4): add x29, sp, #0x20 [0x910083fd]
+       REF  : 
+  [sim=0.983] NP05J func=0x1bd64 (foff=0x1bd64, 59 insns) | anchor='MDP_GetMemoryRegionInfo: Get memory region (%a) failed!'
+     INSERT:
+       NP05J: 
+       REF  : 0x20290: add x29, sp, #0x50 [0x910143fd]
+     DELETE:
+       NP05J: 0x1bd74(0x1bd74): add x29, sp, #0x50 [0x910143fd]
+       REF  : 
+  [sim=0.980] NP05J func=0x1bb74 (foff=0x1bb74, 122 insns) | anchor='MDP_Display_LoadFileEx: Failed to convert the file name'
+     INSERT:
+       NP05J: 
+       REF  : 0x2009c: add x29, sp, #0x20 [0x910083fd]
+     DELETE:
+       NP05J: 0x1bb8c(0x1bb8c): add x29, sp, #0x20 [0x910083fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x1bbe0(0x1bbe0): add x2, x0, #1 [0x91000402]
+       REF  : 0x20100: lsl x8, x0, #1 [0xd37ff808] ; 0x20104: add x2, x8, #2 [0x91000902]
+  [sim=0.976] NP05J func=0x29878 (foff=0x29878, 42 insns) | anchor='WARNING: Unable to read memory partition table from SMEM'
+     INSERT:
+       NP05J: 
+       REF  : 0x2da64: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x29884(0x29884): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.974] NP05J func=0x875c (foff=0x875c, 38 insns) | anchor='DSIDriver: Packet Timeout, Resending DSI Packet.'
+     INSERT:
+       NP05J: 
+       REF  : 0x10ed8: add x29, sp, #0x10 [0x910043fd]
+     DELETE:
+       NP05J: 0x876c(0x876c): add x29, sp, #0x10 [0x910043fd]
+       REF  : 
+  [sim=0.973] NP05J func=0x2976c (foff=0x2976c, 37 insns) | anchor='Failed to get I2C protocol 0x%08x'
+     INSERT:
+       NP05J: 
+       REF  : 0x2d958: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x29778(0x29778): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.968] NP05J func=0x33840 (foff=0x33840, 63 insns) | anchor='Invalid memory type %d'
+     REPLACE:
+       NP05J: 0x3391c(0x3391c): strh w8, [sp] [0x790003e8]
+       REF  : 0x360c4: str w8, [sp] [0xb90003e8]
+  [sim=0.968] NP05J func=0x285d4 (foff=0x285d4, 31 insns) | anchor='/aliases'
+     INSERT:
+       NP05J: 
+       REF  : 0x2c7ac: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x285e0(0x285e0): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.965] NP05J func=0x1296c (foff=0x1296c, 86 insns) | anchor='MDPUpdateDynamicClocks: Clock management not supported!'
+     INSERT:
+       NP05J: 
+       REF  : 0x18124: add x29, sp, #0x70 [0x9101c3fd]
+     DELETE:
+       NP05J: 0x12978(0x12978): add x29, sp, #0x70 [0x9101c3fd]
+       REF  : 
+     INSERT:
+       NP05J: 
+       REF  : 0x18160: mov w20, w0 [0x2a0003f4]
+     REPLACE:
+       NP05J: 0x129b4(0x129b4): mov w19, w2 [0x2a0203f3] ; 0x129b8(0x129b8): mov w20, w1 [0x2a0103f4]
+       REF  : 0x18168: mov w19, w1 [0x2a0103f3]
+  [sim=0.961] NP05J func=0x11604 (foff=0x11604, 103 insns) | anchor='RealPages > Pages'
+     INSERT:
+       NP05J: 
+       REF  : 0x4188: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x11614(0x11614): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.958] NP05J func=0x1ad78 (foff=0x1ad78, 48 insns) | anchor='DISPLAY'
+     INSERT:
+       NP05J: 
+       REF  : 0x1f39c: add x29, sp, #0x20 [0x910083fd]
+     DELETE:
+       NP05J: 0x1ad84(0x1ad84): add x29, sp, #0x20 [0x910083fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x1ad90(0x1ad90): mov w19, w2 [0x2a0203f3]
+       REF  : 0x1f3ac: mov w19, w1 [0x2a0103f3]
+  [sim=0.957] NP05J func=0x270d8 (foff=0x270d8, 23 insns) | anchor='0123456789ABCDEFSuccess'
+     INSERT:
+       NP05J: 
+       REF  : 0x2676c: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x270e4(0x270e4): mov x29, sp [0x910003fd]
+       REF  : 
+
+==================== DisplayDxe (NP05J) vs gts8p/DisplayDxe.efi ====================
+  Functions: NP05J=708, gts8p=769, string-matched=126
+  High-similarity diff functions: 40
+  [sim=0.985] NP05J func=0x269c4 (foff=0x269c4, 66 insns) | anchor='L:Firmware Volume:'
+     INSERT:
+       NP05J: 
+       REF  : 0x21544: add x29, sp, #0x20 [0x910083fd]
+     DELETE:
+       NP05J: 0x269d4(0x269d4): add x29, sp, #0x20 [0x910083fd]
+       REF  : 
+  [sim=0.983] NP05J func=0x1bd64 (foff=0x1bd64, 59 insns) | anchor='MDP_GetMemoryRegionInfo: Get memory region (%a) failed!'
+     INSERT:
+       NP05J: 
+       REF  : 0x1a4f4: add x29, sp, #0x50 [0x910143fd]
+     DELETE:
+       NP05J: 0x1bd74(0x1bd74): add x29, sp, #0x50 [0x910143fd]
+       REF  : 
+  [sim=0.982] NP05J func=0x4480 (foff=0x4480, 56 insns) | anchor='DisplayDxe: Unsupported Display ID for power init.'
+     INSERT:
+       NP05J: 
+       REF  : 0x8190: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x448c(0x448c): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.976] NP05J func=0x29878 (foff=0x29878, 42 insns) | anchor='WARNING: Unable to read memory partition table from SMEM'
+     INSERT:
+       NP05J: 
+       REF  : 0x28690: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x29884(0x29884): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.968] NP05J func=0x285d4 (foff=0x285d4, 31 insns) | anchor='/aliases'
+     INSERT:
+       NP05J: 
+       REF  : 0x24614: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x285e0(0x285e0): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.961] NP05J func=0x11604 (foff=0x11604, 103 insns) | anchor='RealPages > Pages'
+     INSERT:
+       NP05J: 
+       REF  : 0x40f0: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x11614(0x11614): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.957] NP05J func=0x270d8 (foff=0x270d8, 23 insns) | anchor='0123456789ABCDEFSuccess'
+     INSERT:
+       NP05J: 
+       REF  : 0x2027c: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x270e4(0x270e4): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.952] NP05J func=0x33798 (foff=0x33798, 42 insns) | anchor="Can't initialize heap info"
+     INSERT:
+       NP05J: 
+       REF  : 0x31df4: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x337a4(0x337a4): mov x29, sp [0x910003fd]
+       REF  : 
+  [sim=0.951] NP05J func=0x22eec (foff=0x22eec, 194 insns) | anchor='XN: 0x%016lx--0x%016lx [Failed]'
+     INSERT:
+       NP05J: 
+       REF  : 0x4e6c: add x29, sp, #0x40 [0x910103fd]
+     DELETE:
+       NP05J: 0x22f00(0x22f00): add x29, sp, #0x40 [0x910103fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x22fa8(0x22fa8): ldr x11, [x8, #0xd8] [0xf9406d0b]
+       REF  : 0x4f20: ldr x11, [x8, #0xca8] [0xf946550b]
+     REPLACE:
+       NP05J: 0x22fb8(0x22fb8): str x10, [x8, #0xd8] [0xf9006d0a]
+       REF  : 0x4f30: str x10, [x8, #0xca8] [0xf906550a]
+     REPLACE:
+       NP05J: 0x23078(0x23078): str x9, [x10, #0xd0] [0xf9006949]
+       REF  : 0x4ff0: str x9, [x10, #0xca0] [0xf9065149]
+     REPLACE:
+       NP05J: 0x23198(0x23198): ldr x8, [x10, #0xd8] [0xf9406d48]
+       REF  : 0x5110: ldr x8, [x10, #0xca8] [0xf9465548]
+  [sim=0.944] NP05J func=0x1682c (foff=0x1682c, 36 insns) | anchor='MDPPanelSendCommandSequence'
+     INSERT:
+       NP05J: 
+       REF  : 0x15b84: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x16838(0x16838): mov x29, sp [0x910003fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x16864(0x16864): ldr w8, [x19, #0x30] [0xb9403268]
+       REF  : 0x15bb4: ldr w8, [x19, #0x24] [0xb9402668]
+  [sim=0.938] NP05J func=0x1ad78 (foff=0x1ad78, 48 insns) | anchor='DISPLAY'
+     INSERT:
+       NP05J: 
+       REF  : 0x19630: add x29, sp, #0x20 [0x910083fd]
+     DELETE:
+       NP05J: 0x1ad84(0x1ad84): add x29, sp, #0x20 [0x910083fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x1ad90(0x1ad90): mov w19, w2 [0x2a0203f3]
+       REF  : 0x19640: mov w19, w1 [0x2a0103f3]
+     INSERT:
+       NP05J: 
+       REF  : 0x19658: ldr x8, [x8, #0x140] [0xf940a108]
+     DELETE:
+       NP05J: 0x1adac(0x1adac): ldr x8, [x8, #0x140] [0xf940a108]
+       REF  : 
+  [sim=0.927] NP05J func=0x25a7c (foff=0x25a7c, 55 insns) | anchor='TableGuid != ((void *) 0)'
+     INSERT:
+       NP05J: 
+       REF  : 0x71d4: mov x29, sp [0x910003fd]
+     DELETE:
+       NP05J: 0x25a8c(0x25a8c): mov x29, sp [0x910003fd]
+       REF  : 
+     REPLACE:
+       NP05J: 0x25aa8(0x25aa8): ldr x22, [x8, #0xf8] [0xf9407d16]
+       REF  : 0x71f8: ldr x22, [x8, #0xcd0] [0xf9466916]

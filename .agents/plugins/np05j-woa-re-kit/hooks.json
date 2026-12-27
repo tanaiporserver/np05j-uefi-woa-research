@@ -1,0 +1,53 @@
+{
+  "np05j-re-pristine-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/guard_pristine_and_secrets.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "np05j-rea-cli-env-fix": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/enforce_rea_cli_env.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "np05j-pe-patch-postcheck": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/verify_pe_patch_post.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "np05j-re-session-hygiene": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/check_disk_and_session_stop.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

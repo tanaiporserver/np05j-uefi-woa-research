@@ -1,0 +1,33 @@
+/*
+ * qcpep8750.rc — Windows Version Resource (VS_FIXEDFILEINFO 6.16.0.0)
+ * Compiled via llvm-rc and linked into qcpep8750.sys.
+ */
+#include <verrsrc.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    6,37,1,0
+ PRODUCTVERSION 6,37,1,0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0x0L
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DRV
+ FILESUBTYPE    VFT2_DRV_SYSTEM
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "NP05J-WoA Project"
+            VALUE "FileDescription",  "NP05J SM8750 EL1 Native Power Engine Plug-in (KEP5+AeobV2+PowerProfile+CMD_DB/RPMh/RailArbiter/VideoCC/EvaCC/Dp0CC/CoordS0ix/DPM/PPM)"
+            VALUE "FileVersion",      "6.37.1.0"
+            VALUE "InternalName",     "qcpep8750.sys"
+            VALUE "OriginalFilename", "qcpep8750.sys"
+            VALUE "ProductName",      "NP05J-WoA SM8750 EL1 Drivers"
+            VALUE "ProductVersion",   "6.37.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END

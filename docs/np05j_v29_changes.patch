@@ -1,0 +1,2636 @@
+--- a/Mu-Silicium/BootShim/BootShim.S
++++ b/Mu-Silicium/BootShim/BootShim.S
+@@ -67,7 +67,6 @@
+   mov   x22, x3
+ 
+   /* 2. Save x19 (ABL FDT physical address) & CurrentEL into dedicated mailbox @ 0x819F5FC0 */
+-  cbz   x19, _SkipFdtHandoff
+   tst   x19, #0x7
+   b.ne  _SkipFdtHandoff
+   movz  x13, #0x8000, lsl #16
+@@ -93,8 +92,7 @@
+   b.hi  _SkipFdtHandoff
+ 
+   mrs   x15, CurrentEL
+-  lsr   x15, x15, #2
+-  and   w15, w15, #3
++  ubfx  x15, x15, #2, #2
+ 
+   movz  x16, #(NP05J_ABL_FDT_HANDOFF_ADDR & 0xFFFF)
+   movk  x16, #((NP05J_ABL_FDT_HANDOFF_ADDR >> 16) & 0xFFFF), lsl #16
+@@ -119,8 +117,7 @@
+ _SkipFdtHandoff:
+   /* 3. Record CurrentEL; skip Gunyah SMCs unless executing in NS-EL1 */
+   mrs   x8, CurrentEL
+-  lsr   x8, x8, #2
+-  and   w8, w8, #3
++  ubfx  x8, x8, #2, #2
+   adr   x24, .L_hyp_telemetry
+   str   w8, [x24, #4]                  /* telemetry.current_el */
+   cmp   x8, #1
+@@ -158,13 +155,9 @@
+   stp   x15, x16, [x10, #0x48]         /* .L_indirect_args[0..1] */
+   stp   x12, xzr, [x10, #0x58]         /* .L_indirect_args[2..3] */
+ 
+-  adr   x0, .L_hyp_scratch
+-  adr   x1, .L_hyp_scratch_end
+-.L_clean_pre:
++  dc    cvac, x10
++  add   x0, x10, #64
+   dc    cvac, x0
+-  add   x0, x0, #64
+-  cmp   x0, x1
+-  b.lo  .L_clean_pre
+   dsb   sy
+ 
+   movz  x0, #(SMC_HYP_ASSIGN_64 & 0xffff)
+@@ -224,55 +217,79 @@
+   mov   x4, x20
+   ldr   x5, _StackBase
+   ldr   x6, _StackSize
+-  cbz   x6, _Entry
+-  cmp   x4, x5
+-  b.eq  _Entry
+-  b.hs  .L_copy_fwd_loop
+-  add   x7, x4, x6
+-  cmp   x7, x5
+-  b.ls  .L_copy_fwd_loop
+-
+-  add   x4, x4, x6
+-  add   x5, x5, x6
+-.L_copy_bwd_loop:
+-  ldp   x2, x3, [x4, #-16]!
+-  stp   x2, x3, [x5, #-16]!
+-  subs  x6, x6, #16
+-  b.hi  .L_copy_bwd_loop
+-  b     .L_sync_icache
+-
+-.L_copy_fwd_loop:
+-  ldp   x2, x3, [x4], #16
+-  stp   x2, x3, [x5], #16
+-  subs  x6, x6, #16
+-  b.hi  .L_copy_fwd_loop
+-
+-.L_sync_icache:
+-  mrs   x8, sctlr_el1
+-  tbz   w8, #2, _Entry                 /* Skip D-cache clean if SCTLR_EL1.C == 0 */
+-  ldr   x4, _StackBase
+-  ldr   x6, _StackSize
+-  add   x7, x4, x6
+-.L_dc_uefi_loop:
+-  dc    cvau, x4
+-  add   x4, x4, #64
+-  cmp   x4, x7
+-  b.lo  .L_dc_uefi_loop
+-
+-_Entry:
+-  ldr   x5, _StackBase
+   mov   x0, x19
+   mov   x1, x20
+   mov   x2, x21
+   mov   x3, x22
++  mov   x7, x5
++  cmp   x4, x5
++  b.eq  _Entry
++  b.hi  .L_forward
++  /* A higher destination is always safe to fill from the end. */
++  add   x4, x4, x6
++  add   x5, x5, x6
++.L_copy_bwd_loop:
++  ldp   x8, x9, [x4, #-16]!
++  stp   x8, x9, [x5, #-16]!
++  dc    cvac, x5
++  cmp   x5, x7
++  b.hi  .L_copy_bwd_loop
++  b     _Entry
++
++.L_forward:
++  /* Keep the last destination line in registers. If the executing shim
++   * overlaps the destination, run the position-independent copy loop in
++   * the last source line (outside the destination). No extra RAM needed.
++   * A gap under 64 bytes overlaps only the unused end of the shim. */
++  add   x17, x4, x6
++  sub   x17, x17, #64
++  ldp   x10, x11, [x17]
++  ldp   x12, x13, [x17, #16]
++  ldp   x14, x15, [x17, #32]
++  ldp   x16, x18, [x17, #48]
++  sub   x8, x4, x5
++  cmp   x8, #64
++  b.lo  .L_copy
++  adr   x8, .L_copy
++  add   x9, x5, x6
++  cmp   x8, x9
++  b.hs  .L_copy
++  mov   x23, x17
++  add   x9, x17, #64
++1:
++  ldp   x24, x25, [x8], #16
++  stp   x24, x25, [x23]
++  dc    cvac, x23
++  add   x23, x23, #16
++  cmp   x23, x9
++  b.lo  1b
+   dsb   sy
+   ic    iallu
+   dsb   sy
+   isb
+-  br    x5
+-
+-_Dead:
+-  b     _Dead
++  br    x17
++
++.L_copy:
++  ldp   x8, x9, [x4], #16
++  stp   x8, x9, [x5]
++  dc    cvac, x5
++  add   x5, x5, #16
++  cmp   x4, x17
++  b.lo  .L_copy
++  stp   x10, x11, [x5]
++  stp   x12, x13, [x5, #16]
++  stp   x14, x15, [x5, #32]
++  stp   x16, x18, [x5, #48]
++  dc    cvac, x5
++_Entry:
++  dsb   sy
++  ic    iallu
++  dsb   sy
++  isb
++  br    x7
++.if (. - .L_copy) != 64
++.error "relocation loop must fit exactly one 64-byte line"
++.endif
+ 
+ .ltorg
+ 
+@@ -307,4 +324,3 @@
+ 
+ .org 0x400
+ _Payload:
+-
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jAcpiPlatformDxe/Np05jAcpiPlatformDxe.c
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jAcpiPlatformDxe/Np05jAcpiPlatformDxe.c
+@@ -27,6 +27,7 @@
+ #include <Protocol/EFIPlatformInfo.h>
+ #include <Protocol/EFISmem.h>
+ #include <Protocol/Np05jQcomAcpiPlatform.h>
++#include <Protocol/Np05jUsbCTypeC.h>
+ 
+ #include "Np05jAcpiPlatformCore.h"
+ 
+@@ -225,6 +226,51 @@
+   }
+ }
+ 
++// The SDT pointer is owned by ACPI and becomes invalid at uninstall.
++STATIC
++EFI_STATUS
++ReplaceAcpiTable (
++  EFI_ACPI_TABLE_PROTOCOL *Tables,
++  UINTN                    Handle,
++  EFI_ACPI_SDT_HEADER     *Original,
++  VOID                    *Candidate,
++  UINTN                    Size
++  )
++{
++  EFI_ACPI_DESCRIPTION_HEADER *Header = Candidate;
++  EFI_STATUS Status;
++  EFI_STATUS Restore;
++  UINTN Key = 0;
++  UINTN OldSize = Original->Length;
++  VOID *Backup;
++
++  if (Size < sizeof (*Header) || Header->Length != Size ||
++      Header->Signature != Original->Signature || OldSize < sizeof (*Header)) {
++    return EFI_INVALID_PARAMETER;
++  }
++  Np05jAcpiUpdateChecksum (Candidate, Size);
++  if (Size == OldSize && CompareMem (Original, Candidate, Size) == 0) {
++    return EFI_SUCCESS;
++  }
++  Backup = AllocateCopyPool (OldSize, Original);
++  if (Backup == NULL) {
++    return EFI_OUT_OF_RESOURCES;
++  }
++  Status = Tables->UninstallAcpiTable (Tables, Handle);
++  if (!EFI_ERROR (Status)) {
++    Status = Tables->InstallAcpiTable (Tables, Candidate, Size, &Key);
++    if (EFI_ERROR (Status)) {
++      Restore = Tables->InstallAcpiTable (Tables, Backup, OldSize, &Key);
++      DEBUG ((DEBUG_ERROR, "[Np05jAcpiPlatformDxe] Install %r, restore %r\n", Status, Restore));
++      if (EFI_ERROR (Restore)) {
++        Status = EFI_ABORTED;
++      }
++    }
++  }
++  FreePool (Backup);
++  return Status;
++}
++
+ STATIC
+ VOID
+ ApplyRegisteredTableCallbacks (
+@@ -242,6 +288,7 @@
+     NP05J_TABLE_CB_SLOT *Slot = &mTableCbs[c];
+     UINTN                SnapHandles[64];
+     UINTN                SnapCount = 0U;
++    BOOLEAN              Complete = TRUE;
+     UINTN                Idx;
+     UINTN                k;
+ 
+@@ -260,7 +307,8 @@
+         break;
+       }
+       if (EFI_ERROR (Status) || OrigTbl == NULL) {
+-        continue;
++        Complete = FALSE;
++        break;
+       }
+       if (Slot->TableSignature != ACPI_TABLE_SIGNATURE_ALL &&
+           OrigTbl->Signature != Slot->TableSignature)
+@@ -281,7 +329,7 @@
+ 
+       for (Idx = 0U;; Idx++) {
+         Status = AcpiSdt->GetAcpiTable (Idx, &OrigTbl, &Version, &Handle);
+-        if (Status == EFI_NOT_FOUND) {
++        if (EFI_ERROR (Status)) {
+           OrigTbl = NULL;
+           break;
+         }
+@@ -290,13 +338,15 @@
+         }
+       }
+ 
+-      if (OrigTbl == NULL) {
++      if (OrigTbl == NULL || OrigTbl->Length < sizeof (*OrigTbl)) {
++        Complete = FALSE;
+         continue;
+       }
+ 
+       WorkTbl  = AllocateCopyPool (OrigTbl->Length, OrigTbl);
+       WorkSize = (UINTN)OrigTbl->Length;
+       if (WorkTbl == NULL) {
++        Complete = FALSE;
+         continue;
+       }
+ 
+@@ -317,13 +367,10 @@
+                   ? Slot->SetCbEx (&NewTbl, &NewSize, Slot->Context)
+                   : Slot->SetCb (&NewTbl, &NewSize);
+         if (!EFI_ERROR (SetSt) && NewTbl != NULL && NewSize >= sizeof (EFI_ACPI_DESCRIPTION_HEADER)) {
+-          Np05jAcpiUpdateChecksum ((UINT8 *)NewTbl, NewSize);
+-          Status = AcpiTable->UninstallAcpiTable (AcpiTable, Handle);
+-          if (!EFI_ERROR (Status)) {
+-            UINTN NewHandle = 0;
+-            Status = AcpiTable->InstallAcpiTable (AcpiTable, NewTbl, NewSize, &NewHandle);
+-          }
+-          if ((Slot->GetMode & GETMODE_POSTFIX) != 0U) {
++          Status = ReplaceAcpiTable (AcpiTable, Handle, OrigTbl, NewTbl, NewSize);
++          if (EFI_ERROR (Status)) {
++            Complete = FALSE;
++          } else if ((Slot->GetMode & GETMODE_POSTFIX) != 0U) {
+             if (Slot->IsEx && Slot->GetCbEx != NULL) {
+               (VOID)Slot->GetCbEx (NewTbl, NewSize, FALSE, Slot->Context);
+             } else if (!Slot->IsEx && Slot->GetCb != NULL) {
+@@ -333,6 +380,8 @@
+           if (NewTbl != WorkTbl) {
+             FreePool (NewTbl);
+           }
++        } else {
++          Complete = FALSE;
+         }
+       } else if ((Slot->GetMode & GETMODE_POSTFIX) != 0U) {
+         if (Slot->IsEx && Slot->GetCbEx != NULL) {
+@@ -345,14 +394,14 @@
+       FreePool (WorkTbl);
+     }
+ 
+-    Slot->Invoked = TRUE;
++    Slot->Invoked = Complete && SnapCount != 0U;
+   }
+ }
+ 
+ STATIC
+ VOID
+ ApplyAllAcpiUpdates (
+-  VOID
++  BOOLEAN ReadyToBoot
+   )
+ {
+   EFI_STATUS                    Status;
+@@ -361,6 +410,11 @@
+   EFI_ACPI_DESCRIPTION_HEADER  *Dsdt      = NULL;
+   UINTN                         DsdtHandle = 0;
+   BOOLEAN                       DsdtDirty  = FALSE;
++  BOOLEAN                       ExposeCdsp = FALSE;
++  BOOLEAN                       AmlDone[NP05J_ACPI_MAX_AML_CBS] = { FALSE };
++  BOOLEAN                       StaDone[NP05J_ACPI_MAX_STA_PATCHES] = { FALSE };
++  EFI_ACPI_SDT_HEADER          *Original = NULL;
++  NP05J_USBC_TYPEC_PROTOCOL    *UsbC = NULL;
+   UINTN                         i;
+ 
+   Status = gBS->LocateProtocol (&gEfiAcpiSdtProtocolGuid, NULL, (VOID **)&AcpiSdt);
+@@ -372,6 +426,16 @@
+     return;
+   }
+ 
++  // Resolve the OS handoff before obtaining any table pointers. The tool
++  // boot path returns NOT_READY and leaves the AML default disabled.
++  if (ReadyToBoot &&
++      !EFI_ERROR (gBS->LocateProtocol (&gNp05jUsbCTypeCProtocolGuid, NULL, (VOID **)&UsbC)) &&
++      UsbC != NULL && UsbC->Revision >= NP05J_USBC_TYPEC_PROTOCOL_REVISION &&
++      UsbC->PrepareOsHandoff != NULL) {
++    if (EFI_ERROR (UsbC->PrepareOsHandoff (&ExposeCdsp))) {
++      ExposeCdsp = FALSE;
++    }
++  }
+   ApplyRegisteredTableCallbacks (AcpiSdt, AcpiTable);
+ 
+   for (i = 0U;; i++) {
+@@ -379,10 +443,14 @@
+     EFI_ACPI_TABLE_VERSION  Version = 0;
+     UINTN                   Handle  = 0;
+ 
+-    if (AcpiSdt->GetAcpiTable (i, &Tbl, &Version, &Handle) == EFI_NOT_FOUND) {
++    if (EFI_ERROR (AcpiSdt->GetAcpiTable (i, &Tbl, &Version, &Handle))) {
+       break;
+     }
+     if (Tbl != NULL && Tbl->Signature == SIGNATURE_32 ('D', 'S', 'D', 'T')) {
++      if (Tbl->Length < sizeof (*Dsdt)) {
++        return;
++      }
++      Original   = Tbl;
+       Dsdt       = AllocateCopyPool (Tbl->Length, Tbl);
+       DsdtHandle = Handle;
+       break;
+@@ -395,7 +463,6 @@
+ 
+   if (!mBuiltinsApplied) {
+     ApplyBuiltinEl1SafeGlobals ((UINT8 *)Dsdt, (UINTN)Dsdt->Length);
+-    mBuiltinsApplied = TRUE;
+     DsdtDirty        = TRUE;
+   }
+ 
+@@ -414,8 +481,8 @@
+             ) == 0)
+       {
+         DsdtDirty = TRUE;
+-      }
+-      mAmlCbs[i].Invoked = TRUE;
++        AmlDone[i] = TRUE;
++      }
+     }
+   }
+ 
+@@ -429,19 +496,30 @@
+             ) == 0)
+       {
+         DsdtDirty = TRUE;
+-      }
+-      mStaPatches[i].Invoked = TRUE;
+-    }
+-  }
+-
++        StaDone[i] = TRUE;
++      }
++    }
++  }
++
++  // Only Stage 5 carries this NameOp. All four dependent devices read
++  // the same byte. No partial _STA updates and no post-EBS mutation.
++  if (ReadyToBoot && Np05jAcpiSetIntegerVar ((UINT8 *)Dsdt, Dsdt->Length,
++                                             "CDOK", ExposeCdsp ? 0x0FU : 0U) == 0) {
++    DsdtDirty = TRUE;
++  }
+   if (DsdtDirty) {
+-    Np05jAcpiUpdateChecksum ((UINT8 *)Dsdt, (UINTN)Dsdt->Length);
+-    Status = AcpiTable->UninstallAcpiTable (AcpiTable, DsdtHandle);
++    Status = ReplaceAcpiTable (AcpiTable, DsdtHandle, Original, Dsdt, Dsdt->Length);
+     if (!EFI_ERROR (Status)) {
+-      UINTN NewHandle = 0;
+-      Status = AcpiTable->InstallAcpiTable (AcpiTable, Dsdt, Dsdt->Length, &NewHandle);
+-    }
+-    DEBUG ((DEBUG_WARN, "[Np05jAcpiPlatformDxe] Applied DSDT updates (reinstall -> %r).\n", Status));
++      mBuiltinsApplied = TRUE;
++      for (i = 0; i < ARRAY_SIZE (AmlDone); ++i) {
++        mAmlCbs[i].Invoked |= AmlDone[i];
++      }
++      for (i = 0; i < ARRAY_SIZE (StaDone); ++i) {
++        mStaPatches[i].Invoked |= StaDone[i];
++      }
++    }
++    DEBUG ((DEBUG_WARN, "[Np05jAcpiPlatformDxe] DSDT update %r (RTB=%u CDSP=%u)\n",
++      Status, ReadyToBoot, ExposeCdsp));
+   }
+   FreePool (Dsdt);
+ }
+@@ -753,9 +831,13 @@
+   IN VOID      *Context
+   )
+ {
+-  (VOID)Event;
++  STATIC BOOLEAN Applying = FALSE;
+   (VOID)Context;
+-  ApplyAllAcpiUpdates ();
++  if (!Applying) {
++    Applying = TRUE;
++    ApplyAllAcpiUpdates (Event == mReadyToBootEvent);
++    Applying = FALSE;
++  }
+ }
+ 
+ EFI_STATUS
+@@ -774,33 +856,24 @@
+   ZeroMem (mAmlCbs, sizeof (mAmlCbs));
+   ZeroMem (mStaPatches, sizeof (mStaPatches));
+ 
+-  Status = gBS->InstallMultipleProtocolInterfaces (
+-                  &mProtoHandle,
+-                  &gQcomAcpiPlatformProtocolGuid,
+-                  &mAcpiPlatformProtocol,
+-                  NULL
+-                  );
++  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnAcpiPlatformTriggerEvent,
++                   NULL, &gEfiEndOfDxeEventGroupGuid, &mEndOfDxeEvent);
+   if (EFI_ERROR (Status)) {
+     return Status;
+   }
+-
+-  (VOID)gBS->CreateEventEx (
+-               EVT_NOTIFY_SIGNAL,
+-               TPL_CALLBACK,
+-               OnAcpiPlatformTriggerEvent,
+-               NULL,
+-               &gEfiEndOfDxeEventGroupGuid,
+-               &mEndOfDxeEvent
+-               );
+-
+-  (VOID)gBS->CreateEventEx (
+-               EVT_NOTIFY_SIGNAL,
+-               TPL_CALLBACK,
+-               OnAcpiPlatformTriggerEvent,
+-               NULL,
+-               &gEfiEventReadyToBootGuid,
+-               &mReadyToBootEvent
+-               );
++  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnAcpiPlatformTriggerEvent,
++                   NULL, &gEfiEventReadyToBootGuid, &mReadyToBootEvent);
++  if (!EFI_ERROR (Status)) {
++    Status = gBS->InstallMultipleProtocolInterfaces (&mProtoHandle, &gQcomAcpiPlatformProtocolGuid,
++                    &mAcpiPlatformProtocol, NULL);
++    if (EFI_ERROR (Status)) {
++      gBS->CloseEvent (mReadyToBootEvent);
++    }
++  }
++  if (EFI_ERROR (Status)) {
++    gBS->CloseEvent (mEndOfDxeEvent);
++    return Status;
++  }
+ 
+   DEBUG ((DEBUG_WARN, "[Np05jAcpiPlatformDxe] Ready (Rev 0x%lx).\n", EFI_ACPIPLATFORM_REVISION_4));
+   return EFI_SUCCESS;
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jAcpiPlatformDxe/Np05jAcpiPlatformDxe.inf
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jAcpiPlatformDxe/Np05jAcpiPlatformDxe.inf
+@@ -32,6 +32,7 @@
+   DebugLib
+ 
+ [Protocols]
++  gNp05jUsbCTypeCProtocolGuid
+   gQcomAcpiPlatformProtocolGuid
+   gEfiAcpiTableProtocolGuid
+   gEfiAcpiSdtProtocolGuid
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jGlinkAbi.h
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jGlinkAbi.h
+@@ -12,7 +12,7 @@
+ #include <Uefi.h>
+ 
+ #define EFI_GLINK_PROTOCOL_GUID \
+-  { 0x3BFCF64D, 0x13D8, 0x4A3A, { 0xB8, 0x1E, 0x8F, 0xB1, 0x7A, 0x67, 0x62, 0xAF } }
++  { 0x3BFCF64D, 0x00CD, 0x41CB, { 0xBE, 0xA5, 0xA7, 0x6C, 0x3A, 0x24, 0x3D, 0xED } }
+ 
+ #define EFI_GLINK_PROTOCOL_REVISION  0x0000000000010001ULL
+ #define GLINK_LINK_ID_VER            0x00000001U
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jPmicGlinkDxe.c
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jPmicGlinkDxe.c
+@@ -5,7 +5,7 @@
+   GLinkDXE ("SMEM" / "lpass" / "PMIC_RTR_ADSP_APPS") with:
+     - Fast 50 ms link-down/open timeout so early boot never stalls
+     - Bounded buffer copies & format-safe logging
+-    - Mandatory ExitBootServices() GLinkClose + GlinkDeregisterLinkStateCB
++    - Bounded BeforeExitBootServices() GLinkClose + GlinkDeregisterLinkStateCB
+       so Windows qcpmicglink8480.sys inherits a clean SMEM channel.
+ 
+   SPDX-License-Identifier: BSD-2-Clause-Patent
+@@ -65,6 +65,20 @@
+ STATIC EFI_HANDLE              mProtocolHandle  = NULL;
+ STATIC EFI_EVENT               mEbsEvent        = NULL;
+ 
++// GLink owns the TX bytes through TX_DONE. Never lend it a caller's stack.
++// A channel epoch rejects late callbacks even if the handle is recycled.
++STATIC UINTN mEpoch;
++STATIC UINTN mTicket;
++STATIC BOOLEAN mClosing;
++STATIC BOOLEAN mQuarantined;
++STATIC struct {
++  BOOLEAN Active;
++  BOOLEAN Awaiting;
++  EFI_STATUS Status;
++  UINTN Length;
++  UINT32 Data[sizeof (usbc_read_buffer_resp_msg) / sizeof (UINT32)];
++} mRpc;
++
+ STATIC
+ EFI_STATUS
+ EnsureGlinkProtocol (
+@@ -84,8 +98,7 @@
+   void                 *Priv
+   )
+ {
+-  (VOID)Priv;
+-  if (LinkInfo == NULL || LinkInfo->remote_ss == NULL) {
++  if ((UINTN)Priv != mEpoch || mAtRuntime || LinkInfo == NULL || LinkInfo->remote_ss == NULL) {
+     return;
+   }
+   if (AsciiStrCmp (PMIC_GLINK_REMOTE_SS_NAME, LinkInfo->remote_ss) == 0) {
+@@ -95,8 +108,7 @@
+         (LinkInfo->xport != NULL) ? LinkInfo->xport : "?"));
+       mCtx.IsPmicLinkUp = TRUE;
+     } else if (LinkInfo->link_state == GLINK_LINK_STATE_DOWN) {
+-      mCtx.IsPmicLinkUp      = FALSE;
+-      mCtx.IsPmicChannelOpen = FALSE;
++      ZeroMem (&mCtx, sizeof (mCtx));
+     }
+   }
+ }
+@@ -111,12 +123,11 @@
+   UINTN              Size
+   )
+ {
+-  (VOID)Handle;
+-  (VOID)Priv;
+-  (VOID)PktPriv;
+-  (VOID)Ptr;
+-  (VOID)Size;
+-  mCtx.TxDone = TRUE;
++  if (mRpc.Active && !mAtRuntime && (UINTN)Priv == mEpoch &&
++      (UINTN)PktPriv == mTicket && Handle == mChannelHandle &&
++      Ptr == mRpc.Data && Size == mRpc.Length) {
++    mCtx.TxDone = TRUE;
++  }
+ }
+ 
+ STATIC
+@@ -131,8 +142,19 @@
+   UINT32         i;
+   EFI_STATUS     Status;
+ 
+-  (VOID)Priv;
+-  if (Handle != NULL && mChannelHandle == NULL) {
++  if ((UINTN)Priv != mEpoch || Handle == NULL ||
++      (mChannelHandle != NULL && Handle != mChannelHandle)) {
++    return;
++  }
++  if (Event == GLINK_LOCAL_DISCONNECTED) {
++    mChannelHandle = NULL;
++    mCtx.IsPmicChannelOpen = FALSE;
++    return;
++  }
++  if (mAtRuntime || mClosing) {
++    return;
++  }
++  if (mChannelHandle == NULL) {
+     mChannelHandle = Handle;
+   }
+ 
+@@ -148,25 +170,26 @@
+     }
+   } else {
+     mCtx.IsPmicChannelOpen = FALSE;
+-    if (Event == GLINK_REMOTE_DISCONNECTED && mGlink != NULL && mChannelHandle != NULL) {
+-      (VOID)mGlink->GlinkClose (mChannelHandle, &Ret);
+-      mChannelHandle = NULL;
+-    }
++    // Never recursively close from a channel callback.
++    mCtx.LatestFullCapacity = 0U;
++    mCtx.PrevRemainingCap = 0U;
+   }
+ }
+ 
+ STATIC
+-void
++EFI_STATUS
+ ProcessRxPayload (
+   const PMIC_GLINK_HEADER_TYPE *Hdr,
+-  UINTN                         Size,
+-  UINT32                       *OutIndication
+-  )
+-{
+-  *OutIndication = 0U;
+-
+-  if (Hdr == NULL || Size < sizeof (PMIC_GLINK_HEADER_TYPE)) {
+-    return;
++  UINTN                         Size
++  )
++{
++  const PMIC_GLINK_HEADER_TYPE *Expected = (CONST VOID *)mRpc.Data;
++
++  if (Hdr == NULL || Size < sizeof (*Hdr) || Size > PMIC_GLINK_PKT_SIZE ||
++      Hdr->msg_type != PMIC_GLINK_MSG_TYPE_REQ_RESP ||
++      Hdr->msg_type != Expected->msg_type || Hdr->msg_owner != Expected->msg_owner ||
++      Hdr->opcode != Expected->opcode) {
++    return EFI_NOT_READY;
+   }
+ 
+   if (Hdr->msg_owner == PMIC_GLINK_MSG_OWNER_CHARGER) {
+@@ -175,6 +198,7 @@
+         if (Size >= sizeof (batt_mngr_get_batt_id_resp_msg)) {
+           const batt_mngr_get_batt_id_resp_msg *Resp = (const batt_mngr_get_batt_id_resp_msg *)Hdr;
+           mCtx.BatteryCount = Resp->battery_id;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+@@ -196,23 +220,18 @@
+             } else {
+               mCtx.PrevRemainingCap = Cap;
+             }
+-            mCtx.BatteryPercentage         = (Cap * 100U) / mCtx.LatestFullCapacity;
+-            mCtx.BatteryPercentageCentiPct = (Cap * 10000U) / mCtx.LatestFullCapacity;
++            mCtx.BatteryPercentage         = ((UINT64)Cap * 100U) / mCtx.LatestFullCapacity;
++            mCtx.BatteryPercentageCentiPct = ((UINT64)Cap * 10000U) / mCtx.LatestFullCapacity;
+           }
+           mCtx.Vbatt = Resp->battery_voltage;
++          mCtx.Ibatt = 0;
+           if (mCtx.Vbatt != 0U) {
+-            INT32 TempRate = Resp->rate * 1000;
+-            mCtx.Ibatt = TempRate / (INT32)mCtx.Vbatt;
++            INT64 TempRate = (INT64)Resp->rate * 1000;
++            mCtx.Ibatt = (INT32)(TempRate / mCtx.Vbatt);
+           }
+           mCtx.PowerState         = Resp->power_state;
+           mCtx.BatteryTemperature = (INT32)(Resp->battery_temperature / 10U) - KELVIN_ZERO_C;
+-        }
+-        break;
+-
+-      case BATT_MNGR_NOTIFY_IND:
+-        if (Size >= sizeof (batt_mngr_notify_ind_msg)) {
+-          const batt_mngr_notify_ind_msg *Ind = (const batt_mngr_notify_ind_msg *)Hdr;
+-          *OutIndication = Ind->notification;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+@@ -220,29 +239,41 @@
+         if (Size >= sizeof (batt_mngr_get_battery_information_resp_msg)) {
+           const batt_mngr_get_battery_information_resp_msg *Info =
+             (const batt_mngr_get_battery_information_resp_msg *)Hdr;
++          const batt_mngr_get_battery_information_req_msg *Req = (const VOID *)mRpc.Data;
++          if (Info->battery_id != Req->battery_id) {
++            return EFI_NOT_READY;
++          }
+           if (Info->last_full_capacity != 0U) {
+             mCtx.LatestFullCapacity = Info->last_full_capacity;
+           }
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+       case BATT_MNGR_POWER_SUPPLY_GET_REQ:
+         if (Size >= sizeof (power_supply_property_resp_msg)) {
+           const power_supply_property_resp_msg *Ps = (const power_supply_property_resp_msg *)Hdr;
+-          if (Ps->property_id == POWER_SUPPLY_OCV) {
+-            mCtx.BatteryOcv = Ps->value / 1000U;
++          if (Ps->property_id != POWER_SUPPLY_OCV) {
++            return EFI_NOT_READY;
+           }
++          if (Ps->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
++          }
++          mCtx.BatteryOcv = Ps->value / 1000U;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+       case BATT_MNGR_GET_CHARGER_POWER_REQ:
+         if (Size >= sizeof (battman_get_charger_power_resp_msg)) {
+           const battman_get_charger_power_resp_msg *Pwr = (const battman_get_charger_power_resp_msg *)Hdr;
+-          if (Pwr->return_code == 0U) {
+-            mCtx.ChargingSource   = (EFI_PMIC_GLINK_CHARGING_SOURCE)Pwr->charging_source;
+-            mCtx.ChargerVoltageMv = Pwr->voltage_mv;
+-            mCtx.ChargerCurrentMa = Pwr->current_ma;
++          if (Pwr->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
+           }
++          mCtx.ChargingSource   = (EFI_PMIC_GLINK_CHARGING_SOURCE)Pwr->charging_source;
++          mCtx.ChargerVoltageMv = Pwr->voltage_mv;
++          mCtx.ChargerCurrentMa = Pwr->current_ma;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+@@ -254,23 +285,22 @@
+       case UCSI_READ_BUFFER_REQ:
+         if (Size >= sizeof (ucsi_read_buffer_resp_msg)) {
+           const ucsi_read_buffer_resp_msg *Resp = (const ucsi_read_buffer_resp_msg *)Hdr;
++          if (Resp->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
++          }
+           CopyMem (mCtx.UcsiDataBuffer, Resp->read_buffer, UCSI_BUFFER_SIZE);
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+       case UCSI_WRITE_BUFFER_REQ:
+         if (Size >= sizeof (ucsi_usbc_write_buffer_resp_msg)) {
+           const ucsi_usbc_write_buffer_resp_msg *Resp = (const ucsi_usbc_write_buffer_resp_msg *)Hdr;
+-          if (Resp->return_code == 0U) {
+-            mCtx.UcsiDataWritten = TRUE;
++          if (Resp->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
+           }
+-        }
+-        break;
+-
+-      case UCSI_NOTIFY_IND:
+-        if (Size >= sizeof (ucsi_notify_ind_msg)) {
+-          const ucsi_notify_ind_msg *Ind = (const ucsi_notify_ind_msg *)Hdr;
+-          *OutIndication = Ind->notification;
++          mCtx.UcsiDataWritten = TRUE;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+@@ -282,16 +312,22 @@
+       case USBC_CMD_READ_REQ:
+         if (Size >= sizeof (usbc_read_buffer_resp_msg)) {
+           const usbc_read_buffer_resp_msg *Resp = (const usbc_read_buffer_resp_msg *)Hdr;
++          if (Resp->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
++          }
+           CopyMem (mCtx.UsbcDataBuffer, Resp->read_buffer, USBC_READ_BUFFER_SIZE);
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+       case USBC_CMD_WRITE_REQ:
+         if (Size >= sizeof (ucsi_usbc_write_buffer_resp_msg)) {
+           const ucsi_usbc_write_buffer_resp_msg *Resp = (const ucsi_usbc_write_buffer_resp_msg *)Hdr;
+-          if (Resp->return_code == 0U) {
+-            mCtx.UsbcDataWritten = TRUE;
++          if (Resp->return_code != 0U) {
++            return EFI_DEVICE_ERROR;
+           }
++          mCtx.UsbcDataWritten = TRUE;
++          return EFI_SUCCESS;
+         }
+         break;
+ 
+@@ -304,21 +340,30 @@
+     {
+       const battman_oem_send_receive_req_resp_msg *Resp =
+         (const battman_oem_send_receive_req_resp_msg *)Hdr;
+-      if (Resp->data_size != 0U) {
++      const battman_oem_send_receive_req_resp_msg *Req = (const VOID *)mRpc.Data;
++      if (Resp->data_size != 0U && Resp->data_size <= MAX_OEM_PROPERTY_DATA_SIZE &&
++          Resp->data_size == Req->data_size) {
+         mCtx.OemDataWritten = TRUE;
+-        CopyMem (mCtx.OemDataBuffer, Resp->oem_buffer, sizeof (mCtx.OemDataBuffer));
++        CopyMem (mCtx.OemDataBuffer, Resp->oem_buffer, Resp->data_size * sizeof (UINT32));
++        return EFI_SUCCESS;
+       }
+     }
+   } else if (Hdr->msg_owner == PMIC_GLINK_MSG_OWNER_MISC) {
+     if (Hdr->opcode == QCMB_READ_BUFFER_REQ && Size >= sizeof (qcmb_read_buffer_resp_msg)) {
+       const qcmb_read_buffer_resp_msg *Resp = (const qcmb_read_buffer_resp_msg *)Hdr;
++      if (Resp->return_code != 0U) {
++        return EFI_DEVICE_ERROR;
++      }
+       CopyMem (mCtx.QcMbDataBuffer, Resp->read_buffer, QCMB_BUFFER_SIZE);
+       mCtx.QcMbReqRtnCode = Resp->return_code;
++      return Resp->return_code == 0U ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+     } else if (Hdr->opcode == QCMB_WRITE_BUFFER_REQ && Size >= sizeof (qcmb_write_buffer_resp_msg)) {
+       const qcmb_write_buffer_resp_msg *Resp = (const qcmb_write_buffer_resp_msg *)Hdr;
+       mCtx.QcMbReqRtnCode = Resp->return_code;
+-    }
+-  }
++      return Resp->return_code == 0U ? EFI_SUCCESS : EFI_DEVICE_ERROR;
++    }
++  }
++  return EFI_NOT_READY;
+ }
+ 
+ STATIC
+@@ -332,28 +377,22 @@
+   UINTN              IntentUsed
+   )
+ {
+-  UINT32         Indication = 0U;
+-  glink_err_type Ret        = GLINK_STATUS_FAILURE;
+-
+-  (VOID)Handle;
+-  (VOID)Priv;
++  glink_err_type Ret = GLINK_STATUS_FAILURE;
++  EFI_STATUS Status;
++  BOOLEAN Current = (UINTN)Priv == mEpoch && Handle == mChannelHandle && !mClosing && !mAtRuntime;
++
+   (VOID)PktPriv;
+   (VOID)IntentUsed;
+-
+-  ProcessRxPayload ((const PMIC_GLINK_HEADER_TYPE *)Ptr, Size, &Indication);
+-
+-  if (mGlink != NULL && mChannelHandle != NULL && Ptr != NULL) {
+-    (VOID)mGlink->GlinkRxDone (mChannelHandle, Ptr, TRUE, &Ret);
+-  }
+-
+-  switch (Indication) {
+-    case 0x80U:
+-    case 0x81U:
+-    case 0x82U:
+-      break;
+-    default:
++  if (Current && mRpc.Active && mRpc.Awaiting && !mCtx.RxNotified && mCtx.IsPmicChannelOpen) {
++    Status = ProcessRxPayload (Ptr, Size);
++    if (Status != EFI_NOT_READY) {
++      mRpc.Status = Status;
+       mCtx.RxNotified = TRUE;
+-      break;
++    }
++  }
++  // Always release the intent on its originating channel, even for an indication.
++  if (mGlink != NULL && Handle != NULL && Ptr != NULL) {
++    (VOID)mGlink->GlinkRxDone (Handle, Ptr, Current, &Ret);
+   }
+ }
+ 
+@@ -366,30 +405,35 @@
+   glink_err_type Ret   = GLINK_STATUS_FAILURE;
+   UINT32         Count = 0U;
+ 
+-  if (mGlink == NULL) {
++  if (mClosing || mGlink == NULL) {
+     return;
+   }
+-
++  mClosing = TRUE;
++  mRpc.Active = FALSE;
+   if (mChannelHandle != NULL) {
+-    if (mCtx.IsPmicChannelOpen) {
+-      EFI_STATUS CloseSt = mGlink->GlinkClose (mChannelHandle, &Ret);
+-      if (!EFI_ERROR (CloseSt) && Ret == GLINK_STATUS_SUCCESS) {
+-        while (mCtx.IsPmicChannelOpen && Count < NP05J_PMIC_LINK_WAIT_STEPS) {
+-          (VOID)MicroSecondDelay (NP05J_PMIC_WAIT_STEP_US);
+-          (VOID)mGlink->GlinkRxPoll (mChannelHandle, &Ret);
+-          Count++;
+-        }
++    EFI_STATUS CloseSt = mGlink->GlinkClose (mChannelHandle, &Ret);
++    if (!EFI_ERROR (CloseSt) && Ret == GLINK_STATUS_SUCCESS) {
++      while (mChannelHandle != NULL && Count++ < NP05J_PMIC_LINK_WAIT_STEPS) {
++        (VOID)MicroSecondDelay (NP05J_PMIC_WAIT_STEP_US);
++        (VOID)mGlink->GlinkRxPoll (mChannelHandle, &Ret);
+       }
+     }
+-    mChannelHandle         = NULL;
+-    mCtx.IsPmicChannelOpen = FALSE;
+-  }
+-
++    // Never recycle a pending TX buffer on an unconfirmed close.
++    if (mChannelHandle != NULL) {
++      mQuarantined = TRUE;
++      mChannelHandle = NULL;
++    }
++  }
+   if (mLinkId.handle != NULL) {
+-    (VOID)mGlink->GlinkDeregisterLinkStateCB (mLinkId.handle, &Ret);
++    if (EFI_ERROR (mGlink->GlinkDeregisterLinkStateCB (mLinkId.handle, &Ret)) ||
++        Ret != GLINK_STATUS_SUCCESS) {
++      mQuarantined = TRUE;
++    }
+     mLinkId.handle = NULL;
+   }
+-  mCtx.IsPmicLinkUp = FALSE;
++  ++mEpoch;
++  ZeroMem (&mCtx, sizeof (mCtx));
++  mClosing = FALSE;
+ }
+ 
+ STATIC
+@@ -403,7 +447,7 @@
+   glink_link_state_type LinkState = GLINK_LINK_STATE_DOWN;
+   UINT32                Count     = 0U;
+ 
+-  if (mAtRuntime) {
++  if (mAtRuntime || mClosing || mQuarantined || mRpc.Active) {
+     return EFI_NOT_READY;
+   }
+ 
+@@ -420,11 +464,15 @@
+     PmicGlinkDisconnectInternal ();
+   }
+ 
++  if (mQuarantined) {
++    return EFI_DEVICE_ERROR;
++  }
++  ++mEpoch;
+   ZeroMem (&mOpenCfg, sizeof (mOpenCfg));
+   mOpenCfg.transport      = PMIC_GLINK_XPORT_NAME;
+   mOpenCfg.remote_ss      = PMIC_GLINK_REMOTE_SS_NAME;
+   mOpenCfg.name           = PMIC_GLINK_COMM_ADSP_PORT_NAME;
+-  mOpenCfg.priv           = &mCtx;
++  mOpenCfg.priv           = (VOID *)mEpoch;
+   mOpenCfg.notify_rx      = OnGlinkNotifyRx;
+   mOpenCfg.notify_tx_done = OnGlinkNotifyTxDone;
+   mOpenCfg.notify_state   = OnGlinkStateChange;
+@@ -439,7 +487,7 @@
+   mCtx.IsPmicLinkUp      = FALSE;
+   mCtx.IsPmicChannelOpen = FALSE;
+ 
+-  Status = mGlink->GlinkRegisterLinkStateCB (&mLinkId, &mCtx, &Ret);
++  Status = mGlink->GlinkRegisterLinkStateCB (&mLinkId, (VOID *)mEpoch, &Ret);
+   if (EFI_ERROR (Status) || Ret != GLINK_STATUS_SUCCESS || mLinkId.handle == NULL) {
+     DEBUG ((DEBUG_INFO, "[Np05jPmicGlinkDxe] GlinkRegisterLinkStateCB failed: %r (%d)\n", Status, (INT32)Ret));
+     return EFI_NOT_READY;
+@@ -454,7 +502,7 @@
+     Count++;
+   }
+ 
+-  if (!mCtx.IsPmicLinkUp) {
++  if (!mCtx.IsPmicLinkUp || Count == NP05J_PMIC_LINK_WAIT_STEPS) {
+     DEBUG ((DEBUG_INFO, "[Np05jPmicGlinkDxe] lpass SMEM link down (50ms fast timeout).\n"));
+     PmicGlinkDisconnectInternal ();
+     return EFI_NOT_READY;
+@@ -469,6 +517,9 @@
+ 
+   Count = 0U;
+   while (Count < NP05J_PMIC_LINK_WAIT_STEPS) {
++    if (mChannelHandle == NULL || !mCtx.IsPmicLinkUp) {
++      break;
++    }
+     Status = mGlink->GlinkRxPoll (mChannelHandle, &Ret);
+     if (mCtx.IsPmicChannelOpen && Ret == GLINK_STATUS_SUCCESS && !EFI_ERROR (Status)) {
+       break;
+@@ -477,7 +528,7 @@
+     Count++;
+   }
+ 
+-  if (!mCtx.IsPmicChannelOpen) {
++  if (!mCtx.IsPmicChannelOpen || Count == NP05J_PMIC_LINK_WAIT_STEPS) {
+     DEBUG ((DEBUG_INFO, "[Np05jPmicGlinkDxe] GlinkOpen handshake timeout (50ms).\n"));
+     PmicGlinkDisconnectInternal ();
+     return EFI_NOT_READY;
+@@ -493,61 +544,76 @@
+   IN UINTN       TxSize
+   )
+ {
+-  EFI_STATUS     Status;
++  const PMIC_GLINK_HEADER_TYPE *Req = TxBuf;
++  EFI_STATUS Status = EFI_NOT_READY;
+   glink_err_type Ret = GLINK_STATUS_FAILURE;
+-  UINT32         i;
+-  UINT32         Count = 0U;
+-  EFI_TPL        OrigTpl;
+-
+-  if (mAtRuntime || mGlink == NULL || mChannelHandle == NULL || !mCtx.IsPmicChannelOpen) {
++  UINT32 Count;
++  EFI_TPL OrigTpl;
++  BOOLEAN Sent = FALSE;
++
++  if (TxBuf == NULL || TxSize < sizeof (*Req) || TxSize > sizeof (mRpc.Data)) {
++    return EFI_INVALID_PARAMETER;
++  }
++  if (mAtRuntime) {
+     return EFI_NOT_READY;
+   }
+-
+   OrigTpl = gBS->RaiseTPL (TPL_CALLBACK);
+-
+-  mCtx.TxDone     = FALSE;
++  if (mAtRuntime || mClosing || mRpc.Active || mQuarantined || mGlink == NULL ||
++      mChannelHandle == NULL || !mCtx.IsPmicChannelOpen || !mCtx.IsPmicLinkUp) {
++    goto Done;
++  }
++  ++mTicket;
++  CopyMem (mRpc.Data, TxBuf, TxSize);
++  mRpc.Length = TxSize;
++  mRpc.Status = EFI_NOT_READY;
++  mCtx.TxDone = FALSE;
+   mCtx.RxNotified = FALSE;
+-
+-  Status = EFI_DEVICE_ERROR;
+-  for (i = 0U; i < NP05J_PMIC_LINK_WAIT_STEPS; i++) {
+-    glink_err_type PollRet = GLINK_STATUS_FAILURE;
+-    Status = mGlink->GlinkTx (mChannelHandle, &mCtx, TxBuf, TxSize, GLINK_TX_NO_OPTIONS, &Ret);
+-    if (!EFI_ERROR (Status) && Ret == GLINK_STATUS_SUCCESS) {
++  mRpc.Active = TRUE;
++  // One bounded budget covers submission and both completions, in either order.
++  Status = EFI_TIMEOUT;
++  for (Count = 0; Count < NP05J_PMIC_RPC_WAIT_STEPS; ++Count) {
++    if (!mCtx.IsPmicLinkUp || !mCtx.IsPmicChannelOpen || mChannelHandle == NULL ||
++        !mRpc.Active || mAtRuntime) {
++      Status = EFI_DEVICE_ERROR;
+       break;
+     }
+-    (VOID)MicroSecondDelay (NP05J_PMIC_WAIT_STEP_US);
+-    (VOID)mGlink->GlinkRxPoll (mChannelHandle, &PollRet);
+-  }
+-
+-  if (EFI_ERROR (Status) || Ret != GLINK_STATUS_SUCCESS) {
+-    gBS->RestoreTPL (OrigTpl);
+-    return EFI_DEVICE_ERROR;
+-  }
+-
+-  while (!mCtx.TxDone && Count < NP05J_PMIC_RPC_WAIT_STEPS) {
++    if (!Sent && Count < NP05J_PMIC_LINK_WAIT_STEPS) {
++      mRpc.Awaiting = TRUE;
++      Sent = !EFI_ERROR (mGlink->GlinkTx (mChannelHandle, (VOID *)mTicket,
++                               mRpc.Data, TxSize, GLINK_TX_NO_OPTIONS, &Ret)) &&
++             Ret == GLINK_STATUS_SUCCESS;
++      if (!Sent) {
++        mRpc.Awaiting = FALSE;
++        mCtx.TxDone = FALSE;
++        mCtx.RxNotified = FALSE;
++      }
++    }
++    if (!Sent && Count + 1U >= NP05J_PMIC_LINK_WAIT_STEPS) {
++      Status = EFI_DEVICE_ERROR;
++      break;
++    }
++    if (Sent && mCtx.TxDone) {
++      if (Req->msg_type == PMIC_GLINK_MSG_TYPE_NOTIFICATION) {
++        Status = EFI_SUCCESS;
++        break;
++      }
++      if (mCtx.RxNotified) {
++        Status = mRpc.Status;
++        break;
++      }
++    }
++    if (mChannelHandle == NULL || !mCtx.IsPmicChannelOpen) {
++      Status = EFI_DEVICE_ERROR;
++      break;
++    }
+     (VOID)MicroSecondDelay (NP05J_PMIC_WAIT_STEP_US);
+     (VOID)mGlink->GlinkRxPoll (mChannelHandle, &Ret);
+-    Count++;
+-  }
+-  if (!mCtx.TxDone) {
+-    gBS->RestoreTPL (OrigTpl);
+-    return EFI_TIMEOUT;
+-  }
+-
+-  Count = 0U;
+-  while (!mCtx.RxNotified && Count < NP05J_PMIC_RPC_WAIT_STEPS) {
+-    (VOID)MicroSecondDelay (NP05J_PMIC_WAIT_STEP_US);
+-    if (!mCtx.IsPmicLinkUp || !mCtx.IsPmicChannelOpen) {
+-      gBS->RestoreTPL (OrigTpl);
+-      return EFI_DEVICE_ERROR;
+-    }
+-    (VOID)mGlink->GlinkRxPoll (mChannelHandle, &Ret);
+-    Count++;
+-  }
+-
+-  Status          = mCtx.RxNotified ? EFI_SUCCESS : EFI_TIMEOUT;
+-  mCtx.RxNotified = FALSE;
+-
++  }
++  mRpc.Active = FALSE;
++  if (EFI_ERROR (Status) && (!mCtx.RxNotified || !mCtx.TxDone || !mCtx.IsPmicChannelOpen)) {
++    PmicGlinkDisconnectInternal ();
++  }
++Done:
+   gBS->RestoreTPL (OrigTpl);
+   return Status;
+ }
+@@ -689,7 +755,10 @@
+     InfoReq.header.msg_type  = PMIC_GLINK_MSG_TYPE_REQ_RESP;
+     InfoReq.header.opcode    = BATT_MNGR_GET_BATTERY_INFORMATION_REQ;
+     InfoReq.battery_id       = BatteryIndex;
+-    (VOID)PmicGlinkSyncSendReceive (&InfoReq, sizeof (InfoReq));
++    Status = PmicGlinkSyncSendReceive (&InfoReq, sizeof (InfoReq));
++    if (EFI_ERROR (Status)) {
++      return Status;
++    }
+   }
+ 
+   ZeroMem (&Req, sizeof (Req));
+@@ -975,8 +1044,10 @@
+ {
+   (VOID)Event;
+   (VOID)Context;
+-  mAtRuntime = TRUE;
+-  PmicGlinkDisconnectInternal ();
++  if (!mAtRuntime) {
++    mAtRuntime = TRUE;
++    PmicGlinkDisconnectInternal ();
++  }
+ }
+ 
+ EFI_STATUS
+@@ -995,28 +1066,18 @@
+   ZeroMem (&mLinkId, sizeof (mLinkId));
+   ZeroMem (&mOpenCfg, sizeof (mOpenCfg));
+ 
+-  /* Attempt 50 ms non-blocking connect; never fail driver entry if ADSP is down */
++  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnPmicGlinkExitBootServices,
++                   NULL, &gEfiEventBeforeExitBootServicesGuid, &mEbsEvent);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++  Status = gBS->InstallMultipleProtocolInterfaces (&mProtocolHandle,
++                  &gQcomPmicGlinkProtocolGuid, &mPmicGlinkProtocol, NULL);
++  if (EFI_ERROR (Status)) {
++    gBS->CloseEvent (mEbsEvent);
++    return Status;
++  }
+   (VOID)PmicGlinkConnectInternal ();
+-
+-  Status = gBS->InstallMultipleProtocolInterfaces (
+-                  &mProtocolHandle,
+-                  &gQcomPmicGlinkProtocolGuid,
+-                  &mPmicGlinkProtocol,
+-                  NULL
+-                  );
+-  if (EFI_ERROR (Status)) {
+-    PmicGlinkDisconnectInternal ();
+-    return Status;
+-  }
+-
+-  (VOID)gBS->CreateEventEx (
+-               EVT_NOTIFY_SIGNAL,
+-               TPL_NOTIFY,
+-               OnPmicGlinkExitBootServices,
+-               NULL,
+-               &gEfiEventExitBootServicesGuid,
+-               &mEbsEvent
+-               );
+ 
+   DEBUG ((DEBUG_WARN, "[Np05jPmicGlinkDxe] Ready (Rev 0x%lx, ChannelOpen=%u).\n",
+     EFI_PMICGLINK_PROTOCOL_REVISION_B,
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jPmicGlinkDxe.inf
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe/Np05jPmicGlinkDxe.inf
+@@ -34,7 +34,7 @@
+   gQcomPmicGlinkProtocolGuid
+ 
+ [Guids]
+-  gEfiEventExitBootServicesGuid
++  gEfiEventBeforeExitBootServicesGuid
+ 
+ [Depex]
+   TRUE
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jUsbCTypeCDxe/Np05jUsbCTypeCDxe.c
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jUsbCTypeCDxe/Np05jUsbCTypeCDxe.c
+@@ -227,7 +227,11 @@
+   BOOLEAN                    DpAuxCalibrated;
+   BOOLEAN                    ExitedBootServices;
+   BOOLEAN                    FullAdspBooted;
+-  BOOLEAN                    FullCdspBooted;
++  BOOLEAN                    AdspAttempted;
++  BOOLEAN                    CdspAttempted;
++  BOOLEAN                    CdspLinkObserved;
++  BOOLEAN                    Preparing;
++  BOOLEAN                    HandoffComplete;
+   BOOLEAN                    SinkPowerUnsupported;
+   BOOLEAN                    Dwc3ClockWarned;
+ } NP05J_USBC_CONTEXT;
+@@ -1133,6 +1137,7 @@
+   mCtx.State.RequestedRole = Role;
+   if (Role == NP05J_USB_ROLE_DEVICE) {
+     mReadyToBootHandled = FALSE;
++    mCtx.HandoffComplete = FALSE;
+     if (mCtx.FullAdspBooted) {
+       Np05jProgramDwc3Role (FALSE);
+     }
+@@ -1395,10 +1400,10 @@
+   UINTN                Idx;
+   NP05J_PIL_SUBSYS_CFG Cfg;
+ 
+-  if (mCtx.FullAdspBooted) {
++  if (mCtx.AdspAttempted) {
+     return;
+   }
+-  mCtx.FullAdspBooted = TRUE;
++  mCtx.AdspAttempted = TRUE;
+ 
+   /* 1. Connect all BlockIo handles recursively so LUN 4 FAT modem_a / modem_b mount */
+   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiBlockIoProtocolGuid, NULL, &NumHandles, &Handles);
+@@ -1466,10 +1471,10 @@
+   }
+   DEBUG ((DEBUG_INFO, "[Np05jUsbCTypeCDxe] PIL FULL_ADSP: %r\n", Status));
+ 
+-  /* 4. Wait 300 ms for ADSP ChargerPD / PmicTccInit -> unlocks PD 3.0 / PPS 56W+ & DRP/OTG 5V! */
+   if (!EFI_ERROR (Status)) {
++    mCtx.FullAdspBooted = TRUE;
+     gBS->Stall (300000U);
+-    DEBUG ((DEBUG_INFO, "[Np05jUsbCTypeCDxe] ADSP ChargerPD active: USB-C PD 3.0 / PPS 56W+ & DRP/OTG unlocked!\n"));
++    DEBUG ((DEBUG_INFO, "[Np05jUsbCTypeCDxe] ADSP PIL loaded. Charger service unconfirmed.\n"));
+   }
+ }
+ 
+@@ -1822,7 +1827,7 @@
+ typedef struct {
+   UINT32 Magic;          /* +0x00: 0x50534443 ("CDSP") */
+   UINT32 Version;        /* +0x04: 1 */
+-  UINT32 Flags;          /* +0x08: bit0=ImemPre, bit1=PilOk, bit2=480Found, bit3=94Found, bit4=Wdog610, bit5=BootShimHypSkip */
++  UINT32 Flags;          /* +0x08: bit0=ImemPre, bit1=PilProtocol, bit2=480Found, bit3=94Found, bit4=Wdog610, bit5=BootShimHypSkip, bit6=fresh link, bit7=timeout, bit8=preexisting */
+   UINT32 NpaMask;        /* +0x0C: 0x1F expected */
+   UINT32 HypStatus;      /* +0x10: low 32b of EFI_STATUS | bit31 if error */
+   UINT32 HypR0;          /* +0x14 */
+@@ -1865,6 +1870,7 @@
+     (CONST volatile USBC_SMEM_PTABLE *)(UINTN)USBC_SM8750_SMEM_TOC_PHYS;
+   UINT32 NumEntries, i;
+ 
++  ZeroMem (Diag->Smem478W, sizeof (Diag->Smem478W));
+   Diag->SmemItemCount = 0U;
+   Diag->Smem480W[0]   = 0U;
+   Diag->Smem480W[1]   = 0U;
+@@ -1878,7 +1884,10 @@
+     return;
+   }
+ 
+-  NumEntries = (Toc->NumEntries > 60U) ? 60U : Toc->NumEntries;
++  NumEntries = Toc->NumEntries;
++  if (NumEntries > ARRAY_SIZE (Toc->Entry)) {
++    return;
++  }
+   for (i = 0U; i < NumEntries; i++) {
+     UINT32 Off = Toc->Entry[i].Offset;
+     UINT32 Sz  = Toc->Entry[i].Size;
+@@ -1888,7 +1897,8 @@
+     CONST volatile USBC_SMEM_PARTITION_HDR *Phdr;
+     UINT32 UncachedEnd, Cur;
+ 
+-    if (Off == 0U || Sz < sizeof (USBC_SMEM_PARTITION_HDR) || (Off + Sz) > USBC_SM8750_SMEM_SIZE_BYTES) {
++    if (Off == 0U || (Off & 3U) != 0U || Off >= USBC_SM8750_SMEM_SIZE_BYTES - 0x1000U ||
++        Sz < sizeof (USBC_SMEM_PARTITION_HDR) || Sz > USBC_SM8750_SMEM_SIZE_BYTES - 0x1000U - Off) {
+       continue;
+     }
+     if (!((H0 == 0U && H1 == 5U) || (H0 == 5U && H1 == 0U))) {
+@@ -1896,47 +1906,71 @@
+     }
+     PBase = USBC_SM8750_SMEM_BASE_PHYS + (UINT64)Off;
+     Phdr  = (CONST volatile USBC_SMEM_PARTITION_HDR *)(UINTN)PBase;
+-    if (Phdr->Magic != 0x54525024U) {
++    if (Phdr->Magic != 0x54525024U || Phdr->Host0 != H0 || Phdr->Host1 != H1 || Phdr->Size != Sz) {
+       continue;
+     }
+-    UncachedEnd = (Phdr->OffsetFreeUncached > Sz) ? Sz : Phdr->OffsetFreeUncached;
++    UncachedEnd = Phdr->OffsetFreeUncached;
++    if (UncachedEnd > Sz) {
++      return;
++    }
+     Cur = sizeof (USBC_SMEM_PARTITION_HDR);
+     while ((Cur + sizeof (USBC_SMEM_PRIVATE_ENTRY)) <= UncachedEnd) {
+       CONST volatile USBC_SMEM_PRIVATE_ENTRY *E =
+         (CONST volatile USBC_SMEM_PRIVATE_ENTRY *)(UINTN)(PBase + Cur);
++      UINT32 Header = sizeof (*E) + E->PaddingHdr;
++      UINT32 Alloc  = E->Size;
++      UINT32 Pad    = E->PaddingData;
++      UINT32 Item   = E->Item;
+       UINT32 Step, RealSz;
+       CONST volatile UINT32 *Data32;
+ 
+-      if (E->Canary != 0xA5A5U) {
+-        break;
++      if (E->Canary != 0xA5A5U || ((Header | Alloc) & 3U) != 0U ||
++          Header > UncachedEnd - Cur || Alloc > UncachedEnd - Cur - Header || Pad > Alloc) {
++        Diag->Flags &= ~(BIT2 | BIT3);
++        return;
+       }
+-      Step = (UINT32)sizeof (USBC_SMEM_PRIVATE_ENTRY) + (UINT32)E->PaddingHdr + E->Size;
+-      if (Step < sizeof (USBC_SMEM_PRIVATE_ENTRY) || (Cur + Step) > Sz) {
+-        break;
+-      }
++      Step = Header + Alloc;
+       Diag->SmemItemCount++;
+-      RealSz = (E->Size >= E->PaddingData) ? (E->Size - E->PaddingData) : 0U;
+-      Data32 = (CONST volatile UINT32 *)(UINTN)(PBase + Cur + sizeof (USBC_SMEM_PRIVATE_ENTRY) + E->PaddingHdr);
+-      if (E->Item == 478U && RealSz >= 16U) {
++      RealSz = Alloc - Pad;
++      Data32 = (CONST volatile UINT32 *)(UINTN)(PBase + Cur + Header);
++      if (Item == 478U && RealSz >= 16U) {
+         Diag->Smem478W[0] = Data32[0];
+         Diag->Smem478W[1] = Data32[1];
+         Diag->Smem478W[2] = Data32[2];
+         Diag->Smem478W[3] = Data32[3];
+-      } else if (E->Item == 480U && RealSz >= 8U) {
++      } else if (Item == 480U && RealSz >= 8U) {
+         Diag->Flags      |= BIT2;
+         Diag->Smem480W[0] = Data32[0];
+         Diag->Smem480W[1] = Data32[1];
+-      } else if (E->Item == 94U && RealSz >= 16U) {
+-        Diag->Flags      |= BIT3;
++      } else if (Item == 94U && RealSz >= 16U) {
++        UINT32 Counts = Data32[3];
++        UINT32 Total  = Counts & 0xFFFFU;
+         Diag->Smem94Magic = Data32[0];
+-        Diag->Smem94Valid = (Data32[3] >> 16) & 0xFFFFU;
+-      } else if (E->Item == 601U && RealSz >= 4U) {
++        Diag->Smem94Valid = Counts >> 16;
++        // SMP2P v1 has a 20-byte header and 20 bytes per entry.
++        if ((Data32[1] & 0xFFU) == 1U && Data32[2] == 5U && RealSz >= 20U &&
++            Total > 0U && Total <= (RealSz - 20U) / 20U && Diag->Smem94Valid <= Total) {
++          Diag->Flags |= BIT3;
++        }
++      } else if (Item == 601U && RealSz >= 4U) {
+         Diag->Smem601First4 = Data32[0];
+       }
+       Cur += Step;
+     }
++    if (Cur != UncachedEnd || Phdr->OffsetFreeUncached != UncachedEnd) {
++      Diag->Flags &= ~(BIT2 | BIT3);
++    }
+     break;
+   }
++}
++
++STATIC
++BOOLEAN
++CdspLinkValid (CONST NP05J_CDSP_DIAG *Diag)
++{
++  return (Diag->Flags & (BIT2 | BIT3)) == (BIT2 | BIT3) &&
++         Diag->Smem480W[0] == 0x00010000U && Diag->Smem94Magic == 0x504D5324U &&
++         Diag->Smem94Valid != 0U;
+ }
+ 
+ STATIC
+@@ -1969,11 +2003,12 @@
+   UINT64               HypR0 = 0ULL;
+   UINT64               HypR1 = 0ULL;
+   UINT32               WaitMs;
+-
+-  if (mCtx.FullCdspBooted) {
++  BOOLEAN              Preexisting;
++
++  if (mCtx.CdspAttempted) {
+     return;
+   }
+-  mCtx.FullCdspBooted = TRUE;
++  mCtx.CdspAttempted = TRUE;
+ 
+   ZeroMem (&Diag, sizeof (Diag));
+   Diag.Magic       = 0x50534443U; /* "CDSP" */
+@@ -1984,17 +2019,17 @@
+   Diag.Pil12Status = 0xFFFFFFFFU;
+ 
+   if (Np05jIsCdspAlreadyInImem ()) {
+-    Diag.Flags |= BIT0;
++    Diag.Flags |= BIT0 | BIT8;
+     Diag.ImemPost0 = *(CONST volatile UINT32 *)(UINTN)USBC_SM8750_IMEM_PIL_BASE;
+     Np05jSnapshotCdspSmem (&Diag);
+     Np05jPublishCdspDiag (&Diag);
+-    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] FULL_CDSP already active in IMEM (skipping duplicate boot).\n"));
++    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] CDSP IMEM marker already present. Skipping reload, link freshness unknown.\n"));
+     return;
+   }
+ 
+   Status = gBS->LocateProtocol (&mQcomPilProtocolGuid, NULL, (VOID **)&Pil);
+   if (EFI_ERROR (Status) || Pil == NULL || Pil->ProcessPilImageExt == NULL) {
+-    Diag.Pil25Status = Np05jPackStatus (Status);
++    Diag.Pil25Status = Np05jPackStatus (EFI_ERROR (Status) ? Status : EFI_NOT_FOUND);
+     Np05jPublishCdspDiag (&Diag);
+     DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] PILDxe protocol unavailable (%r); skipping FULL_CDSP boot.\n", Status));
+     return;
+@@ -2082,7 +2117,24 @@
+   DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] CDSP QMP load_state(cdsp,on): %r\n", Status));
+ 
+   /* Step 0.75: Hold persistent TURBO (0x180) votes on vdd_{mx,cx,mxc,nsp,nsp2} */
++  if (Status != EFI_SUCCESS) {
++    Np05jPublishCdspDiag (&Diag);
++    return;
++  }
+   Diag.NpaMask = Np05jCdspVoteTurboViaNpa ();
++
++  if (Diag.NpaMask != 0x1FU) {
++    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] CDSP incomplete NPA votes (0x%x)\n", Diag.NpaMask));
++    Np05jPublishCdspDiag (&Diag);
++    return;
++  }
++
++  // A previous boot can leave a syntactically valid link in shared RAM.
++  Np05jSnapshotCdspSmem (&Diag);
++  Preexisting = CdspLinkValid (&Diag);
++  if (Preexisting) {
++    Diag.Flags |= BIT8;
++  }
+ 
+   /* Step 1: Load FULL_CDSP_DTB (\image\cdsp_dtb @ 0x9EB00000 len 0x80000, SubsysID=0x25,
+    *         ProxyGuid={973F30F9-...} pil_proxy_vote_37 owns PIL_CDSP rail+ICB votes!) */
+@@ -2148,15 +2200,23 @@
+     for (WaitMs = 0U; WaitMs <= 1500U; WaitMs += 25U) {
+       Np05jSnapshotCdspSmem (&Diag);
+       Diag.WaitMs = WaitMs;
+-      if ((Diag.Flags & BIT2) != 0U && Diag.Smem480W[0] != 0U && Diag.Smem94Magic == 0x504D5324U) {
++      if (!CdspLinkValid (&Diag)) {
++        Preexisting = FALSE;
++      } else if (!Preexisting) {
++        Diag.Flags |= BIT6;
++        mCtx.CdspLinkObserved = TRUE;
+         break;
+       }
+       if (WaitMs < 1500U) {
+         gBS->Stall (25000U);
+       }
+     }
+-    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] Hexagon V79 NPU ready in %ums (480=%08x/%08x, 94=%08x, items=%u)!\n",
+-      Diag.WaitMs, Diag.Smem480W[0], Diag.Smem480W[1], Diag.Smem94Magic, Diag.SmemItemCount));
++    if (!mCtx.CdspLinkObserved) {
++      Diag.Flags |= BIT7;
++    }
++    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] CDSP %a after %ums (480=%08x, 94=%08x valid=%u)\n",
++      mCtx.CdspLinkObserved ? "LINK_OBSERVED" : "TIMEOUT", Diag.WaitMs,
++      Diag.Smem480W[0], Diag.Smem94Magic, Diag.Smem94Valid));
+   } else {
+     Np05jSnapshotCdspSmem (&Diag);
+   }
+@@ -2343,9 +2403,10 @@
+     return;
+   }
+ 
+-  if (mReadyToBootHandled) {
++  if (mReadyToBootHandled || mCtx.Preparing || mCtx.ExitedBootServices) {
+     return;
+   }
++  mCtx.Preparing = TRUE;
+   mReadyToBootHandled = TRUE;
+ 
+   /* 0. Zero the 48-byte ACPI UCSI OPM RAM mailbox and write back cachelines before OS boot */
+@@ -2392,6 +2453,27 @@
+   /* 5. Boot FULL_CDSP_DTB (0x25) + FULL_CDSP (0x12, Prx12=0) using hardware-proven lab4 sequence
+    *    (HYP_ASSIGN 0x82600000+1M + AOSS QMP load_state=on + NPA TURBO 0x180 + IMEM idempotency guard) */
+   Np05jBootFullCdspForNpu ();
++  mCtx.HandoffComplete = TRUE;
++  mCtx.Preparing = FALSE;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++PrepareOsHandoff (OUT BOOLEAN *ExposeCdsp)
++{
++  if (ExposeCdsp == NULL) {
++    return EFI_INVALID_PARAMETER;
++  }
++  *ExposeCdsp = FALSE;
++  if (mCtx.ExitedBootServices || mCtx.Preparing || Np05jIsCurrentBootOptionUsbDeviceTool ()) {
++    return EFI_NOT_READY;
++  }
++  if (!mCtx.HandoffComplete) {
++    OnReadyToBootUsbC (NULL, NULL);
++  }
++  *ExposeCdsp = mCtx.HandoffComplete && mCtx.FullAdspBooted && mCtx.CdspLinkObserved;
++  return mCtx.HandoffComplete ? EFI_SUCCESS : EFI_NOT_READY;
+ }
+ 
+ STATIC
+@@ -2425,6 +2507,26 @@
+   ZeroMem (&mCtx, sizeof (mCtx));
+   mCtx.State.RequestedRole = NP05J_USB_ROLE_AUTO;
+ 
++  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, OnExitBootServicesUsbC,
++                   NULL, &gEfiEventExitBootServicesGuid, &mCtx.ExitBootServicesEvent);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnReadyToBootUsbC,
++                   NULL, &gEfiEventReadyToBootGuid, &mCtx.ReadyToBootEvent);
++  if (EFI_ERROR (Status)) {
++    goto Fail;
++  }
++  Status = gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnPollTimerTick,
++                   NULL, &mCtx.PollTimerEvent);
++  if (EFI_ERROR (Status)) {
++    goto Fail;
++  }
++  Status = gBS->SetTimer (mCtx.PollTimerEvent, TimerPeriodic, NP05J_USBC_POLL_PERIOD_100NS);
++  if (EFI_ERROR (Status)) {
++    goto Fail;
++  }
++
+   /* Vote 6 USB PHY / eUSB2 Repeater rails via RPMh (kept alive past ExitBootServices) */
+   Np05jVoteUsbPhyRailsViaRpmh ();
+ 
+@@ -2454,6 +2556,8 @@
+   mCtx.Protocol.DpAuxTransfer       = Np05jDpAuxTransfer;
+   mCtx.Protocol.ConfigureSbuAuxMode = Np05jConfigureSbuAuxMode;
+ 
++  mCtx.Protocol.PrepareOsHandoff = PrepareOsHandoff;
++
+   ProtocolHandle = NULL;
+   Status = gBS->InstallMultipleProtocolInterfaces (
+                   &ProtocolHandle,
+@@ -2462,41 +2566,11 @@
+                   NULL
+                   );
+   if (EFI_ERROR (Status)) {
+-    DEBUG ((DEBUG_WARN, "[Np05jUsbCTypeCDxe] Protocol install failed: %r\n", Status));
++    goto Fail;
+   }
+ 
+   /* Initial Type-C / PD / DP / AUX detection pass */
+   Np05jPollAndUpdateTypeC (FALSE);
+-
+-  /* Register 250 ms periodic hotplug / auto role-switch / PD polling timer */
+-  Status = gBS->CreateEvent (
+-                  EVT_TIMER | EVT_NOTIFY_SIGNAL,
+-                  TPL_CALLBACK,
+-                  OnPollTimerTick,
+-                  NULL,
+-                  &mCtx.PollTimerEvent
+-                  );
+-  if (!EFI_ERROR (Status)) {
+-    gBS->SetTimer (mCtx.PollTimerEvent, TimerPeriodic, NP05J_USBC_POLL_PERIOD_100NS);
+-  }
+-
+-  /* Register ReadyToBoot (boots FULL_ADSP_DTB + FULL_ADSP for 56W+ PD/PPS + DRP/OTG) & ExitBootServices */
+-  gBS->CreateEventEx (
+-         EVT_NOTIFY_SIGNAL,
+-         TPL_CALLBACK,
+-         OnReadyToBootUsbC,
+-         NULL,
+-         &gEfiEventReadyToBootGuid,
+-         &mCtx.ReadyToBootEvent
+-         );
+-  gBS->CreateEventEx (
+-         EVT_NOTIFY_SIGNAL,
+-         TPL_NOTIFY,
+-         OnExitBootServicesUsbC,
+-         NULL,
+-         &gEfiEventExitBootServicesGuid,
+-         &mCtx.ExitBootServicesEvent
+-         );
+ 
+   /* Disarm EFI watchdog at DXE init in case BDS/direct boot leaves default timer armed */
+   (VOID)gBS->SetWatchdogTimer (0, 0x0000ULL, 0, NULL);
+@@ -2515,4 +2589,22 @@
+     ));
+ 
+   return EFI_SUCCESS;
+-}
++
++Fail:
++  if (mCtx.PollTimerEvent != NULL) {
++    gBS->CloseEvent (mCtx.PollTimerEvent);
++  }
++  if (mCtx.ReadyToBootEvent != NULL) {
++    gBS->CloseEvent (mCtx.ReadyToBootEvent);
++  }
++  gBS->CloseEvent (mCtx.ExitBootServicesEvent);
++  if (mCtx.I2cProto != NULL && mCtx.I2cProto->Close != NULL) {
++    if (mCtx.I2cHandleNb7 != NULL) {
++      mCtx.I2cProto->Close (mCtx.I2cHandleNb7);
++    }
++    if (mCtx.I2cHandleWcd != NULL) {
++      mCtx.I2cProto->Close (mCtx.I2cHandleWcd);
++    }
++  }
++  return Status;
++}
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/Include/Protocol/Np05jUsbCTypeC.h
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/Include/Protocol/Np05jUsbCTypeC.h
+@@ -18,7 +18,7 @@
+ 
+ #include <Uefi.h>
+ 
+-#define NP05J_USBC_TYPEC_PROTOCOL_REVISION  0x00010000ULL
++#define NP05J_USBC_TYPEC_PROTOCOL_REVISION  0x00010001ULL
+ 
+ #define NP05J_USBC_TYPEC_PROTOCOL_GUID \
+   { 0x4E503035, 0x4A55, 0x5342, { 0x43, 0x54, 0x59, 0x50, 0x45, 0x43, 0x87, 0x50 } }
+@@ -265,6 +265,8 @@
+   NP05J_USBC_CONFIG_DP        ConfigureDpAltMode;
+   NP05J_USBC_DP_AUX_TRANSFER  DpAuxTransfer;
+   NP05J_USBC_CONFIG_SBU_AUX   ConfigureSbuAuxMode;
++  // ReadyToBoot only. Idempotent even when ACPI's callback runs first.
++  EFI_STATUS (EFIAPI *PrepareOsHandoff)(OUT BOOLEAN *ExposeCdsp);
+ };
+ 
+ #endif /* __NP05J_USBC_TYPEC_PROTOCOL_H__ */
+--- a/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
++++ b/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
+@@ -2646,6 +2646,19 @@
+             Name (_UID, 0x00)
+             Method (_STA, 0, NotSerialized) { Return (Zero) }
+         }
++#if NP05J_ACPI_STAGE == 5
++        /* Fail closed until the current OS handoff observes both DSPs.
++         * BytePrefix keeps the AML length stable when DXE commits CDOK. */
++        Name (CDOK, 0xFF)
++        Method (CDST, 0, NotSerialized)
++        {
++            If (LEqual (CDOK, 0x0F)) { Return (0x0F) }
++            Return (Zero)
++        }
++#define NP05J_CDSP_STA Method (_STA, 0, NotSerialized) { Return (CDST ()) }
++#else
++#define NP05J_CDSP_STA Method (_STA, 0, NotSerialized) { Return (0x0F) }
++#endif
+         Device (SOCS)
+         {
+             Name (_HID, "QCOM103B")
+@@ -2659,7 +2672,7 @@
+                 \_SB.ADSS,
+                 \_SB.CDSS
+             })
+-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
++            NP05J_CDSP_STA
+         }
+         Device (FGBC)
+         {
+@@ -2698,7 +2711,7 @@
+                 \_SB.GLNK,
+                 \_SB.PEP0
+             })
+-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
++            NP05J_CDSP_STA
+         }
+         Device (RNG0)
+         {
+@@ -2761,7 +2774,7 @@
+                 \_SB.PEP0
+             })
+ #endif
+-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
++            NP05J_CDSP_STA
+         }
+         Device (NSP0)
+         {
+@@ -2779,7 +2792,7 @@
+                 \_SB.GLNK,
+                 \_SB.PEP0
+             })
+-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
++            NP05J_CDSP_STA
+         }
+         /* Disabled: SC8480XP CDSP software thermal stub (avoids Unknown device when CDSS starts) */
+         Device (CSWT)
+--- a/tools/bootshim_emu/Makefile
++++ b/tools/bootshim_emu/Makefile
+@@ -6,7 +6,7 @@
+ 
+ CFLAGS_PROBE := -march=armv8-a+crc -O2 -ffreestanding -nostdlib -fno-pie -Wall -Wextra -Werror
+ 
+-EDK2_INCS    := -I../../Mu-Silicium/Mu_Basecore/MdePkg/Include -I../../Mu-Silicium/Mu_Basecore/MdePkg/Include/AArch64
++EDK2_INCS    := -I../../Mu-Silicium/Platforms/ZTE/np05jPkg/Drivers/Np05jPmicGlinkDxe -I../../Mu-Silicium/Mu_Basecore/MdePkg/Include -I../../Mu-Silicium/Mu_Basecore/MdePkg/Include/AArch64
+ CFLAGS_DXEH  := -march=armv8-a -O2 -ffreestanding -nostdlib -fno-pie -fno-stack-protector -fshort-wchar $(EDK2_INCS) -Wall -Wextra -Werror
+ LDFLAGS_DXEH := -T uefi_dxe_host.ld -nostdlib -static -Wl,--build-id=none -Wl,--no-warn-rwx-segments
+ 
+@@ -29,7 +29,7 @@
+ s2_enforce_probe.bin: s2_enforce_probe.elf
+ 	$(OBJCOPY) -O binary $< $@
+ 
+-uefi_dxe_host.elf: uefi_dxe_entry.S uefi_dxe_host.c emu_config.h uefi_dxe_host.ld
++uefi_dxe_host.elf: uefi_dxe_entry.S uefi_dxe_host.c handoff_host.h emu_config.h uefi_dxe_host.ld
+ 	$(CC) $(CFLAGS_DXEH) uefi_dxe_entry.S uefi_dxe_host.c -o $@ $(LDFLAGS_DXEH)
+ 
+ uefi_dxe_host.bin: uefi_dxe_host.elf
+--- a/tools/bootshim_emu/el2_gunyah.c
++++ b/tools/bootshim_emu/el2_gunyah.c
+@@ -273,8 +273,12 @@
+     return (uint64_t)(uintptr_t)l1;
+ }
+ 
+-static void init_el1_stage1_identity(uint64_t ps) {
+-    uint64_t *pt = (uint64_t *)(uintptr_t)NP05J_MMU_PT_BASE;
++static void init_el1_stage1_identity(uint64_t ps, uint64_t load) {
++    /* Never initialize the emulator page table over an incoming image. */
++    uint64_t base = NP05J_MMU_PT_BASE;
++    if (load < base + 4096 && load + 0x400 + NP05J_FD_SIZE > base)
++        base = 0xA7800000ULL;
++    uint64_t *pt = (uint64_t *)(uintptr_t)base;
+     memzero64(pt, 0x1000ULL);
+     pt[0] = 0x00000000ULL | (1ULL << 54) | (1ULL << 53) | (1ULL << 10) | (1ULL << 2) | 1ULL;
+     pt[1] = 0x40000000ULL | (1ULL << 10) | (3ULL << 8) | 1ULL;
+@@ -289,7 +293,7 @@
+ 
+     asm volatile("msr mair_el1, %0" :: "r"(mair));
+     asm volatile("msr tcr_el1, %0"  :: "r"(tcr));
+-    asm volatile("msr ttbr0_el1, %0" :: "r"(NP05J_MMU_PT_BASE));
++    asm volatile("msr ttbr0_el1, %0" :: "r"(base));
+     asm volatile("msr ttbr1_el1, xzr");
+     asm volatile("isb");
+     asm volatile("tlbi vmalle1; dsb sy; isb" ::: "memory");
+@@ -442,13 +446,29 @@
+ 
+     struct {
+         uint16_t item;
+-        uint32_t w[4];
++        uint32_t w[10];
+         uint32_t sz;
+     } items[3] = {
+         { 478U, { 0x00000040U, 0x00000040U, 0x00000010U, 0x00000010U }, 16U },
+         { 480U, { 0x00010000U, 0x00000007U, 0U, 0U }, 8U },
+         { 94U,  { 0x504D5324U, 0x00000001U, 0x00000005U, 0x00010000U }, 16U },
+     };
++
++    /* Keep x2=0 for v28 replay. Model a complete SMP2P header and entry
++     * for v29, then change only the input named by the test. */
++    if (g_cfg->x2_init) {
++        items[2].w[3] = 0x00010001U;
++        items[2].sz = 40;
++        switch (g_cfg->x2_init) {
++        case TEST_MISSING94:   items[2].item = 95; break;
++        case TEST_ZERO_VALID:  items[2].w[3] = 1; break;
++        case TEST_BAD_COUNT:   items[2].w[3] = 0x00020001U; break;
++        case TEST_BAD_VERSION: items[1].w[0] = 0x00020000U; break;
++        case TEST_MISSING480:  items[1].item = 481; break;
++        case TEST_BAD_SIZE:    items[2].sz = 16; break;
++        default: break;
++        }
++    }
+ 
+     for (int k = 0; k < 3; k++) {
+         volatile uint8_t *ep = (volatile uint8_t *)(uintptr_t)(pbase + cur);
+@@ -831,6 +851,13 @@
+     if (masked == 0x02000205U) { /* pil_auth_reset */
+         uint32_t subsys = (uint32_t)tf->x[2];
+         uart_puts("[GUNYAH_PIL] pil_auth_reset subsys="); uart_hex64(subsys); uart_puts("\n");
++        if (g_cfg->mode == MODE_REAL_GUNYAH_CHAIN &&
++            ((g_cfg->x2_init == TEST_PIL_DTB && subsys == 0x25U) ||
++             (g_cfg->x2_init == TEST_PIL_FW && subsys == 0x12U) ||
++             (g_cfg->x2_init == TEST_ADSP && subsys == 0x01U))) {
++            tf->x[0] = (uint64_t)-1LL;
++            return;
++        }
+         if (subsys == 0x25U) { g_pil_cdsp_dtb_ok = 1U; }
+         else if (subsys == 0x24U) { g_pil_adsp_dtb_ok = 1U; }
+         else if (subsys == 0x01U) { g_pil_adsp_ok = 1U; }
+@@ -881,6 +908,7 @@
+         for (uint32_t i = 0; i < mlen; i++) msg[i] = src[i];
+         msg[mlen] = '\0';
+         uart_puts("[AOSS_QMP] RX: "); uart_puts(msg); uart_puts("\n");
++        if (g_cfg->mode == MODE_REAL_GUNYAH_CHAIN && g_cfg->x2_init == TEST_QMP) return;
+         g_qmp_cdsp_on = 1U;
+         g_qmp_mem[0x3CU >> 2] = 0U; /* ACK msg consumed */
+     }
+@@ -1009,9 +1037,14 @@
+ 
+     if (ipa >= NP05J_IMEM_BASE && ipa < NP05J_IMEM_BASE + NP05J_IMEM_SIZE) {
+         uint64_t off = ipa - NP05J_IMEM_BASE;
+-        uint32_t v = (off < 0x1000ULL) ? g_imem_page[off >> 2] : 0U;
++        /* The image marker is scanned with LDRB, including offsets 1..3. */
++        uint8_t *bytes = (uint8_t *)g_imem_page;
++        uint64_t v = wnr ? mmio_write_val(tf, sas, srt) : 0;
++        for (uint32_t i = 0; i < (1U << sas) && off + i < sizeof(g_imem_page); ++i) {
++            if (wnr) bytes[off+i] = (uint8_t)(v >> (8*i));
++            else v |= (uint64_t)bytes[off+i] << (8*i);
++        }
+         if (!wnr) mmio_read_val(tf, sas, srt, v);
+-        else if (off < 0x1000ULL) g_imem_page[off >> 2] = (uint32_t)mmio_write_val(tf, sas, srt);
+         tf->elr += 4ULL;
+         return 1;
+     }
+@@ -1163,6 +1196,11 @@
+     dump_framebuffer_if_configured(cur_y);
+ 
+     int pass = 1;
++    uint64_t hcr, vttbr;
++    asm volatile("mrs %0, hcr_el2" : "=r"(hcr));
++    asm volatile("mrs %0, vttbr_el2" : "=r"(vttbr));
++    if (pr->current_el != 1 || !(hcr & 1) || vttbr != (uintptr_t)g_s2_l1) pass = 0;
++    if (g_cfg->enable_el1_mmu_cache && (pr->sctlr_el1 & 0x1005) != 0x1005) pass = 0;
+     if (pr->magic != PROBE_REPORT_MAGIC || diag->magic != 0x50534443U) pass = 0;
+     if (!nfdt_ok) pass = 0;
+     /* Warm-reboot hygiene: physical HYPM @ 0x819F5F80 MUST be wiped once consumed by UEFI DXE */
+@@ -1170,8 +1208,10 @@
+     /* Layer-4 Watchdog Guard: Entry + ReadyToBoot + ExitBootServices must disarm watchdog */
+     if (meta->magic != HOST_META_MAGIC || meta->wdt_disarm_cnt < 2U || meta->ebs_fired != 1U) pass = 0;
+ 
++    uint32_t test = g_cfg->x2_init;
++    uint32_t link_flag = test ? 0x40U : 0;
+     if (g_cfg->mode == MODE_REAL_DXE_OK) {
+-        if (g_hyp_call_num != 1U || diag->flags != 0x2EU) pass = 0;
++        if (g_hyp_call_num != 1U || diag->flags != (0x2EU | link_flag)) pass = 0;
+         if (diag->npa_mask != 0x1FU || diag->qmp_status != 0U) pass = 0;
+         if (diag->pil25_status != 0U || diag->pil12_status != 0U) pass = 0;
+         if (diag->smem480_w[0] != 0x00010000U || diag->smem480_w[1] != 7U) pass = 0;
+@@ -1183,16 +1223,49 @@
+         if (g_hvc_identify_cnt < 1U || g_hvc_msgq_tx_cnt < 1U || g_hvc_msgq_rx_cnt < 1U) pass = 0;
+         if (meta->rm_proto_found != 1U) pass = 0;
+         if (saved_hm->magic != NP05J_HYP_MAGIC || !hypm_crc_ok(saved_hm)) pass = 0;
+-        if (g_hyp_call_num != 1U || diag->flags != 0x2EU) pass = 0;
+-        if (diag->npa_mask != 0x1FU || diag->qmp_status != 0U) pass = 0;
+-        if (diag->pil25_status != 0U || diag->pil12_status != 0U) pass = 0;
+-        if (diag->smem480_w[0] != 0x00010000U || diag->smem480_w[1] != 7U) pass = 0;
+-        if (diag->smem94_magic != 0x504D5324U || diag->smem94_valid != 1U) pass = 0;
+-        if (diag->imem_post0 != 0x70736463U || !g_qmp_cdsp_on) pass = 0;
+-        if (!g_pil_cdsp_dtb_ok || !g_pil_cdsp_ok || !g_pil_adsp_dtb_ok || !g_pil_adsp_ok) pass = 0;
++        if (g_hyp_call_num != 1U) pass = 0;
++        if (test && (meta->pmic_ok != 1 || meta->cdok_initial != 0xff)) pass = 0;
++        if (test && meta->cdok != (test <= TEST_USB_FIRST ? 15U : (test == TEST_ROLLBACK ? 255U : 0U))) pass = 0;
++        if (meta->rollback != (test == TEST_ROLLBACK)) pass = 0;
++        if (!g_pil_adsp_dtb_ok || g_pil_adsp_ok != (test != TEST_ADSP)) pass = 0;
++        if (test == TEST_IMEM) {
++            if (diag->flags != 0x101 || diag->imem_post0 != 0x70736463 || g_qmp_cdsp_on ||
++                g_pil_cdsp_dtb_ok || g_pil_cdsp_ok || diag->npa_mask) pass = 0;
++        } else {
++            if (diag->hyp_status != 0 || !(diag->flags & 0x20)) pass = 0;
++            if (test == TEST_QMP) {
++                if (!diag->qmp_status || diag->npa_mask || g_qmp_cdsp_on) pass = 0;
++            } else {
++                if (diag->qmp_status || !g_qmp_cdsp_on || diag->npa_mask != (test == TEST_NPA ? 15U : 31U)) pass = 0;
++            }
++            if (test >= TEST_QMP && test <= TEST_PIL_FW) {
++                if (diag->flags != 0x22 || g_pil_cdsp_ok || diag->wait_ms) pass = 0;
++                if (g_pil_cdsp_dtb_ok != (test == TEST_PIL_FW)) pass = 0;
++                if (test <= TEST_NPA && diag->pil25_status != 0xffffffffU) pass = 0;
++                if (test == TEST_PIL_DTB && diag->pil25_status != 0x80000007U) pass = 0;
++                if (diag->pil12_status != (test == TEST_PIL_FW ? 0x80000007U : 0xffffffffU)) pass = 0;
++            } else {
++                if (diag->pil25_status || diag->pil12_status || !g_pil_cdsp_dtb_ok || !g_pil_cdsp_ok) pass = 0;
++                if (diag->imem_post0 != 0x70736463U) pass = 0;
++                if (test >= TEST_MISSING94 && test <= TEST_STALE) {
++                    if (diag->wait_ms != 1500 || (diag->flags & 0xC0) != 0x80) pass = 0;
++                    if ((test == TEST_STALE) != !!(diag->flags & 0x100)) pass = 0;
++                    if (test == TEST_MISSING94 && diag->smem94_magic) pass = 0;
++                    if (test == TEST_ZERO_VALID && diag->smem94_valid) pass = 0;
++                    if (test == TEST_BAD_COUNT && diag->smem94_valid != 2) pass = 0;
++                    if (test == TEST_BAD_VERSION && diag->smem480_w[0] != 0x20000) pass = 0;
++                    if (test == TEST_MISSING480 && diag->smem480_w[0]) pass = 0;
++                    if (test == TEST_BAD_SIZE && (diag->flags & 8)) pass = 0;
++                } else {
++                    if (diag->flags != (0x2EU | link_flag) || diag->wait_ms) pass = 0;
++                    if (diag->smem480_w[0] != 0x00010000U || diag->smem480_w[1] != 7U) pass = 0;
++                    if (diag->smem94_magic != 0x504D5324U || diag->smem94_valid != 1U) pass = 0;
++                }
++            }
++        }
+         if (g_global_sync_owners != ((1ULL << 3) | (1ULL << 0x1EU))) pass = 0;
+     } else if (g_cfg->mode == MODE_REAL_DXE_HYP_FAIL_REC) {
+-        if (g_hyp_call_num != 2U || diag->flags != 0x0EU) pass = 0;
++        if (g_hyp_call_num != 2U || diag->flags != (0x0EU | link_flag)) pass = 0;
+         if (diag->hyp_status != 0U || diag->npa_mask != 0x1FU || diag->qmp_status != 0U) pass = 0;
+         if (diag->pil25_status != 0U || diag->pil12_status != 0U) pass = 0;
+         if (diag->imem_post0 != 0x70736463U || !g_pil_cdsp_ok) pass = 0;
+@@ -1206,12 +1279,25 @@
+ 
+     uart_puts("[REAL_DXE_RESULT] pass="); uart_dec((uint64_t)pass);
+     uart_puts(" mode="); uart_dec(g_cfg->mode);
++    uart_puts(" el="); uart_dec(pr->current_el);
++    uart_puts(" s2="); uart_dec(hcr & 1);
++    uart_puts(" vttbr="); uart_hex64(vttbr);
++    uart_puts(" sctlr="); uart_hex64(pr->sctlr_el1);
+     uart_puts(" hyp_cnt="); uart_dec(g_hyp_call_num);
+     uart_puts(" hvc_id="); uart_dec(g_hvc_identify_cnt);
+     uart_puts(" tx="); uart_dec(g_hvc_msgq_tx_cnt);
+     uart_puts(" rx="); uart_dec(g_hvc_msgq_rx_cnt);
+     uart_puts(" wdt_clr="); uart_dec(meta->wdt_disarm_cnt);
+     uart_puts(" hypm_wiped="); uart_dec((hm->magic == 0U && hm->checksum == 0U) ? 1U : 0U);
++    if (test) {
++        uart_puts(" test="); uart_dec(test);
++        uart_puts(" pmic="); uart_dec(meta->pmic_ok);
++        uart_puts(" cdok="); uart_dec(meta->cdok);
++        uart_puts(" initial="); uart_dec(meta->cdok_initial);
++        uart_puts(" rollback="); uart_dec(meta->rollback);
++        uart_puts(" valid="); uart_dec(diag->smem94_valid);
++        uart_puts(" wait="); uart_dec(diag->wait_ms);
++    }
+     uart_puts(" diag_flags="); uart_hex64(diag->flags);
+     uart_puts(" hyp_st="); uart_hex64(diag->hyp_status);
+     uart_puts(" qmp_st="); uart_hex64(diag->qmp_status);
+@@ -1604,15 +1690,26 @@
+     }
+ 
+     memzero64((void *)(uintptr_t)NP05J_HYP_TELEMETRY_ADDR, 128ULL);
+-    memzero64((void *)(uintptr_t)EMU_PROBE_REPORT_ADDR, 256ULL);
+-    memzero64((void *)(uintptr_t)EMU_CDSP_DIAG_OUT_ADDR, 512ULL);
+     clean_poc(NP05J_HYP_TELEMETRY_ADDR, 128ULL);
+-    clean_poc(EMU_PROBE_REPORT_ADDR, 512ULL);
+-    clean_poc(EMU_CDSP_DIAG_OUT_ADDR, 512ULL);
++    /* A probe image can span the report area before relocation. The
++     * probe writes its report only after checking the relocated FD. */
++    if (g_cfg->load_addr >= EMU_CDSP_DIAG_OUT_ADDR + 512ULL ||
++        g_cfg->load_addr + 0x400ULL + NP05J_FD_SIZE <= EMU_PROBE_REPORT_ADDR) {
++        memzero64((void *)(uintptr_t)EMU_PROBE_REPORT_ADDR, 256ULL);
++        memzero64((void *)(uintptr_t)EMU_CDSP_DIAG_OUT_ADDR, 512ULL);
++        clean_poc(EMU_PROBE_REPORT_ADDR, 512ULL);
++        clean_poc(EMU_CDSP_DIAG_OUT_ADDR, 512ULL);
++    }
+ 
+     init_s2_regions();
+     init_smmu_and_peripherals();
+     init_smem_v12();
++    if (g_cfg->mode == MODE_REAL_GUNYAH_CHAIN && g_cfg->x2_init == TEST_IMEM)
++        g_imem_page[0x94C >> 2] = 0x70736463U;
++    if (g_cfg->mode == MODE_REAL_GUNYAH_CHAIN && g_cfg->x2_init == TEST_STALE) {
++        publish_virtual_cdsp_smem_and_imem();
++        g_imem_page[0x94C >> 2] = 0;
++    }
+ 
+     if (g_cfg->mode == MODE_PROBE_EL2_DIRECT) {
+         asm volatile("msr hcr_el2, xzr; isb");
+@@ -1666,7 +1763,7 @@
+     asm volatile("isb");
+ 
+     if (g_cfg->enable_el1_mmu_cache) {
+-        init_el1_stage1_identity(ps);
++        init_el1_stage1_identity(ps, g_cfg->load_addr);
+     }
+ 
+     uart_puts("[EL2] Dropping to NS-EL1 mode="); uart_dec(g_cfg->mode);
+--- a/tools/bootshim_emu/emu_config.h
++++ b/tools/bootshim_emu/emu_config.h
+@@ -18,6 +18,28 @@
+ #define EMU_RM_DXE_IMAGE_LOAD_ADDR 0xB9180000ULL
+ #define EMU_DXE_PAGE_POOL_BASE   0xB9200000ULL
+ #define EMU_DXE_STACK_TOP        0xA764D000ULL
++#define EMU_ACPI_EFI_ADDR        0xA7300000ULL
++#define EMU_PMIC_EFI_ADDR        0xA7340000ULL
++#define EMU_DSDT_ADDR            0xA7380000ULL
++
++/* x2 is the fixture number only in real-DXE scenarios. Zero is legacy. */
++#define TEST_V29              1U
++#define TEST_USB_FIRST        2U
++#define TEST_MISSING94        3U
++#define TEST_ZERO_VALID       4U
++#define TEST_BAD_COUNT        5U
++#define TEST_BAD_VERSION      6U
++#define TEST_MISSING480       7U
++#define TEST_BAD_SIZE         8U
++#define TEST_STALE            9U
++#define TEST_QMP             10U
++#define TEST_NPA             11U
++#define TEST_PIL_DTB         12U
++#define TEST_PIL_FW          13U
++#define TEST_ADSP            14U
++#define TEST_ROLLBACK        15U
++#define TEST_IMEM            16U
++
+ #define EMU_UART0_BASE           0x09000000ULL
+ 
+ /* SM8750 NP05J hardware & BootShim handoff addresses */
+@@ -166,6 +188,10 @@
+     uint32_t wdt_disarm_cnt;
+     uint32_t rm_proto_found;
+     uint32_t ebs_fired;
++    uint32_t cdok;
++    uint32_t cdok_initial;
++    uint32_t rollback;
++    uint32_t pmic_ok;
+ };
+ 
+ struct __attribute__((packed)) np05j_cdsp_diag {
+--- /dev/null
++++ b/tools/bootshim_emu/handoff_host.h
+@@ -0,0 +1,177 @@
++/* Synthetic ACPI and GLink providers for the *unmodified* platform DXEs.
++ * No hardware access. The test FD holds a private copy of the image's AML. */
++#include <Protocol/AcpiSystemDescriptionTable.h>
++#include <Protocol/AcpiTable.h>
++#include "Np05jGlinkAbi.h"
++#include "Np05jPmicGlinkMsg.h"
++
++static EFI_GUID sdt_guid = EFI_ACPI_SDT_PROTOCOL_GUID;
++static EFI_GUID table_guid = EFI_ACPI_TABLE_PROTOCOL_GUID;
++static EFI_GUID link_guid = EFI_GLINK_PROTOCOL_GUID;
++static EFI_GUID pmic_guid = {0x7429eb07,0xf2e3,0x4a6b,{0xaa,0x96,0xc9,9,0xcd,0x95,0x6e,0xf7}};
++static EFI_ACPI_SDT_HEADER *dsdt = (void *)EMU_DSDT_ADDR;
++static UINTN key = 1;
++static BOOLEAN installed = TRUE, rolled_back, install_failed;
++static UINT32 fixture, received, polls, closes, deregisters, request, releases;
++static glink_open_config_type channel, old_channel;
++static UINT32 pmic_ok;
++static BOOLEAN tx_pending;
++static EFI_TPL tpl = TPL_APPLICATION;
++
++static EFI_TPL EFIAPI raise_tpl(EFI_TPL next) {
++    EFI_TPL prev = tpl;
++    tpl = next;
++    return prev;
++}
++static VOID EFIAPI restore_tpl(EFI_TPL prev) { tpl = prev; }
++
++static UINT32 cdok(VOID) {
++    if (!installed || dsdt->Length > 0x40000 || dsdt->Length < 36) return 0x100;
++    UINT8 *p = (UINT8 *)dsdt;
++    UINT8 sum = 0;
++    UINT32 result = 0x100;
++    for (UINTN i = 0; i < dsdt->Length; i++) {
++        sum += p[i];
++        if (i + 7 <= dsdt->Length && p[i] == 8 && p[i+1] == 'C' && p[i+2] == 'D' &&
++            p[i+3] == 'O' && p[i+4] == 'K' && p[i+5] == 0x0a) result = p[i+6];
++    }
++    return sum ? 0x101 : result;
++}
++static EFI_STATUS EFIAPI get_table(UINTN index, EFI_ACPI_SDT_HEADER **t,
++                                   EFI_ACPI_TABLE_VERSION *v, UINTN *k) {
++    if (!installed || index) return EFI_NOT_FOUND;
++    *t = dsdt;
++    *k = key;
++    *v = 1;
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI remove_table(EFI_ACPI_TABLE_PROTOCOL *self, UINTN k) {
++    (void)self;
++    if (!installed || k != key) return EFI_NOT_FOUND;
++    installed = FALSE;
++    memset(dsdt, 0, dsdt->Length);
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI add_table(EFI_ACPI_TABLE_PROTOCOL *self, VOID *t, UINTN n, UINTN *k) {
++    (void)self;
++    if (installed || n > 0x40000 || n < 36) return EFI_INVALID_PARAMETER;
++    if (fixture == TEST_ROLLBACK && key == 2 && !install_failed) {
++        install_failed = TRUE;
++        return EFI_OUT_OF_RESOURCES;
++    }
++    memcpy(dsdt, t, n);
++    installed = TRUE;
++    *k = ++key;
++    if (install_failed && cdok() == 0xff) rolled_back = TRUE;
++    return EFI_SUCCESS;
++}
++static EFI_ACPI_SDT_PROTOCOL sdt = {.GetAcpiTable = get_table};
++static EFI_ACPI_TABLE_PROTOCOL tables = {add_table, remove_table};
++
++static EFI_STATUS EFIAPI reg_link(glink_link_id_type *id, void *priv, glink_err_type *r) {
++    glink_link_info_type info = {"SMEM", "lpass", GLINK_LINK_STATE_UP};
++    id->handle = id;
++    *r = GLINK_STATUS_SUCCESS;
++    id->link_notifier(&info, priv);
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI dereg_link(void *h, glink_err_type *r) {
++    (void)h;
++    ++deregisters;
++    *r = GLINK_STATUS_SUCCESS;
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI poll_link(void *h, glink_link_state_type *state, glink_err_type *r) {
++    (void)h;
++    *state = GLINK_LINK_STATE_UP;
++    *r = GLINK_STATUS_SUCCESS;
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI open_link(glink_open_config_type *cfg, void **h, glink_err_type *r) {
++    old_channel = channel;
++    channel = *cfg;
++    *h = &channel;
++    *r = GLINK_STATUS_SUCCESS;
++    channel.notify_state(*h, channel.priv, GLINK_CONNECTED);
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI close_link(void *h, glink_err_type *r) {
++    ++closes;
++    tx_pending = FALSE;
++    *r = GLINK_STATUS_SUCCESS;
++    channel.notify_state(h, channel.priv, GLINK_LOCAL_DISCONNECTED);
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI queue_rx(void *h, const void *pkt, UINTN size, glink_err_type *r) {
++    (void)h; (void)pkt; (void)size;
++    *r = GLINK_STATUS_SUCCESS;
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI rx_done(void *h, const void *ptr, BOOLEAN reuse, glink_err_type *r) {
++    (void)h; (void)ptr; (void)reuse;
++    ++releases;
++    *r = GLINK_STATUS_SUCCESS;
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI tx(void *h, const void *ticket, const void *ptr,
++                            UINTN size, UINT32 flags, glink_err_type *r) {
++    (void)flags;
++    *r = GLINK_STATUS_SUCCESS;
++    ++request;
++    tx_pending = TRUE;
++    polls = 0;
++    channel.notify_tx_done(h, channel.priv, ticket, ptr, size);
++    return EFI_SUCCESS;
++}
++static EFI_STATUS EFIAPI poll_rx(void *h, glink_err_type *r) {
++    *r = GLINK_STATUS_SUCCESS;
++    if (!tx_pending) return EFI_SUCCESS;
++    ++polls;
++    if (request == 5) return EFI_SUCCESS;
++    if (request == 3) {
++        channel.notify_state(h, channel.priv, GLINK_REMOTE_DISCONNECTED);
++        return EFI_SUCCESS;
++    }
++    battman_get_charger_power_resp_msg msg = {
++        {PMIC_GLINK_MSG_OWNER_CHARGER, PMIC_GLINK_MSG_TYPE_REQ_RESP, BATT_MNGR_GET_CHARGER_POWER_REQ},
++        1, 9000, 2000, 0
++    };
++    UINTN size = sizeof(msg);
++    const void *priv = channel.priv;
++    if (request == 1) {
++        if (polls == 1) size = 4;
++        if (polls == 2) msg.header.msg_owner++;
++        if (polls == 3) msg.header.opcode++;
++        if (polls == 4) msg.header.msg_type = PMIC_GLINK_MSG_TYPE_NOTIFICATION;
++        if (polls == 5) size--;
++    } else if (request == 2) {
++        msg.return_code = 1;
++    } else if (request == 4 && polls == 1) {
++        priv = old_channel.priv;
++        msg.voltage_mv = 1;
++    }
++    ++received;
++    channel.notify_rx(h, priv, NULL, &msg, size, 0);
++    return EFI_SUCCESS;
++}
++static EFI_GLINK_PROTOCOL link = {
++    .Revision = EFI_GLINK_PROTOCOL_REVISION, .GlinkRegisterLinkStateCB = reg_link,
++    .GlinkDeregisterLinkStateCB = dereg_link, .GlinkOpen = open_link, .GlinkClose = close_link,
++    .GlinkTx = tx, .GlinkQueueRxIntent = queue_rx, .GlinkRxDone = rx_done,
++    .GlinkLinkStatePoll = poll_link, .GlinkRxPoll = poll_rx
++};
++static BOOLEAN check_pmic(EFI_PMIC_GLINK_PROTOCOL *p) {
++    EFI_PM_GLINK_CHARGER_POWER power = {0};
++    if (!p || EFI_ERROR(p->GetChargerPower(&power)) || polls != 6 || power.voltage_mv != 9000) return FALSE;
++    power.voltage_mv = 123;
++    if (p->GetChargerPower(&power) != EFI_DEVICE_ERROR || power.voltage_mv != 123) return FALSE;
++    if (p->GetChargerPower(&power) != EFI_DEVICE_ERROR || closes != 1 || deregisters != 1) return FALSE;
++    if (EFI_ERROR(p->Connect()) || EFI_ERROR(p->GetChargerPower(&power)) || polls != 2) return FALSE;
++    if (power.voltage_mv != 9000 || received != releases || tpl != TPL_APPLICATION) return FALSE;
++    if (fixture == TEST_USB_FIRST) {
++        // No wire reply. The next request must use a newly opened session.
++        if (p->GetChargerPower(&power) != EFI_TIMEOUT || closes != 2 || deregisters != 2) return FALSE;
++        if (EFI_ERROR(p->Connect()) || EFI_ERROR(p->GetChargerPower(&power))) return FALSE;
++    }
++    return received == releases && tpl == TPL_APPLICATION;
++}
+--- a/tools/bootshim_emu/uefi_dxe_host.c
++++ b/tools/bootshim_emu/uefi_dxe_host.c
+@@ -87,7 +87,15 @@
+     return EFI_SUCCESS;
+ }
+ 
+-/* ---------- Events & Protocol State ---------- */
++#include "handoff_host.h"
++
++static const EFI_GUID end_guid = {0x02ce967a,0xdd7e,0x4ffc,{0x9e,0xe7,0x81,0x0c,0xf0,0x47,8,0x80}};
++static const EFI_GUID before_guid = {0x8be0e274,0x3970,0x4b44,{0x80,0xc5,0x1a,0xb9,0x50,0x2f,0x3b,0xfc}};
++static EFI_EVENT_NOTIFY end_fn, before_fn, acpi_fn;
++static EFI_EVENT acpi_event = (EFI_EVENT)(UINTN)0x1400;
++static EFI_EVENT end_event = (EFI_EVENT)(UINTN)0x1401;
++static EFI_EVENT before_event = (EFI_EVENT)(UINTN)0x1402;
++
+ STATIC const EFI_GUID mReadyToBootGuid = {
+     0x7CE15741, 0x0586, 0x455E, { 0x87, 0x37, 0xF3, 0x99, 0x56, 0xBD, 0xB8, 0xEC }
+ };
+@@ -157,9 +165,24 @@
+     (VOID)Type; (VOID)NotifyTpl;
+     if (EventGroup != NULL &&
+         (guids_equal(EventGroup, &mEdk2ReadyToBootGuid) || guids_equal(EventGroup, &mReadyToBootGuid))) {
++        if (mReadyToBootFn != NULL) {
++            acpi_fn = NotifyFunction;
++            *Event = acpi_event;
++            return EFI_SUCCESS;
++        }
+         mReadyToBootFn = NotifyFunction;
+         mReadyToBootCtx = (VOID *)NotifyContext;
+         if (Event != NULL) *Event = mReadyToBootEv;
++        return EFI_SUCCESS;
++    }
++    if (EventGroup && guids_equal(EventGroup, &end_guid)) {
++        end_fn = NotifyFunction;
++        *Event = end_event;
++        return EFI_SUCCESS;
++    }
++    if (EventGroup && guids_equal(EventGroup, &before_guid)) {
++        before_fn = NotifyFunction;
++        *Event = before_event;
+         return EFI_SUCCESS;
+     }
+     if (EventGroup != NULL && guids_equal(EventGroup, &mExitBootServicesGuid)) {
+@@ -387,6 +410,7 @@
+ {
+     (VOID)ResourceName; (VOID)ClientName; (VOID)ClientType; (VOID)ClientValue; (VOID)ClientRef;
+     if (Handle == NULL) return EFI_INVALID_PARAMETER;
++    if (fixture == TEST_NPA && mNpaHandleSeq == 0x4004) return EFI_OUT_OF_RESOURCES;
+     *Handle = (VOID *)(UINTN)(++mNpaHandleSeq);
+     return EFI_SUCCESS;
+ }
+@@ -417,6 +441,9 @@
+             return EFI_SUCCESS;
+         }
+     }
++    if (guids_equal(Protocol, &sdt_guid)) { *Interface = &sdt; return EFI_SUCCESS; }
++    if (guids_equal(Protocol, &table_guid)) { *Interface = &tables; return EFI_SUCCESS; }
++    if (guids_equal(Protocol, &link_guid)) { *Interface = &link; return EFI_SUCCESS; }
+     if (guids_equal(Protocol, &mQcomScmGuid)) { *Interface = &mHostScmProto; return EFI_SUCCESS; }
+     if (guids_equal(Protocol, &mQcomPilGuid)) { *Interface = &mHostPilProto; return EFI_SUCCESS; }
+     if (guids_equal(Protocol, &mUsbcNpaGuid)) { *Interface = &mHostNpaProto; return EFI_SUCCESS; }
+@@ -483,6 +510,8 @@
+     mBootServices.FreePages     = host_free_pages;
+     mBootServices.AllocatePool  = host_allocate_pool;
+     mBootServices.FreePool      = host_free_pool;
++    mBootServices.RaiseTPL = raise_tpl;
++    mBootServices.RestoreTPL = restore_tpl;
+     mBootServices.CreateEvent   = host_create_event;
+     mBootServices.SetTimer      = host_set_timer;
+     mBootServices.CloseEvent    = host_close_event;
+@@ -592,6 +621,7 @@
+     clean_dcache(NP05J_FB_BASE, 2400U * 600U * 4U);
+     clean_dcache(NP05J_FB_BASE + NP05J_FB_SIZE - 8ULL, 8U);
+ 
++    fixture = x2;
+     init_uefi_tables();
+ 
+     const UINT8 *rm_pe = (const UINT8 *)(UINTN)EMU_RM_DXE_EFI_ADDR;
+@@ -605,8 +635,26 @@
+     }
+ 
+     EFI_STATUS usbc_st = load_and_run_pe(EMU_DXE_EFI_ADDR, EMU_DXE_IMAGE_LOAD_ADDR);
++    UINT32 initial = 0x100;
++    if (*(const UINT16 *)EMU_ACPI_EFI_ADDR == 0x5a4d) {
++        VOID *p = NULL;
++        if (!EFI_ERROR(load_and_run_pe(EMU_PMIC_EFI_ADDR, 0xB9340000)) &&
++            !EFI_ERROR(host_locate_protocol(&pmic_guid, NULL, &p))) {
++            pmic_ok = check_pmic(p);
++        }
++        if (!EFI_ERROR(load_and_run_pe(EMU_ACPI_EFI_ADDR, 0xB9300000)) && end_fn) {
++            end_fn(end_event, NULL);
++            initial = cdok();
++        }
++    }
+     if (!EFI_ERROR(usbc_st) && mReadyToBootFn != NULL) {
++        if (acpi_fn && fixture != TEST_USB_FIRST) acpi_fn(acpi_event, NULL);
+         mReadyToBootFn(mReadyToBootEv, mReadyToBootCtx);
++        if (acpi_fn && fixture == TEST_USB_FIRST) acpi_fn(acpi_event, NULL);
++    }
++    if (before_fn) {
++        before_fn(before_event, NULL);
++        before_fn(before_event, NULL);
+     }
+ 
+     for (UINTN i = 0; i < mEbsCount; i++) {
+@@ -621,6 +669,11 @@
+     meta->wdt_disarm_cnt = mWdtDisarmCnt;
+     meta->rm_proto_found = rm_proto_ok;
+     meta->ebs_fired      = (mEbsCount > 0U) ? 1U : 0U;
++    meta->cdok = cdok();
++    meta->cdok_initial = initial;
++    meta->rollback = rolled_back;
++    UINT32 expected_closes = fixture == TEST_USB_FIRST ? 3U : 2U;
++    meta->pmic_ok = pmic_ok && closes == expected_closes && deregisters == expected_closes;
+     clean_dcache(EMU_HOST_META_ADDR, sizeof(*meta));
+ 
+     const volatile struct np05j_cdsp_diag *diag =
+@@ -629,13 +682,16 @@
+         (volatile struct probe_report *)(UINTN)EMU_PROBE_REPORT_ADDR;
+ 
+     pr->magic      = PROBE_REPORT_MAGIC;
+-    pr->current_el = 1U;
++    UINT64 current_el, sctlr;
++    __asm__ volatile("mrs %0, CurrentEL" : "=r"(current_el));
++    __asm__ volatile("mrs %0, sctlr_el1" : "=r"(sctlr));
++    pr->current_el = (current_el >> 2) & 3U;
+     pr->entry_pc   = NP05J_FD_BASE;
+     pr->x0         = x0;
+     pr->x1         = x1;
+     pr->x2         = x2;
+     pr->x3         = x3;
+-    pr->sctlr_el1  = 0U;
++    pr->sctlr_el1  = sctlr;
+     pr->fd_crc32   = 0U;
+     pr->dxe_decision    = (diag->flags & 0x20U) ? DXE_DECISION_SKIP_DUPLICATE : DXE_DECISION_FALLBACK_CALLED;
+     pr->dxe_fallback_x0 = (INT64)diag->hyp_r0;
+--- a/tools/emulate_bootshim_chain.py
++++ b/tools/emulate_bootshim_chain.py
+@@ -1,19 +1,15 @@
+ #!/usr/bin/env python3
+ """
+-1:1 Real-Hardware Logic QEMU ARM64 EL2/EL1 Emulator & Verifier for SM8750 NP05J.
+-
+-Tests the unmodified compiled BootShim.bin, real GunyahRmDxe.efi,
+-real Np05jUsbCTypeCDxe.efi, and unmodified release images:
+-  - out/release/boot-np05j-s5-opt-v9.img
+-  - out/release/boot-np05j-s5-opt-v9-debug.img
+-under a 1:1 Gunyah EL2 hypervisor model (live Stage-2 VTTBR_EL2 PTE mutator,
+-47-entry SMC64 table, HVC64 fast-path 0x6000..0x6069 + RM MsgQ RPC,
+-128-SMR/112-CB SMMU_APP, AOSS QMP/IPCC, virtual CDSP, SMEM v12)
+-with lossless Font.h virtual FrameBuffer console decoding.
++QEMU ARM64 SM8750 EL2/EL1 boot and handoff tests.
++By default both boot images, the DSDT and all four tested DXEs come from opt-v29.
++Set NP05J_TEST_IMAGES to a directory with DEBUG.img and RELEASE.img for staging.
++The real-FD tests stop at the modeled EnvDxeEnhanced milestone. The multi-driver
++tests use synthetic UEFI services and exercise the actual PE files separately.
+ """
+ 
+ from __future__ import annotations
+ 
++import os
+ import pathlib
+ import random
+ import re
+@@ -26,8 +22,9 @@
+ 
+ ROOT = pathlib.Path(__file__).resolve().parent.parent
+ EMU_DIR = ROOT / "tools" / "bootshim_emu"
+-OPT_V9_REL = ROOT / "out" / "release" / "boot-np05j-s5-opt-v9.img"
+-OPT_V9_DBG = ROOT / "out" / "release" / "boot-np05j-s5-opt-v9-debug.img"
++IMAGES = os.environ.get("NP05J_TEST_IMAGES")
++OPT_V29_REL = pathlib.Path(IMAGES) / "RELEASE.img" if IMAGES else ROOT / "out/release/boot-np05j-s5-opt-v29.img"
++OPT_V29_DBG = pathlib.Path(IMAGES) / "DEBUG.img" if IMAGES else ROOT / "out/release/boot-np05j-s5-opt-v29-debug.img"
+ REAL_RM_DXE = ROOT / "Mu-Silicium/Build/np05jPkg/DEBUG_CLANGPDB/AARCH64/GunyahRmDxe.efi"
+ REAL_USBC_DXE = ROOT / "Mu-Silicium/Build/np05jPkg/DEBUG_CLANGPDB/AARCH64/Np05jUsbCTypeCDxe.efi"
+ LIVE_RM_DTB = EMU_DIR / "live_rm_fdt_sample.dtb"
+@@ -347,8 +344,42 @@
+     return lines[-1] if lines else "(no output)"
+ 
+ 
++def handoff_parts(img: pathlib.Path) -> tuple[bytes, bytes, bytes, bytes, bytes]:
++    from dxe_patcher.audit_pakala_handoff import mu_volume, parse_fv
++
++    fv = mu_volume(img)
++    rows = []
++    parse_fv(fv, 0, rows, [])
++
++    def pe(name: str) -> bytes:
++        (binary,) = [row["pe32"] for row in rows if row.get("ui_name") == name]
++        return binary
++
++    tables = []
++    for match in re.finditer(b"DSDT", fv):
++        pos = match.start()
++        size = int.from_bytes(fv[pos+4:pos+8], "little")
++        if 36 < size <= 0x40000:
++            table = fv[pos:pos+size]
++            if len(table) == size and sum(table) % 256 == 0 and b"CDOK" in table:
++                tables.append(table)
++    (dsdt,) = tables
++    return pe("Np05jUsbCTypeCDxe"), pe("GunyahRmDxe"), pe("Np05jAcpiPlatformDxe"), pe("Np05jPmicGlinkDxe"), dsdt
++
++
++def handoff_fd(host, usbc, rm, acpi, pmic, dsdt):
++    if len(rm) > 0x80000:
++        raise ValueError("RM overlaps ACPI fixture")
++    fd = bytearray(make_real_dxe_fd(host, usbc, rm))
++    for offset, data in ((0x200000, acpi), (0x240000, pmic), (0x280000, dsdt)):
++        if len(data) > 0x40000:
++            raise ValueError("handoff fixture slot overflow")
++        fd[offset:offset + len(data)] = data
++    return bytes(fd)
++
++
+ def main() -> int:
+-    print("=== Building 1:1 BootShim EL2/EL1 Emulator & Real DXE Host ===")
++    print("=== Building BootShim EL2/EL1 Emulator & Real DXE Host ===")
+     mk = subprocess.run(
+         ["make", "-C", str(EMU_DIR), "clean", "all"],
+         capture_output=True,
+@@ -365,23 +396,25 @@
+     probe_bin = (EMU_DIR / "uefi_probe.bin").read_bytes()
+     s2_probe_bin = (EMU_DIR / "s2_enforce_probe.bin").read_bytes()
+     dxe_host_bin = (EMU_DIR / "uefi_dxe_host.bin").read_bytes()
+-    real_usbc_efi = REAL_USBC_DXE.read_bytes()
+-    real_rm_efi = REAL_RM_DXE.read_bytes()
++    dbg = handoff_parts(OPT_V29_DBG)
++    rel = handoff_parts(OPT_V29_REL)
++    real_usbc_efi, real_rm_efi = dbg[:2]
+     live_rm_dtb = LIVE_RM_DTB.read_bytes()
+ 
+     test_fd, test_fd_crc = make_padded_fd(probe_bin)
+     s2_fd, _ = make_padded_fd(s2_probe_bin, seed=0x11223344)
+     dxe_fd = make_real_dxe_fd(dxe_host_bin, real_usbc_efi)
+-    rm_dxe_fd = make_real_dxe_fd(dxe_host_bin, real_usbc_efi, real_rm_efi)
++    rm_dxe_fd = handoff_fd(dxe_host_bin, *dbg)
+ 
+     valid_fdt = make_fdt(0x4000, 0xD00DFEED)
+     xbl_dt_fdt = make_xbl_dt_fdt(0x4000)
+ 
+-    shim_rel, real_fd_rel, fd_base_rel, fd_size_rel = unpack_android_boot_img(OPT_V9_REL)
+-    shim_dbg, real_fd_dbg, fd_base_dbg, fd_size_dbg = unpack_android_boot_img(OPT_V9_DBG)
++    shim_rel, real_fd_rel, fd_base_rel, fd_size_rel = unpack_android_boot_img(OPT_V29_REL)
++    shim_dbg, real_fd_dbg, fd_base_dbg, fd_size_dbg = unpack_android_boot_img(OPT_V29_DBG)
+     assert fd_base_rel == NP05J_FD_BASE and fd_size_rel == NP05J_FD_SIZE
+     assert fd_base_dbg == NP05J_FD_BASE and fd_size_dbg == NP05J_FD_SIZE
+ 
++    assert shim_rel == shim_dbg and dbg[-1] == rel[-1]
+     probe_img = shim_rel + test_fd
+     s2_img = shim_rel + s2_fd
+     dxe_img = shim_rel + dxe_fd
+@@ -392,7 +425,7 @@
+     print(
+         f"Loaded BootShim ({len(shim_rel)} B) + Real GunyahRmDxe.efi ({len(real_rm_efi)} B) "
+         f"+ Real Np05jUsbCTypeCDxe.efi ({len(real_usbc_efi)} B) "
+-        f"+ opt-v9 RELEASE & DEBUG FDs ({len(real_fd_rel)} B).\n"
++        f"+ opt-v29 RELEASE & DEBUG FDs ({len(real_fd_rel)} B).\n"
+     )
+ 
+     results: list[tuple[str, bool, bool, str, float]] = []
+@@ -415,6 +448,9 @@
+         if ok and fb_check is not None:
+             ok = fb_check(fb_lines)
+         line = extract_summary_line(out)
++        ok = ok and "pass=1 " in line and "[EL2_FATAL]" not in out
++        if cfg_kwargs["mode"] >= MODE_REAL_DXE_OK:
++            ok = ok and not any("NPU ready" in msg for msg in fb_lines)
+         results.append((name, required, ok, line, dt))
+         tag = "PASS" if ok else ("FAIL" if required else "ADVISORY")
+         print(f"[{tag:8s}] {name:30s} ({dt:.2f}s) -> {line}")
+@@ -478,20 +514,26 @@
+                       expected_fd_crc32=test_fd_crc, expect_nfdt_valid=0),
+                  dtb_b, dtb_a if dtb_b else None)
+ 
+-    # 9a..9b: Advisory diagnostic edge cases
+-    add_case("9a_ADV_SELF_OVERLAP_FD_BASE", False, probe_img, 0xA7100000,
++    # Overlap and interruption must pass, including final FD CRC.
++    add_case("9a_SELF_OVERLAP_FD_BASE", True, probe_img, 0xA7100000,
+              dict(mode=MODE_PROBE_NORMAL, load_addr=0xA7100000, dtb_addr=0xAA000000,
+                   expected_fd_crc32=test_fd_crc),
+              valid_fdt, 0xAA000000, timeout_s=5.0)
+ 
+-    add_case("9b_ADV_SCM_INTERRUPTED", False, probe_img, 0xA8000000,
++    add_case("9b_SCM_INTERRUPTED", True, probe_img, 0xA8000000,
+              dict(mode=MODE_PROBE_HYP_INTERRUPTED, load_addr=0xA8000000, dtb_addr=0xAA000000,
+                   expected_fd_crc32=test_fd_crc),
+              valid_fdt, 0xAA000000)
+ 
++    for addr in (0xA7100000, 0xA7200000, 0xA73FF000, 0xA70FFE00, 0xA7000000, 0xA70FFC00):
++        add_case(f"9c_CACHED_{addr:#x}", True, probe_img, addr,
++                 dict(mode=MODE_PROBE_NORMAL, load_addr=addr, dtb_addr=0xAA000000,
++                      enable_el1_mmu_cache=1, x2_init=0x11223344, x3_init=0x55667788,
++                      expected_fd_crc32=test_fd_crc), valid_fdt, 0xAA000000)
++
+     # 10a..10b: Unmodified real UEFI images + XBL_DT + lossless FrameBuffer decode
+     add_case(
+-        "10a_REAL_UEFI_OPT_V9_DEBUG", True, real_img_dbg, 0xA8000000,
++        "10a_REAL_UEFI_OPT_V29_DEBUG", True, real_img_dbg, 0xA8000000,
+         dict(mode=MODE_REAL_UEFI_FD, load_addr=0xA8000000, dtb_addr=0xAA000000,
+              is_debug_uefi=1, capture_fb=True),
+         valid_fdt, 0xAA000000, xbl_dt_bytes=xbl_dt_fdt, timeout_s=15.0,
+@@ -503,7 +545,7 @@
+     )
+ 
+     add_case(
+-        "10b_REAL_UEFI_OPT_V9_RELEASE", True, real_img_rel, 0xA8000000,
++        "10b_REAL_UEFI_OPT_V29_RELEASE", True, real_img_rel, 0xA8000000,
+         dict(mode=MODE_REAL_UEFI_FD, load_addr=0xA8000000, dtb_addr=0xAA000000,
+              is_debug_uefi=0),
+         valid_fdt, 0xAA000000, xbl_dt_bytes=xbl_dt_fdt, timeout_s=15.0,
+@@ -520,7 +562,7 @@
+     add_case(
+         "12a_REAL_DXE_CHAIN_BOOTSHIM_OK", True, dxe_img, 0xA8000000,
+         dict(mode=MODE_REAL_DXE_OK, load_addr=0xA8000000, dtb_addr=0xAA000000,
+-             dxe_efi_size=len(real_usbc_efi), capture_fb=True),
++             x2_init=1, dxe_efi_size=len(real_usbc_efi), capture_fb=True),
+         valid_fdt, 0xAA000000, timeout_s=15.0,
+         fb_check=lambda lines: any("skipping duplicate HYP_ASSIGN" in l for l in lines),
+     )
+@@ -528,7 +570,7 @@
+     add_case(
+         "12b_REAL_DXE_CHAIN_HYP_FAIL_REC", True, dxe_img, 0xA8000000,
+         dict(mode=MODE_REAL_DXE_HYP_FAIL_REC, load_addr=0xA8000000, dtb_addr=0xAA000000,
+-             smc_fail_x0=-2, smc_fail_x1=-13, dxe_efi_size=len(real_usbc_efi), capture_fb=True),
++             smc_fail_x0=-2, smc_fail_x1=-13, x2_init=1, dxe_efi_size=len(real_usbc_efi), capture_fb=True),
+         valid_fdt, 0xAA000000, timeout_s=15.0,
+         fb_check=lambda lines: any("calling HYP_ASSIGN" in l for l in lines) and any("PIL FULL_CDSP (0x12, Prx12=0): Success" in l for l in lines),
+     )
+@@ -536,7 +578,7 @@
+     add_case(
+         "12c_REAL_DXE_CHAIN_BOTH_FAIL", True, dxe_img, 0xA8000000,
+         dict(mode=MODE_REAL_DXE_BOTH_FAIL, load_addr=0xA8000000, dtb_addr=0xAA000000,
+-             smc_fail_x0=-2, smc_fail_x1=-13, dxe_efi_size=len(real_usbc_efi), capture_fb=True),
++             smc_fail_x0=-2, smc_fail_x1=-13, x2_init=1, dxe_efi_size=len(real_usbc_efi), capture_fb=True),
+         valid_fdt, 0xAA000000, timeout_s=15.0,
+         fb_check=lambda lines: any("Aborting FULL_CDSP boot" in l for l in lines),
+     )
+@@ -545,7 +587,7 @@
+     add_case(
+         "13_REAL_GUNYAH_RM_AND_USBC_CHAIN", True, rm_dxe_img, 0xA8000000,
+         dict(mode=MODE_REAL_GUNYAH_CHAIN, load_addr=0xA8000000, dtb_addr=0xAA000000,
+-             dxe_efi_size=len(real_usbc_efi), rm_dxe_efi_size=len(real_rm_efi), capture_fb=True),
++             x2_init=1, dxe_efi_size=len(real_usbc_efi), rm_dxe_efi_size=len(real_rm_efi), capture_fb=True),
+         live_rm_dtb, 0xAA000000, timeout_s=15.0,
+         fb_check=lambda lines: (
+             any("Gunyah HVC #0x6000 active" in l for l in lines)
+@@ -554,6 +596,29 @@
+             and any("src=GunyahRmDxe" in l and "skipping duplicate HYP_ASSIGN" in l for l in lines)
+         ),
+     )
++
++    fixtures = ["ACPI_FIRST", "USB_FIRST", "MISSING94", "ZERO_VALID", "BAD_COUNT",
++                "BAD_VERSION", "MISSING480", "SHORT94", "STALE", "QMP_TIMEOUT",
++                "PARTIAL_NPA", "PIL_DTB_FAIL", "PIL_FW_FAIL", "ADSP_FAIL", "DSDT_ROLLBACK", "PREEXISTING_IMEM"]
++    for mode, parts in (("DEBUG", dbg), ("RELEASE", rel)):
++        payload = shim_rel + handoff_fd(dxe_host_bin, *parts)
++        for case, label in enumerate(fixtures, 1):
++            if mode == "DEBUG" and case == 1:
++                continue  # exercised above in scenario 13 with framebuffer checks
++            check = None
++            if mode == "DEBUG" and 3 <= case <= 9:
++                check = lambda lines: any("CDSP TIMEOUT after 1500ms" in msg for msg in lines)
++            add_case(f"14_{mode}_{label}", True, payload, 0xA8000000,
++                     dict(mode=MODE_REAL_GUNYAH_CHAIN, x2_init=case, load_addr=0xA8000000,
++                          dtb_addr=0xAA000000, dxe_efi_size=len(parts[0]), rm_dxe_efi_size=len(parts[1]),
++                          capture_fb=mode == "DEBUG"),
++                     live_rm_dtb, 0xAA000000, timeout_s=20, fb_check=check)
++
++        add_case(f"15_{mode}_EL1_MMU_STAGE2", True, payload, 0xA8000000,
++                 dict(mode=MODE_REAL_GUNYAH_CHAIN, x2_init=1, load_addr=0xA8000000,
++                      dtb_addr=0xAA000000, dxe_efi_size=len(parts[0]), rm_dxe_efi_size=len(parts[1]),
++                      enable_el1_mmu_cache=1, capture_fb=mode == "DEBUG"),
++                 live_rm_dtb, 0xAA000000, timeout_s=20)
+ 
+     req_total = sum(1 for _, req, _, _, _ in results if req)
+     req_pass = sum(1 for _, req, ok, _, _ in results if req and ok)
+--- /dev/null
++++ b/tools/verify_v29_handoff.py
+@@ -0,0 +1,104 @@
++#!/usr/bin/env python3
++"""Verify staged opt-v29 image contents and evaluate the Stage 5 AML offline."""
++
++import hashlib
++import re
++import subprocess
++import tempfile
++from pathlib import Path
++
++import emulate_bootshim_chain as em
++from dxe_patcher.audit_pakala_handoff import mu_volume, require
++
++MU = em.ROOT / "Mu-Silicium"
++ACPI = MU / "Silicium-ACPI"
++GATED = ["CDSS", "NSP0", "SOCS", "SYST"]
++SHARED = ["ADSS", "SENS", "GPU0", "UFS0"]
++DEVICES = GATED + SHARED + ["TREE", "PIL0", "SCM0"]
++
++
++def evaluate(dsdt: bytes) -> None:
++    """Exercise the same one-byte NameOp and checksum that DXE updates."""
++    marker = b"\x08CDOK\x0a\xff"
++    require(dsdt.count(marker) == 1, "invalid or ambiguous Stage 5 CDOK")
++    offset = dsdt.index(marker) + len(marker) - 1
++    commands = "; ".join(f"evaluate _SB.{name}._STA" for name in DEVICES)
++    with tempfile.TemporaryDirectory() as tmp:
++        path = Path(tmp) / "dsdt.aml"
++        for status in (255, 0, 15):
++            buf = bytearray(dsdt)
++            buf[offset] = status
++            buf[9] = (buf[9] - sum(buf)) % 256
++            path.write_bytes(buf)
++            result = subprocess.run(
++                ["acpiexec", "-di", "-b", commands, str(path)],
++                capture_output=True,
++                text=True,
++                check=True,
++                timeout=30,
++            )
++            values = [
++                int(v, 16)
++                for v in re.findall(r"\[Integer\] = ([0-9A-Fa-f]+)", result.stdout)
++            ]
++            require(
++                values
++                == [15 if status == 15 else 0] * len(GATED)
++                + [15] * len(SHARED)
++                + [0] * 3,
++                result.stdout[-2200:],
++            )
++            print("CDOK", status, dict(zip(DEVICES, values, strict=True)))
++
++
++def verify(img: Path, mode: str) -> bytes:
++    build = MU / "Build/np05jPkg" / f"{mode}_CLANGPDB"
++    shim, fd, base, size = em.unpack_android_boot_img(img)
++    require((base, size) == (0xA7100000, 0x300000), "unexpected FD")
++    require(shim == (MU / "BootShim/BootShim.bin").read_bytes(), "shim mismatch")
++    require(fd == (build / "FV/SILICIUM_UEFI.fd").read_bytes(), "FD mismatch")
++    fv = mu_volume(img)
++    require(fv == (build / "FV/FVMAIN.Fv").read_bytes(), "FV mismatch")
++    *modules, dsdt = em.handoff_parts(img)
++    for name, module in zip(
++        [
++            "Np05jUsbCTypeCDxe",
++            "GunyahRmDxe",
++            "Np05jAcpiPlatformDxe",
++            "Np05jPmicGlinkDxe",
++        ],
++        modules,
++        strict=True,
++    ):
++        require(module == (build / "AARCH64" / f"{name}.efi").read_bytes(), name)
++    require(
++        dsdt == (ACPI / "Platforms/ZTE/np05j/DSDT_stage5.aml").read_bytes(),
++        "DSDT mismatch",
++    )
++    for name in ("FACP", "APIC", "GTDT", "IORT", "PPTT", "DBG2", "MCFG"):
++        expected = (ACPI / "Silicon/Qualcomm/Pakala" / f"{name}.aml").read_bytes()
++        require(fv.count(expected[:8]) == 1, name + " missing or repeated")
++        i = fv.index(expected[:8])
++        table = bytearray(fv[i : i + len(expected)])
++        # EDK II's ACPI table protocol computes the checksum on install.
++        table[9] = (table[9] - sum(table)) % 256
++        require(table == expected, name + " content mismatch")
++        if name == "FACP":
++            flags = int.from_bytes(table[112:116], "little")
++            require(
++                flags & (1 << 20) and not flags & (1 << 21), "unexpected sleep profile"
++            )
++    print(
++        mode,
++        img.stat().st_size,
++        hashlib.sha256(img.read_bytes()).hexdigest(),
++        "matched BootShim, FD, FVMAIN, 4 DXEs, 7 fixed tables, Stage 5 DSDT",
++    )
++    return dsdt
++
++
++if __name__ == "__main__":
++    debug = verify(em.OPT_V29_DBG, "DEBUG")
++    release = verify(em.OPT_V29_REL, "RELEASE")
++    require(debug == release, "inconsistent DSDTs")
++    evaluate(debug)

@@ -1,0 +1,63 @@
+;
+; Np05jUnifiedThermalGov.inf — nubia REDMAGIC Astra (NP05J) Native Thermal Governor v6.12.0.0
+; Replaces Np05jThermalPerf on ACPI\NUBI0501 while preserving dual DosDevices symlinks & IOCTL 0x801..0x809.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jUnifiedThermalGov.cat
+DriverVer   = 12/25/2026,6.19.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jUnifiedThermalGov.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jUnifiedThermalGov_Device, ACPI\NUBI0501
+
+[Np05jUnifiedThermalGov_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jUnifiedThermalGov.sys
+
+[Np05jUnifiedThermalGov_Device.NT.HW]
+AddReg = Np05jUnifiedThermalGov_HW_AddReg
+
+[Np05jUnifiedThermalGov_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jUnifiedThermalGov_Device.NT.Services]
+AddService = Np05jUnifiedThermalGov,%SPSVCINST_ASSOCSERVICE%,Np05jUnifiedThermalGov_Service_Inst
+
+[Np05jUnifiedThermalGov_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jUnifiedThermalGov.sys
+
+[Np05jUnifiedThermalGov_Device.NT.Wdf]
+KmdfService = Np05jUnifiedThermalGov, Np05jUnifiedThermalGov_wdfsect
+
+[Np05jUnifiedThermalGov_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750 Unified Thermal Governor Disk"
+DeviceDesc             = "NP05J SM8750 Native Unified Thermal & Active Cooling Controller"
+ServiceDesc            = "NP05J Unified Thermal Governor Service"

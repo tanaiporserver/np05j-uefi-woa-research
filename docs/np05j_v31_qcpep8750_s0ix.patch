@@ -1,0 +1,1853 @@
+--- a/windows-drivers/Np05jControlCenter/Read-Np05jOledStandby.ps1
++++ b/windows-drivers/Np05jControlCenter/Read-Np05jOledStandby.ps1
+@@ -1,15 +1,15 @@
+ # Read-only snapshot, run as Administrator before and after a sleep/wake cycle.
+ # Do not poll during sleep. An open handle or poll timer could affect residency.
+ [CmdletBinding()]
+-param([switch]$SleepStudy, [switch]$Qcpep8750)
++param([switch]$SleepStudy, [switch]$Qcpep8750, [switch]$V31)
+ $ErrorActionPreference = 'Stop'
+-if (-not ('Np05jOledSnapshotV2' -as [type])) {
++if (-not ('Np05jOledSnapshotV3' -as [type])) {
+     Add-Type -TypeDefinition @'
+ using System;
+ using System.ComponentModel;
+ using System.Runtime.InteropServices;
+ using Microsoft.Win32.SafeHandles;
+-public static class Np05jOledSnapshotV2 {
++public static class Np05jOledSnapshotV3 {
+     [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+     static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sa,
+                                              uint mode, uint attr, IntPtr template);
+@@ -43,13 +43,17 @@
+             return words;
+         }
+     }
++    public static uint[] Coord() { return Read(0x002261d8, 96, 1); }
++    public static ulong Pair(uint[] words, int index) {
++        return words[index] | ((ulong)words[index + 1] << 32);
++    }
+     public static uint[] Oled() { return Read(0x002261d4, 60, 1); }
+     public static uint[] Native() { return Read(0x002221cc, 96, 1); }
+     public static uint[] Ppm() { return Read(0x002221c4, 128, 2); }
+ }
+ '@
+ }
+-$flags = [Np05jOledSnapshotV2]::FadtFlags()
++$flags = [Np05jOledSnapshotV3]::FadtFlags()
+ "FACP=0x{0:X8} LowPowerS0Idle={1}" -f $flags, [bool]($flags -band 0x200000)
+ powercfg.exe /a
+ powercfg.exe /requests
+@@ -66,32 +70,54 @@
+     $_.Name -in @('Np05jStubPep','qcpep8750','qcpep8480','qcppx8480') -and $_.State -eq 'Running'
+ })
+ $native = [bool]($flags -band 0x200000)
+-if ($Qcpep8750 -and -not $native) { throw 'The qcpep8750 lab profile requires Low Power S0 Idle.' }
++if (($Qcpep8750 -or $V31) -and -not $native) { throw 'The qcpep8750 lab profile requires Low Power S0 Idle.' }
+ $expected = if ($native) { 'qcpep8750' } else { 'Np05jStubPep' }
+ if ($owners.Count -ne 1 -or $owners[0].Name -ne $expected) {
+     throw "Expected $expected as the only running PEP. No driver settings were changed."
+ }
+ if ($native) {
+     $bound = @($devices | Where-Object { $_.DeviceID -match '^ACPI\\QCOM0F17\\' })
+-    if ($bound.Count -ne 1 -or $bound[0].DriverVersion -ne '6.0.6.0') {
+-        throw 'Expected the qcpep8750 6.0.6.0 lab binding on ACPI QCOM0F17.'
++    if ($bound.Count -ne 1 -or $bound[0].DriverVersion -notin @('6.0.6.0','6.1.0.0')) {
++        throw 'Expected a single qcpep8750 v30 or v31 lab binding on ACPI QCOM0F17.'
+     }
+-    $n = [Np05jOledSnapshotV2]::Native()
+-    $p = [Np05jOledSnapshotV2]::Ppm()
++    $coord = $bound[0].DriverVersion -eq '6.1.0.0'
++    if ($V31 -and -not $coord) { throw 'Expected qcpep8750 6.1.0.0.' }
++    $n = [Np05jOledSnapshotV3]::Native()
++    $p = [Np05jOledSnapshotV3]::Ppm()
+     [pscustomobject]@{
+         Owner=$expected; PoFxStatus=('0x{0:X8}' -f $p[2]); ScmiReady=$p[4]
+         CpuMask=('0x{0:X2}' -f $p[7]); IdleStates=$p[8]; RailDryRun=$n[2]
+         CoordinatedIdle=$n[3]; AossQmp=$n[4]; NoPark=$n[5]; CmdDbValid=$n[6]
+         RpmhSubmits=$n[8]; RailsOff=$n[13]; XpuBlocked=$n[20]; QmpTx=$n[21]
+     }
+-    if ($n[2] -ne 1 -or $n[3] -or $n[4] -or $n[5] -ne 1 -or $n[8] -or $n[13] -or $n[21]) {
++    if ($n[2] -ne 1 -or $n[3] -ne [int]$coord -or $n[4] -or $n[5] -ne 1 -or $n[8] -or $n[13] -or $n[21]) {
+         throw 'Unexpected native PEP configuration or hardware writes in the lab profile.'
++    }
++    if ($coord) {
++        $s = [Np05jOledSnapshotV3]::Coord()
++        $events = [Np05jOledSnapshotV3]::Pair($s,14)
++        [pscustomobject]@{
++            BootTime=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime
++            Requested=$s[2]; Mapped=$s[3]; Ready=$s[4]; Accepted=('0x{0:X2}' -f $s[5])
++            ClockHz=$s[6]; CxsdOffset=('0x{0:X}' -f $s[7])
++            Attempts=[Np05jOledSnapshotV3]::Pair($s,8)
++            Empty=[Np05jOledSnapshotV3]::Pair($s,10)
++            Rejected=[Np05jOledSnapshotV3]::Pair($s,12)
++            CxsdTransitions=$events; CxsdTicks=[Np05jOledSnapshotV3]::Pair($s,16)
++            Cxsd100ns=[Np05jOledSnapshotV3]::Pair($s,18)
++            Vetoes=$s[20]; Contention=$s[21]; LastCount=$s[22]; Shutdown=$s[23]
++        }
++        if ($s[2] -ne 1 -or $s[3] -ne 1 -or $s[4] -ne 1 -or $s[5] -ne 255 -or
++            $s[6] -ne 19200000 -or $s[7] -notin @(0x48,0x68,0x88) -or $s[23]) {
++            Write-Warning 'Coordinated idle is unavailable. Check PEP0 resources, clock, subscriptions and CPUs.'
++        }
++        if (-not $events) { Write-Warning 'No confirmed CXSD in coordinated idle since boot.' }
+     }
+     if ($p[2] -or $p[4] -ne 1 -or $p[7] -ne 255 -or $p[8] -ne 1) {
+         Write-Warning 'Check PoFx registration, SCMI, CPU acceptance and WFI before interpreting counters.'
+     }
+ }
+-$v = [Np05jOledSnapshotV2]::Oled()
++$v = [Np05jOledSnapshotV3]::Oled()
+ if ($v[2] -ne 3) { Write-Warning 'Incomplete ACPI or console subscription' }
+ [pscustomobject]@{
+     Subscriptions=$v[2]; LastEvent=('0x{0:X}' -f $v[3])
+--- a/Mu-Silicium/Platforms/ZTE/np05jPkg/np05j.dsc
++++ b/Mu-Silicium/Platforms/ZTE/np05jPkg/np05j.dsc
+@@ -23,6 +23,10 @@
+   SOC_TYPE                       = 0
+ 
+ !include PakalaPkg/PakalaPkg.dsc.inc
++
++[BuildOptions]
++  # Keep the OS runtime reset path free of boot-only logging callbacks.
++  *_CLANGPDB_AARCH64_CC_FLAGS = -DNP05J_RUNTIME_RESET=1
+ 
+ [PcdsFixedAtBuild]
+   #
+--- a/Mu-Silicium/Mu_Basecore/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c
++++ b/Mu-Silicium/Mu_Basecore/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c
+@@ -176,7 +176,14 @@
+   (VOID)Context;
+ 
+   if (mPsHoldAddr != 0) {
++#ifdef NP05J_RUNTIME_RESET
++    if (EFI_ERROR (gRT->ConvertPointer (0, (VOID **)&mPsHoldAddr))) {
++      // A physical address must never be dereferenced after the VA switch.
++      mPsHoldAddr = 0;
++    }
++#else
+     (VOID)gRT->ConvertPointer (0, (VOID **)&mPsHoldAddr);
++#endif
+   }
+ }
+ 
+@@ -339,6 +346,17 @@
+   LIST_ENTRY          *Link;
+   RESET_NOTIFY_ENTRY  *Entry;
+ 
++#ifdef NP05J_RUNTIME_RESET
++  // At runtime the debug UART, framebuffer and status-code consumers may
++  // already be powered down. Do not walk boot pointers or wait on their locks.
++  // Both Windows restart types use the board's PSCI SYSTEM_RESET implementation.
++  if (((ResetType == EfiResetWarm) || (ResetType == EfiResetCold)) && EfiAtRuntime ()) {
++    ResetCold ();
++    Np05jPsHoldFallback ();
++    return;
++  }
++#endif
++
+   //
+   // Only do REPORT_STATUS_CODE() on first call to RuntimeServiceResetSystem()
+   //
+--- a/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
++++ b/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
+@@ -401,6 +401,13 @@
+              * PHAS bits: displays off, sleep, software idle, wake intent.
+              * Software idle is not a hardware residency measurement. */
+             Name (_CID, EisaId ("PNP0D80"))
++#if NP05J_COORD_S0IX
++            /* NP05J vendor_boot_5.dts ram@c3f0000. Only this read-only
++             * resource belongs to the PEP. No CPUSS, QMP or rail registers. */
++            Name (_CRS, ResourceTemplate () {
++                Memory32Fixed (ReadOnly, 0x0C3F0000, 0x00000400)
++            })
++#endif
+             Name (PHAS, Zero)
+             Method (_DSM, 4, Serialized)
+             {
+--- a/windows-drivers/qcpep8750/qcpep8750.c
++++ b/windows-drivers/qcpep8750/qcpep8750.c
+@@ -777,6 +777,13 @@
+ static NP05J_AOSS_QMP_CLIENT   gCoreQmp;
+ static BOOLEAN                 gNativeCoreReady = FALSE;
+ static NP05J_HAL_OPS           gCoreHal;
++#ifdef NP05J_COORD_S0IX
++
++#if !defined(NP05J_OLED_STANDBY)
++#error The v31 coordinated profile requires the OLED lifecycle callbacks
++#endif
++#include "CoordPep.h"
++#endif
+ 
+ /* WP-1D: EL1-safe TLMM sleep GPIO park/restore (EXCLUDES TZ-reserved GPIO 43!)
+  * Only whitelisted pins {51, 108, 171, 177, 178, 182} may be programmed. */
+@@ -2323,7 +2330,7 @@
+         pa.QuadPart = (LONGLONG)SM8750_CPUSS_SLEEP_STATS_HLOS_PA;
+         gQcomSocStatsPage = MmMapIoSpaceEx(pa, SM8750_CPUSS_SLEEP_STATS_HLOS_SIZE, PAGE_READONLY | PAGE_NOCACHE);
+     }
+-    if (gRpmhDrv2Base == NULL &&
++    if ((gEnableDynamicDdrRpmh || !gRailArbiterDryRun) && gRpmhDrv2Base == NULL &&
+         NpXpuCheckMmioRange(NP05J_RPMH_DRV2_PHYS, NP05J_RPMH_DRV2_SIZE, true)) {
+         pa.QuadPart = (LONGLONG)SM8750_APPS_RSC_DRV2;
+         gRpmhDrv2Base = MmMapIoSpaceEx(pa, SM8750_APPS_RSC_SIZE, PAGE_READWRITE | PAGE_NOCACHE);
+@@ -2650,6 +2657,15 @@
+     UNREFERENCED_PARAMETER(Queue);
+     UNREFERENCED_PARAMETER(InputBufferLength);
+ 
++#ifdef NP05J_COORD_S0IX
++    if (IoControlCode == NP_COORD_STATS) {
++        NP_COORD_STATS_V1 *out = NULL;
++        NTSTATUS status = WdfRequestRetrieveOutputBuffer(Request, sizeof(*out), (PVOID *)&out, NULL);
++        if (NT_SUCCESS(status) && !NpCoordSnapshot(out)) status = STATUS_DEVICE_BUSY;
++        WdfRequestCompleteWithInformation(Request, status, NT_SUCCESS(status) ? sizeof(*out) : 0);
++        return;
++    }
++#endif
+ #ifdef NP05J_OLED_STANDBY
+     if (IoControlCode == NP05J_OLED_STATS) {
+         NpStandbyReadStats(Queue, Request);
+@@ -2750,6 +2766,9 @@
+         outStats->PpmUefiVarLen       = gPpmUefiVarLen;
+         outStats->CpuAcceptedMask     = (ULONG)InterlockedCompareExchange(&gCpuAcceptedMask, 0, 0);
+         outStats->CpuIdleStateCount   = (gEnablePsciC4Retention != 0U) ? 2U : lpiCount;
++#ifdef NP05J_COORD_S0IX
++        if (gEnableCoordS0ix) outStats->CpuIdleStateCount = 1U;
++#endif
+         outStats->Dom0StateCount      = gDom[0].Ready ? gDom[0].StateCount : 0U;
+         outStats->Dom0MinMhz          = gDom[0].Ready ? gDom[0].MinFreqMhz : 0U;
+         outStats->Dom0MaxMhz          = gDom[0].Ready ? gDom[0].MaxFreqMhz : 0U;
+@@ -2877,6 +2896,10 @@
+             KeReleaseSpinLock(&gDpmCoreLock, dpmIrql);
+         }
+         NpXpuGuardGetStats(&xpuSt);
++#ifdef NP05J_COORD_S0IX
++        NP_COORD_STATS_V1 snapshot;
++        if (NpCoordSnapshot(&snapshot)) outStats->CxsdCount = snapshot.LastCount;
++#endif
+         outStats->XpuBlockedTotal = xpuSt.MmIoBlocked + xpuSt.GpioBlocked + xpuSt.SpmiBlocked + xpuSt.SmcBlocked;
+ 
+         WdfRequestCompleteWithInformation(Request, STATUS_SUCCESS, sizeof(*outStats));
+@@ -3670,9 +3693,15 @@
+             }
+             KeReleaseSpinLock(&gDpmCoreLock, dpmIrql);
+         }
+-        if (p >= cpuBase && p < cpuBase + sizeof(gCpus)) {
++        if (p >= cpuBase && p < cpuBase + sizeof(gCpus) &&
++            (p - cpuBase) % sizeof(gCpus[0]) == 0U) {
+             PNP05J_PEP_CPU cpu = (PNP05J_PEP_CPU)unreg->DeviceHandle;
+             cpu->Registered = FALSE;
++#ifdef NP05J_COORD_S0IX
++            InterlockedAnd(&gCpuAcceptedMask, ~(LONG)(1U << cpu->CpuIndex));
++            cpu->KernelHandle = NULL;
++            InterlockedIncrement(&gCoordEpoch);
++#endif
+         } else if (dev != NULL) {
+             if (dev->IsGpu0) {
+                 KIRQL oldIrql;
+@@ -4057,6 +4086,10 @@
+     }
+     case PEP_DPM_DEVICE_IDLE_CONSTRAINTS: {
+         PPEP_DEVICE_PLATFORM_CONSTRAINTS dc = (PPEP_DEVICE_PLATFORM_CONSTRAINTS)Data;
++#ifdef NP05J_COORD_S0IX
++        /* Processor idle is C1 with context retained, never device D3. */
++        if (NpCoordCpuConstraint(dc)) return TRUE;
++#endif
+         if (dc->MinimumDStates != NULL && dc->PlatformStateCount > 0U) {
+             uint32_t tmp[8];
+             uint32_t n = (dc->PlatformStateCount < 8U) ? dc->PlatformStateCount : 8U;
+@@ -4107,6 +4140,11 @@
+         }
+         return TRUE;
+     }
++#ifdef NP05J_COORD_S0IX
++    case PEP_DPM_QUERY_SOC_SUBSYSTEM_COUNT:
++        ((PPEP_QUERY_SOC_SUBSYSTEM_COUNT)Data)->SubsystemCount = 0;
++        return TRUE;
++#else
+     case PEP_DPM_QUERY_SOC_SUBSYSTEM_COUNT: {
+         PPEP_QUERY_SOC_SUBSYSTEM_COUNT cnt = (PPEP_QUERY_SOC_SUBSYSTEM_COUNT)Data;
+         ULONG subCnt = 0U;
+@@ -4177,6 +4215,7 @@
+         md->MetadataCount = 0U;
+         return (gEnableCoordS0ix != 0U) ? TRUE : FALSE;
+     }
++#endif
+     default:
+         return FALSE;
+     }
+@@ -4404,6 +4443,9 @@
+     ULONG dom = (cpu != NULL) ? cpu->Domain : 0U;
+     BOOLEAN dvfsReady = (gDisablePpmForCpc == 0U && gScmiPepReady != 0 && gDom[dom].Ready);
+     ULONG idleCount = (gEnablePsciC4Retention != 0U) ? 2U : 0U;
++#ifdef NP05J_COORD_S0IX
++    if (gEnableCoordS0ix) idleCount = 1U;
++#endif
+     BOOLEAN handled = FALSE;
+ 
+     if (Notification < 64U) {
+@@ -4424,11 +4466,20 @@
+         goto Done;
+     }
+ 
++#ifdef NP05J_COORD_S0IX
++    if (gEnableCoordS0ix && NpCoordQuery(Notification, Data)) {
++        handled = TRUE;
++        goto Done;
++    }
++#endif
+     switch (Notification) {
+     /* 1. Preserve DSDT _LPI ("NCC.C1" pure EL1 WFI) by default; override only when PSCI C4 enabled */
+     case PEP_NOTIFY_PPM_LPI_SUPPORTED: {
+         PPEP_PPM_LPI_SUPPORTED lpi = (PPEP_PPM_LPI_SUPPORTED)Data;
+         lpi->OverrideLpiStates = (gEnablePsciC4Retention != 0U) ? TRUE : FALSE;
++#ifdef NP05J_COORD_S0IX
++        if (gEnableCoordS0ix) lpi->OverrideLpiStates = TRUE;
++#endif
+         InterlockedIncrement(&gPpmNotifyOtherCount);
+         handled = TRUE;
+         break;
+@@ -4539,6 +4590,27 @@
+         break;
+     }
+ 
++#ifdef NP05J_COORD_S0IX
++    /* Never fall back to the old synthetic platform definition on malformed input. */
++    case PEP_NOTIFY_PPM_QUERY_PLATFORM_STATES:
++        if (!gEnableCoordS0ix) {
++            ((PPEP_PPM_QUERY_PLATFORM_STATES)Data)->PlatformStateCount = 0;
++            handled = TRUE;
++        }
++        break;
++    case PEP_NOTIFY_PPM_QUERY_VETO_REASONS:
++        if (!gEnableCoordS0ix) {
++            ((PPEP_PPM_QUERY_VETO_REASONS)Data)->VetoReasonCount = 0;
++            handled = TRUE;
++        }
++        break;
++    case PEP_NOTIFY_PPM_TEST_IDLE_STATE:
++        if (!gEnableCoordS0ix) {
++            ((PPEP_PPM_TEST_IDLE_STATE)Data)->VetoReason = PEP_IDLE_VETO_NONE;
++            handled = TRUE;
++        }
++        break;
++#else
+     case PEP_NOTIFY_PPM_QUERY_PLATFORM_STATES: {
+         PPEP_PPM_QUERY_PLATFORM_STATES ps = (PPEP_PPM_QUERY_PLATFORM_STATES)Data;
+         ps->PlatformStateCount = (gEnableCoordS0ix != 0U) ? 1U : 0U;
+@@ -4614,8 +4686,17 @@
+         break;
+     }
+ 
++#endif
+     case PEP_NOTIFY_PPM_IDLE_PRE_EXECUTE: {
+         PPEP_PPM_IDLE_EXECUTE pre = (PPEP_PPM_IDLE_EXECUTE)Data;
++#ifdef NP05J_COORD_S0IX
++        if (pre->PlatformState != PEP_PLATFORM_IDLE_STATE_NONE &&
++            (pre->PlatformState != 0 || !NpCoordReady())) {
++            pre->Status = STATUS_DEVICE_NOT_READY;
++            handled = TRUE;
++            break;
++        }
++#endif
+         pre->Status = STATUS_SUCCESS;
+         handled = TRUE;
+         break;
+@@ -4623,6 +4704,13 @@
+ 
+     case PEP_NOTIFY_PPM_IDLE_EXECUTE: {
+         PPEP_PPM_IDLE_EXECUTE ex = (PPEP_PPM_IDLE_EXECUTE)Data;
++#ifdef NP05J_COORD_S0IX
++        /* PlatformState is the deepest coordinated platform state in V2,
++         * and has the same offset in legacy PEP_PPM_IDLE_EXECUTE. */
++        NP_COORD_WINDOW window = {0};
++        if (ex->PlatformState == 0 && cpu && cpu->Registered)
++            NpCoordBegin(&window);
++#endif
+         PPROCESSOR_HALT_ROUTINE haltFn = (ex->ProcessorState == 1U &&
+                                           gEnablePsciC4Retention != 0U &&
+                                           InterlockedCompareExchange(&gSystemShutdownActive, 0, 0) == 0)
+@@ -4642,6 +4730,9 @@
+         } else {
+             ex->Status = haltFn(NULL);
+         }
++#ifdef NP05J_COORD_S0IX
++        NpCoordEnd(&window, NT_SUCCESS(ex->Status));
++#endif
+         handled = TRUE;
+         break;
+     }
+@@ -4727,6 +4818,9 @@
+ 
+     case PEP_NOTIFY_PPM_ENTER_SYSTEM_STATE: {
+         PPEP_PPM_ENTER_SYSTEM_STATE ess = (PPEP_PPM_ENTER_SYSTEM_STATE)Data;
++#ifdef NP05J_COORD_S0IX
++        if (ess->TargetState == PowerSystemShutdown) NpCoordShutdown();
++#else
+         if (ess != NULL && ess->TargetState >= PowerSystemShutdown) {
+             InterlockedExchange(&gSystemShutdownActive, 1);
+             Np05jCancelDdrDpcAndTimer();
+@@ -4762,6 +4856,7 @@
+             InterlockedExchange(&gLastPsciResetRet, (LONG)r0);
+         }
+ #endif
++#endif
+         handled = TRUE;
+         break;
+     }
+@@ -5023,6 +5118,20 @@
+     gGpuSlumberPepMode = gEnableGpuIcbScaling = 0U;
+     gEnableSleepGpioPark = gEnableCoordS0ix = gEnableAossQmp = 0U;
+     gRailArbiterDryRun = gLockIntSteerNoPark = 1U;
++#ifdef NP05J_COORD_S0IX
++    /* Read only the explicit v31 setting, once before PoFx registration.
++     * Missing, malformed or stale service settings leave coordination off. */
++    WDFKEY key = NULL;
++    if (NT_SUCCESS(WdfDriverOpenParametersRegistryKey(Driver, KEY_READ,
++                    WDF_NO_OBJECT_ATTRIBUTES, &key)) && key) {
++        UNICODE_STRING valueName;
++        ULONG value = 0;
++        RtlInitUnicodeString(&valueName, L"EnableCoordS0ix");
++        if (NT_SUCCESS(WdfRegistryQueryULong(key, &valueName, &value)) && value == 1U)
++            gEnableCoordS0ix = 1U;
++        WdfRegistryClose(key);
++    }
++#endif
+ #else
+     WDFKEY key = NULL;
+     if (!NT_SUCCESS(WdfDriverOpenParametersRegistryKey(Driver, KEY_READ, WDF_NO_OBJECT_ATTRIBUTES, &key)) || key == NULL) {
+@@ -5243,6 +5352,9 @@
+ 
+     Np05jMapPlatformMmioOnce();
+     (VOID)Np05jPepInitSmemAndCallbacks(Device, ctx);
++#ifdef NP05J_COORD_S0IX
++    NpCoordPrepare(ResourcesTranslated);
++#endif
+     Np05jScheduleUar1Telemetry();
+ 
+     if (InterlockedCompareExchange(&gPepRegistered, 0, 0) == 0) {
+@@ -5264,8 +5376,12 @@
+     )
+ {
+     UNREFERENCED_PARAMETER(Device);
++#ifdef NP05J_COORD_S0IX
++    NpCoordShutdown();
++#else
+     InterlockedExchange(&gSystemShutdownActive, 1);
+     Np05jCancelDdrDpcAndTimer();
++#endif
+     IoSkipCurrentIrpStackLocation(Irp);
+     return WdfDeviceWdmDispatchPreprocessedIrp(Device, Irp);
+ }
+@@ -5278,9 +5394,17 @@
+     )
+ {
+     PIO_STACK_LOCATION stack = IoGetCurrentIrpStackLocation(Irp);
++#ifdef NP05J_COORD_S0IX
++    if (stack && stack->MinorFunction == IRP_MN_SET_POWER &&
++        stack->Parameters.Power.Type == SystemPowerState) {
++        NpCoordSystemPower(stack->Parameters.Power.State.SystemState,
++                           stack->Parameters.Power.ShutdownType);
++    }
++#else
+     if (stack != NULL && stack->Parameters.Power.Type == SystemPowerState) {
+         InterlockedExchange(&gLastSystemShutdownAction, (LONG)stack->Parameters.Power.ShutdownType);
+     }
++#endif
+     IoSkipCurrentIrpStackLocation(Irp);
+     return WdfDeviceWdmDispatchPreprocessedIrp(Device, Irp);
+ }
+@@ -5300,6 +5424,10 @@
+     /* A fresh D0 epoch must not inherit an earlier display-off or cap. */
+     NpStandbyEvent(GetPepContext(Device), NpStandbyReset);
+ #endif
++#ifdef NP05J_COORD_S0IX
++    if (GetPepContext(Device)->Oled.Subscriptions == 3U && NpCoordGet(&gCoordMapped))
++        InterlockedExchange(&gCoordOnline, 1);
++#endif
+     return STATUS_SUCCESS;
+ }
+ 
+@@ -5311,6 +5439,10 @@
+     )
+ {
+     UNREFERENCED_PARAMETER(Device);
++#ifdef NP05J_COORD_S0IX
++    NpCoordOffline();
++    if (TargetState == WdfPowerDeviceD3Final) NpCoordShutdown();
++#endif
+ #ifdef NP05J_OLED_STANDBY
+     NpStandbyQuiesce(GetPepContext(Device));
+ #endif
+@@ -5345,12 +5477,17 @@
+     NpStandbyUnsubscribe(ctx);
+ #endif
+     BOOLEAN keepBootMmio = (InterlockedCompareExchange(&gPepRegistered, 0, 0) != 0);
++#ifdef NP05J_COORD_S0IX
++    NpCoordRelease(keepBootMmio);
++#endif
+     WDFWORKITEM ddrWi = (WDFWORKITEM)InterlockedExchangePointer((PVOID volatile *)&gDdrWorkItem, NULL);
+     WDFWORKITEM uarWi = (WDFWORKITEM)InterlockedExchangePointer((PVOID volatile *)&gUar1TelemWork, NULL);
+     UNREFERENCED_PARAMETER(ResourcesTranslated);
+ 
+     Np05jCancelDdrDpcAndTimer();
++#ifndef NP05J_COORD_S0IX
+     KeFlushQueuedDpcs();
++#endif
+     if (ddrWi != NULL) {
+         WdfWorkItemFlush(ddrWi);
+     }
+@@ -5501,7 +5638,9 @@
+     UNICODE_STRING symLink;
+     NTSTATUS status;
+ 
++#ifndef NP05J_COORD_S0IX
+     LoadNp05jPepRegistryOverrides(Driver);
++#endif
+ 
+     RtlInitUnicodeString(&deviceName, L"\\Device\\QCOM_PEPDriver");
+     status = WdfDeviceInitAssignName(DeviceInit, &deviceName);
+@@ -5727,7 +5866,10 @@
+     KeInitializeDpc(&gDdrDpc, Np05jDdrRpmhDpcRoutine, NULL);
+     KeInitializeTimer(&gDdrDebounceTimer);
+ 
+-#ifdef NP05J_OLED_STANDBY
++#ifdef NP05J_COORD_S0IX
++    KdPrintEx((DPFLTR_IHVDRIVER_ID, DPFLTR_INFO_LEVEL,
++        "[qcpep8750] DriverEntry v6.1.0.0 coordinated guest idle, RPMh v4\n"));
++#elif defined(NP05J_OLED_STANDBY)
+     KdPrintEx((DPFLTR_IHVDRIVER_ID, DPFLTR_INFO_LEVEL,
+         "[qcpep8750] DriverEntry v6.0.6.0 OLED lab, WFI/SCMI, no PSCI reset\n"));
+ #else
+--- /dev/null
++++ b/windows-drivers/qcpep8750/core/CoordIdle.h
+@@ -0,0 +1,101 @@
++/* NP05J RPMh-v4, using the record layout in vendor_boot qcom_stats.ko.
++ * Pure code shared by the KMDF callbacks, host tests and the EL1 QEMU guest. */
++#pragma once
++#include <stdint.h>
++#include <stdbool.h>
++
++#define NP_RPMH_V4_FIRST   0x48U
++#define NP_RPMH_V4_STRIDE  0x20U
++#define NP_RPMH_V4_COUNT   3U
++#define NP_XO_HZ           19200000U
++#define NP_CXSD            0x64737863U
++#define NP_AOSD            0x64736F61U
++#define NP_S0IX_CPUS       8U
++/* vendor_boot_5.dts, /cpus/idle-states/cluster-ss3, microseconds to 100 ns */
++#define NP_EXIT_100NS      (0x1130U * 10U)
++#define NP_MIN_100NS       (0x27a6U * 10U)
++
++typedef uint32_t (*NP_STAT_READ)(void *, uint32_t);
++typedef struct {
++    uint32_t Count;
++    uint64_t Enter, Exit, Accum;
++} NP_CX_SAMPLE;
++
++typedef struct {
++    uint64_t Ticks, Transitions, Attempts, Empty, Rejected;
++} NP_CX_TOTAL;
++
++static inline uint64_t NpTicks100ns(uint64_t ticks)
++{
++    /* Exactly 10/19.2, including long uptimes. No intermediate overflow. */
++    return (ticks / 48U) * 25U + (ticks % 48U) * 25U / 48U;
++}
++
++static inline bool NpFindCxsd(NP_STAT_READ read, void *ctx, uint32_t *offset)
++{
++    uint32_t cx = 0, aos = 0;
++    for (uint32_t i = 0; i < NP_RPMH_V4_COUNT; ++i) {
++        uint32_t base = NP_RPMH_V4_FIRST + NP_RPMH_V4_STRIDE * i;
++        uint32_t tag = read(ctx, base) | 0x20202020U;
++        if (tag == NP_CXSD) {
++            if (cx) return false;
++            cx = base;
++        } else if (tag == NP_AOSD) {
++            if (aos) return false;
++            aos = base;
++        }
++    }
++    if (!cx || !aos) return false;
++    *offset = cx;
++    return true;
++}
++
++static inline bool NpReadCxsd(NP_STAT_READ read, void *ctx, uint32_t base, NP_CX_SAMPLE *s)
++{
++    if (base < NP_RPMH_V4_FIRST ||
++        base >= NP_RPMH_V4_FIRST + NP_RPMH_V4_COUNT * NP_RPMH_V4_STRIDE ||
++        (base - NP_RPMH_V4_FIRST) % NP_RPMH_V4_STRIDE) return false;
++    /* AOP can update any of the 64-bit fields in parallel. Require two
++     * identical complete records, never poll for the next sleep transition. */
++    uint32_t prev[8] = {0}, v[8];
++    for (uint32_t attempt = 0; attempt < 3; ++attempt) {
++        bool same = attempt != 0;
++        for (uint32_t i = 0; i < 8; ++i) {
++            v[i] = read(ctx, base + 4U * i);
++            if (v[i] != prev[i]) same = false;
++            prev[i] = v[i];
++        }
++        if ((v[0] | 0x20202020U) != NP_CXSD) return false;
++        if (!same) continue;
++        s->Count = v[1];
++        s->Enter = v[2] | ((uint64_t)v[3] << 32);
++        s->Exit  = v[4] | ((uint64_t)v[5] << 32);
++        s->Accum = v[6] | ((uint64_t)v[7] << 32);
++        return s->Enter <= s->Exit && s->Accum != UINT64_MAX && s->Exit != UINT64_MAX;
++    }
++    return false;
++}
++
++/* A request or elapsed WFI time is never a substitute for a CXSD delta.
++ * Accept one complete hardware event in this window. Ignore a pre-boot
++ * baseline, counter discontinuities, multi-event gaps and partial updates. */
++static inline bool NpCreditCxsd(NP_CX_TOTAL *total, const NP_CX_SAMPLE *a,
++                               const NP_CX_SAMPLE *b, uint64_t elapsed, bool valid)
++{
++    ++total->Attempts;
++    if (valid && a->Count == b->Count && a->Accum == b->Accum &&
++        a->Enter == b->Enter && a->Exit == b->Exit) {
++        ++total->Empty;
++        return true;
++    }
++    if (!valid || (uint32_t)(b->Count - a->Count) != 1U ||
++        b->Accum <= a->Accum || b->Enter < a->Exit || b->Exit <= b->Enter ||
++        b->Accum - a->Accum != b->Exit - b->Enter || b->Accum - a->Accum > elapsed ||
++        UINT64_MAX - total->Ticks < b->Accum - a->Accum) {
++        ++total->Rejected;
++        return false;
++    }
++    total->Ticks += b->Accum - a->Accum;
++    ++total->Transitions;
++    return true;
++}
+--- /dev/null
++++ b/windows-drivers/qcpep8750/core/CoordPep.h
+@@ -0,0 +1,283 @@
++/* NP05J v31. PoFx owns the multi-CPU rendezvous, Gunyah owns physical idle.
++ * Include after the private PEP/CPU state definitions. No WDF calls, waits,
++ * spinlocks or work queues in the idle and residency callbacks. */
++#pragma once
++#include "CoordIdle.h"
++
++#define NP_COORD_STATS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x876, METHOD_BUFFERED, FILE_READ_ACCESS)
++typedef struct {
++    ULONG Version, Size, Requested, Mapped, Online, CpuMask, ClockHz, Offset;
++    ULONGLONG Attempts, Empty, Rejected, Transitions, Ticks, Residency100ns;
++    ULONG Vetoes, Contention, LastCount, Shutdown;
++} NP_COORD_STATS_V1;
++C_ASSERT(sizeof(NP_COORD_STATS_V1) == 96);
++C_ASSERT(NP_COORD_STATS == 0x002261D8U);
++
++static PVOID gCoordPage;
++static ULONG gCoordOffset, gCoordClock, gCoordLastCount;
++static volatile LONG gCoordMapped, gCoordOnline, gCoordEpoch;
++static volatile LONG gCoordVetoes, gCoordContention, gCoordSampling, gCoordBusy;
++static NP_CX_TOTAL gCoordTotal;
++
++static __inline LONG NpCoordGet(volatile LONG *p)
++{
++    return InterlockedCompareExchange(p, 0, 0);
++}
++
++static uint32_t NpCoordRead(void *ctx, uint32_t offset)
++{
++    if ((offset & 3U) || offset > SM8750_RPMH_STATS_SIZE - 4U) return 0;
++    return READ_REGISTER_ULONG((PULONG)((PUCHAR)ctx + offset));
++}
++
++static BOOLEAN NpCoordReady(VOID)
++{
++    return gEnableCoordS0ix && NpCoordGet(&gCoordOnline) && NpCoordGet(&gCoordMapped) &&
++           NpCoordGet(&gCpuAcceptedMask) == 0xff && !NpCoordGet(&gSystemShutdownActive);
++}
++
++static VOID NpCoordOffline(VOID)
++{
++    InterlockedExchange(&gCoordOnline, 0);
++    InterlockedIncrement(&gCoordEpoch);
++}
++
++/* Freeze new work on the first confirmed shutdown indication. ENTER_SYSTEM_STATE
++ * is broadcast to all processors. No notification here waits on other cores. */
++static VOID NpCoordShutdown(VOID)
++{
++    if (InterlockedExchange(&gSystemShutdownActive, 1) == 0)
++        NpCoordOffline();
++}
++
++static VOID NpCoordSystemPower(SYSTEM_POWER_STATE state, POWER_ACTION action)
++{
++    if (state == PowerSystemShutdown &&
++        (action == PowerActionShutdownReset || action == PowerActionShutdownOff ||
++         action == PowerActionShutdown)) {
++        InterlockedExchange(&gLastSystemShutdownAction, (LONG)action);
++        NpCoordShutdown();
++    } else {
++        InterlockedExchange(&gLastSystemShutdownAction, 0);
++    }
++}
++
++static BOOLEAN NpCoordCpuConstraint(PPEP_DEVICE_PLATFORM_CONSTRAINTS dc)
++{
++    if (!gEnableCoordS0ix || !dc->MinimumDStates || dc->PlatformStateCount != 1)
++        return FALSE;
++    for (ULONG i = 0; i < NP_S0IX_CPUS; ++i) {
++        if (dc->DeviceHandle == (PEPHANDLE)&gCpus[i]) {
++            dc->MinimumDStates[0] = PowerDeviceD0;
++            return TRUE;
++        }
++    }
++    return FALSE;
++}
++
++static BOOLEAN NpCoordTryLock(VOID)
++{
++    if (InterlockedCompareExchange(&gCoordBusy, 1, 0) == 0) return TRUE;
++    InterlockedIncrement(&gCoordContention);
++    return FALSE;
++}
++
++static VOID NpCoordUnlock(VOID)
++{
++    InterlockedExchange(&gCoordBusy, 0);
++}
++
++/* The PoFx plugin is boot-lifetime. Revalidate the translated resource at
++ * each prepare, and withdraw access before release, even if the VA is kept. */
++static VOID NpCoordPrepare(WDFCMRESLIST list)
++{
++    NP_CX_SAMPLE sample;
++    PHYSICAL_ADDRESS pa;
++    ULONG matches = 0;
++    NpCoordOffline();
++    InterlockedExchange(&gCoordMapped, 0);
++    if (!gEnableCoordS0ix || !list) return;
++    for (ULONG i = 0; i < WdfCmResourceListGetCount(list); ++i) {
++        PCM_PARTIAL_RESOURCE_DESCRIPTOR r = WdfCmResourceListGetDescriptor(list, i);
++        if (!r || r->Type != CmResourceTypeMemory) continue;
++        if (r->u.Memory.Start.QuadPart != SM8750_RPMH_STATS_PA ||
++            r->u.Memory.Length != SM8750_RPMH_STATS_SIZE ||
++            !(r->Flags & CM_RESOURCE_MEMORY_READ_ONLY)) return;
++        ++matches;
++    }
++    if (matches != 1 || !NpXpuCheckMmioRange(SM8750_RPMH_STATS_PA,
++                                              SM8750_RPMH_STATS_SIZE, false)) return;
++    gCoordClock = (ULONG)_ReadStatusReg(ARM64_CNTFRQ_EL0);
++    if (gCoordClock != NP_XO_HZ) return;
++    pa.QuadPart = SM8750_RPMH_STATS_PA;
++    if (!gCoordPage)
++        gCoordPage = MmMapIoSpaceEx(pa, SM8750_RPMH_STATS_SIZE, PAGE_READONLY | PAGE_NOCACHE);
++    if (!gCoordPage || !NpCoordTryLock()) return;
++    uint32_t offset = 0;
++    if (NpFindCxsd(NpCoordRead, gCoordPage, &offset) &&
++        NpReadCxsd(NpCoordRead, gCoordPage, offset, &sample)) {
++        gCoordOffset = offset;
++        gCoordLastCount = sample.Count;
++        InterlockedExchange(&gCoordMapped, 1);
++    }
++    NpCoordUnlock();
++}
++
++static VOID NpCoordRelease(BOOLEAN keep)
++{
++    NpCoordOffline();
++    InterlockedExchange(&gCoordMapped, 0);
++    if (!keep && gCoordPage) {
++        /* No PoFx callbacks can exist if registration never succeeded. */
++        MmUnmapIoSpace(gCoordPage, SM8750_RPMH_STATS_SIZE);
++        gCoordPage = NULL;
++    }
++}
++
++typedef struct {
++    LONG Epoch;
++    BOOLEAN Owner, Valid;
++    ULONGLONG Start;
++    NP_CX_SAMPLE Before;
++} NP_COORD_WINDOW;
++
++static VOID NpCoordBegin(NP_COORD_WINDOW *window)
++{
++    if (!NpCoordReady()) return;
++    if (InterlockedCompareExchange(&gCoordSampling, 1, 0)) {
++        InterlockedIncrement(&gCoordContention);
++        return;
++    }
++    window->Owner = TRUE;
++    window->Valid = FALSE;
++    window->Epoch = NpCoordGet(&gCoordEpoch);
++    window->Start = _ReadStatusReg(ARM64_CNTVCT_EL0);
++    if (NpCoordTryLock()) {
++        window->Valid = NpCoordReady() &&
++            NpReadCxsd(NpCoordRead, gCoordPage, gCoordOffset, &window->Before);
++        NpCoordUnlock();
++    }
++}
++
++static VOID NpCoordEnd(NP_COORD_WINDOW *window, BOOLEAN success)
++{
++    if (!window->Owner) return;
++    if (NpCoordTryLock()) {
++        NP_CX_SAMPLE after = {0};
++        BOOLEAN good = success && window->Valid && NpCoordReady() &&
++            NpReadCxsd(NpCoordRead, gCoordPage, gCoordOffset, &after) &&
++            NpCoordGet(&gCoordEpoch) == window->Epoch;
++        ULONGLONG now = _ReadStatusReg(ARM64_CNTVCT_EL0);
++        if (good) gCoordLastCount = after.Count;
++        NpCreditCxsd(&gCoordTotal, &window->Before, &after, now - window->Start,
++                     good && now >= window->Start);
++        NpCoordUnlock();
++    }
++    window->Owner = FALSE;
++    InterlockedExchange(&gCoordSampling, 0);
++}
++
++static BOOLEAN NpCoordSnapshot(NP_COORD_STATS_V1 *out)
++{
++    if (!NpCoordTryLock()) return FALSE;
++    *out = (NP_COORD_STATS_V1) {
++        1, sizeof(*out), gEnableCoordS0ix, (ULONG)NpCoordGet(&gCoordMapped), NpCoordReady(),
++        (ULONG)NpCoordGet(&gCpuAcceptedMask), gCoordClock, gCoordOffset,
++        gCoordTotal.Attempts, gCoordTotal.Empty, gCoordTotal.Rejected,
++        gCoordTotal.Transitions, gCoordTotal.Ticks, NpTicks100ns(gCoordTotal.Ticks),
++        (ULONG)NpCoordGet(&gCoordVetoes), (ULONG)NpCoordGet(&gCoordContention),
++        gCoordLastCount, (ULONG)NpCoordGet(&gSystemShutdownActive)
++    };
++    NpCoordUnlock();
++    return TRUE;
++}
++
++static BOOLEAN NpCoordName(PWSTR dst, USHORT *bytes, const WCHAR *src, USHORT size)
++{
++    USHORT capacity = *bytes;
++    *bytes = size;
++    if (dst && capacity >= size) RtlCopyMemory(dst, src, size);
++    return TRUE;
++}
++
++static BOOLEAN NpCoordQuery(ULONG notification, PVOID data)
++{
++    if (!data || !gEnableCoordS0ix) return FALSE;
++    switch (notification) {
++    case PEP_NOTIFY_PPM_QUERY_PLATFORM_STATES:
++        ((PPEP_PPM_QUERY_PLATFORM_STATES)data)->PlatformStateCount = 1;
++        return TRUE;
++    case PEP_NOTIFY_PPM_QUERY_COORDINATED_STATES: {
++        PPEP_PPM_QUERY_COORDINATED_STATES q = data;
++        if (q->Count != 1) return FALSE;
++        q->States[0] = (PEP_COORDINATED_IDLE_STATE) {
++            NP_EXIT_100NS, NP_MIN_100NS, NP_S0IX_CPUS, 1
++        };
++        return TRUE;
++    }
++    case PEP_NOTIFY_PPM_QUERY_COORDINATED_DEPENDENCY: {
++        PPEP_PPM_QUERY_COORDINATED_DEPENDENCY q = data;
++        q->DependencySizeUsed = 0;
++        if (q->StateIndex || q->DependencyIndex >= NP_S0IX_CPUS || !q->DependencySize)
++            return FALSE;
++        PNP05J_PEP_CPU cpu = &gCpus[q->DependencyIndex];
++        if (!cpu->Registered || !cpu->KernelHandle) return FALSE;
++        q->TargetProcessor = cpu->KernelHandle;
++        /* WFI wakes spuriously. Any last CPU may initiate, all eight depend on C1. */
++        q->Options[0] = (PEP_COORDINATED_DEPENDENCY_OPTION){0, TRUE, TRUE, TRUE};
++        q->DependencySizeUsed = 1;
++        return TRUE;
++    }
++    case PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE: {
++        PPEP_PPM_QUERY_PLATFORM_STATE q = data;
++        q->State.DependencyArrayUsed = 0;
++        if (q->StateIndex || q->State.DependencyArrayCount < NP_S0IX_CPUS - 1U) return FALSE;
++        for (ULONG i = 0; i < NP_S0IX_CPUS; ++i)
++            if (!gCpus[i].Registered || !gCpus[i].KernelHandle) return FALSE;
++        q->State.InitiatingProcessor = gCpus[0].KernelHandle;
++        q->State.InitiatingState = 0;
++        q->State.Latency = NP_EXIT_100NS;
++        q->State.BreakEvenDuration = NP_MIN_100NS;
++        for (ULONG i = 1; i < NP_S0IX_CPUS; ++i)
++            q->State.DependencyArray[i-1] = (PEP_PROCESSOR_IDLE_DEPENDENCY) {
++                gCpus[i].KernelHandle, 0, FALSE, TRUE
++            };
++        q->State.DependencyArrayUsed = NP_S0IX_CPUS - 1U;
++        return TRUE;
++    }
++    case PEP_NOTIFY_PPM_QUERY_COORDINATED_STATE_NAME: {
++        static const WCHAR name[] = L"NP05J.GuestIdle";
++        PPEP_PPM_QUERY_STATE_NAME q = data;
++        return !q->StateIndex && NpCoordName(q->Name, &q->NameSize, name, sizeof(name));
++    }
++    case PEP_NOTIFY_PPM_QUERY_VETO_REASONS:
++        ((PPEP_PPM_QUERY_VETO_REASONS)data)->VetoReasonCount = 1;
++        return TRUE;
++    case PEP_NOTIFY_PPM_QUERY_VETO_REASON: {
++        static const WCHAR reason[] = L"NP05J platform unavailable";
++        PPEP_PPM_QUERY_VETO_REASON q = data;
++        return q->VetoReason == 1 && NpCoordName(q->Name, &q->NameSize, reason, sizeof(reason));
++    }
++    case PEP_NOTIFY_PPM_TEST_IDLE_STATE: {
++        PPEP_PPM_TEST_IDLE_STATE q = data;
++        q->VetoReason = PEP_IDLE_VETO_NONE;
++        if (q->PlatformState != PEP_PLATFORM_IDLE_STATE_NONE &&
++            (q->PlatformState != 0 || !NpCoordReady())) {
++            q->VetoReason = 1;
++            InterlockedIncrement(&gCoordVetoes);
++        }
++        return TRUE;
++    }
++    case PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE_RESIDENCIES: {
++        PPEP_PPM_PLATFORM_STATE_RESIDENCIES r = data;
++        NP_COORD_STATS_V1 snapshot;
++        if (r->Count != 1 || !r->States || !NpCoordSnapshot(&snapshot) ||
++            !snapshot.Mapped || snapshot.Attempts == snapshot.Rejected) return FALSE;
++        r->States[0].Residency = snapshot.Residency100ns;
++        r->States[0].TransitionCount = snapshot.Transitions;
++        return TRUE;
++    }
++    default:
++        return FALSE;
++    }
++}
+--- a/windows-drivers/qcpep8750/core/Np05jXpuGuard.c
++++ b/windows-drivers/qcpep8750/core/Np05jXpuGuard.c
+@@ -10,6 +10,8 @@
+ } NP05J_MMIO_FORBIDDEN;
+ 
+ static const NP05J_MMIO_FORBIDDEN gForbiddenMmio[] = {
++    { 0x0C330000ULL, 0x0C350000ULL, false }, /* DSP-owned message RAM */
++    { 0x0C3F0000ULL, 0x0C3F1000ULL, true  }, /* RPMh stats RO */
+     { 0x15000000ULL, 0x16000000ULL, false }, /* SMMU_APP */
+     { 0x0B200000ULL, 0x0B230000ULL, false }, /* PDC */
+     { 0x002F0000ULL, 0x002F5000ULL, false }, /* GCC_RPU_XPU4 */
+@@ -52,6 +54,13 @@
+                 return false;
+             }
+         }
++    }
++
++    if (RangesOverlap(PhysAddr, end, SM8750_RPMH_STATS_PA, SM8750_RPMH_STATS_PA + 0x1000ULL) &&
++        (PhysAddr < SM8750_RPMH_STATS_PA || end > SM8750_RPMH_STATS_PA + SM8750_RPMH_STATS_SIZE)) {
++        gXpuStats.MmIoBlocked++;
++        gXpuStats.LastBlockedAddr = PhysAddr;
++        return false;
+     }
+ 
+     /* Block all of [0x17800000 .. 0x17A00000) EXCEPT [0x17851000 .. 0x17852000)
+--- a/tools/build_acpi.py
++++ b/tools/build_acpi.py
+@@ -234,7 +234,7 @@
+             print(f"  [PASS] {aslc_name:10s} -> {name}.aml ({len(raw):3d} B) + Decompiled/{name}.dsl synced & verified")
+ 
+ 
+-def compile_dsdt_stage(stage: int, install_default: bool = False, enable_its: bool = False, oled_standby: bool = False):
++def compile_dsdt_stage(stage: int, install_default: bool = False, enable_its: bool = False, oled_standby: bool = False, coord_s0ix: bool = False):
+     src = NP05J_DIR / "DSDT.asl"
+     with tempfile.TemporaryDirectory() as td:
+         tdp = Path(td)
+@@ -245,6 +245,7 @@
+                 "-P",
+                 f"-DNP05J_ACPI_STAGE={stage}",
+                 f"-DNP05J_OLED_STANDBY={int(oled_standby)}",
++                f"-DNP05J_COORD_S0IX={int(coord_s0ix and stage == 5)}",
+                 f"-DNP05J_ENABLE_GIC_ITS={1 if enable_its else 0}",
+                 str(src),
+                 str(pp_asl),
+@@ -284,6 +285,8 @@
+         assert ("PNP0D80" in dsl_txt) == standby
+         assert ("11e00d56-ce64-47ce-837b-1f898f9aa461" in dsl_txt.lower()) == standby
+         aml_raw = aml.read_bytes()
++        rpmh = bytes.fromhex("86 09 00 00 00 00 3f 0c 00 04 00 00")
++        assert aml_raw.count(rpmh) == int(standby and coord_s0ix), "unexpected RPMh stats resource"
+         sosi_off = aml_raw.find(b"\x08SOSI\x0e")
+         assert 0 <= sosi_off and (sosi_off + 14) <= 0x1000, (
+             f"Stage {stage} DSDT missing Name(SOSI, QWORD) inside first 0x1000 bytes (off={sosi_off})!"
+@@ -340,6 +343,8 @@
+     ap.add_argument("--stage", type=int, default=1, choices=[0, 1, 2, 3, 4, 5, 6], help="Active DSDT.aml & IORT stage to install")
+     ap.add_argument("--oled-standby", action="store_true",
+                     help="Stage 5 lab only: PEP0 notifications for the native HX8874 standby profile")
++    ap.add_argument("--coord-s0ix", action="store_true",
++                    help="Stage 5 qcpep8750 lab only, expose the read-only RPMh statistics resource")
+     ap.add_argument("--s0ix", action="store_true", help="Enable FACP Low Power S0 Idle (Bit 21)")
+     ap.add_argument("--enable-its", action="store_true", help="Opt-in: enable GICv3 ITS 0x16040000 in MADT/IORT")
+     ap.add_argument("--no-its", action="store_true", help="Disable GICv3 ITS in MADT/IORT (EL1 INTx default)")
+@@ -352,6 +357,8 @@
+ 
+     if args.oled_standby and args.stage != 5:
+         ap.error("--oled-standby requires --stage 5")
++    if args.coord_s0ix and not (args.stage == 5 and args.oled_standby and args.s0ix):
++        ap.error("--coord-s0ix requires --stage 5 --oled-standby --s0ix")
+     enable_its = bool(args.enable_its and not args.no_its)
+     enable_msi_frame = bool((not args.no_msi_frame) and (not enable_its))
+     enable_qtmr = bool(args.enable_qtmr and not args.no_qtmr)
+@@ -366,7 +373,7 @@
+     stages = [1, 2, 3, 4, 5, 6] if args.verify_all else [args.stage]
+     for st in stages:
+         compile_dsdt_stage(st, install_default=(st == args.stage), enable_its=enable_its,
+-                           oled_standby=args.oled_standby)
++                           oled_standby=args.oled_standby, coord_s0ix=args.coord_s0ix)
+     print(
+         f"[PASS] All ACPI tables compiled cleanly! Active default DSDT.aml = Stage {args.stage} "
+         f"(s0ix={args.s0ix}, its={enable_its}, msi_frame={enable_msi_frame}, qtmr={enable_qtmr})."
+--- a/tools/build_oled_standby.py
++++ b/tools/build_oled_standby.py
+@@ -22,9 +22,12 @@
+ ROOT = Path(__file__).resolve().parents[1]
+ 
+ 
+-def build(native):
++def build(native, coord=False):
++    native = native or coord
+     name = "qcpep8750" if native else "Np05jStubPep"
+     lab = ROOT / "out" / ("qcpep8750_oled_v30" if native else "oled_standby_v30")
++    if coord:
++        lab = ROOT / "out" / "qcpep8750_v31"
+     src, pkg = WIN_DRV / name, lab / name
+     pkg.mkdir(parents=True, exist_ok=True)
+     (lab / "Common").mkdir(exist_ok=True)
+@@ -32,11 +35,15 @@
+         shutil.copyfile(WIN_DRV / "Common" / hdr, lab / "Common" / hdr)
+     driver = next(d.copy() for d in DRIVERS if d["name"] == name)
+     driver["cflags"] = [*driver.get("cflags", []), "-DNP05J_OLED_STANDBY=1"]
++    if coord:
++        driver["cflags"].append("-DNP05J_COORD_S0IX=1")
+     if native:
+         for subdir in driver["extra_includes"]:
+             shutil.copytree(src / subdir, pkg / subdir, dirs_exist_ok=True)
+     shutil.copyfile(src / (name + ".c"), pkg / (name + ".c"))
+     old, new = ("6.0.5.0", "6.0.6.0") if native else ("5.2.0.0", "5.3.0.0")
++    if coord:
++        new = "6.1.0.0"
+     rc = (src / (name + ".rc")).read_text()
+     inf_text = (src / (name + ".inf")).read_text()
+     assert old in inf_text and old.replace(".", ",") in rc
+@@ -46,7 +53,13 @@
+         reset = "EnablePepDirectPsciReset,0x00010003,1"
+         assert reset in inf_text and "12/15/2026," + new in inf_text
+         inf_text = inf_text.replace(reset, "EnablePepDirectPsciReset,0x00010003,0")
+-        inf_text = inf_text.replace("(qcpep8750)", "(qcpep8750 OLED Lab)")
++        if coord:
++            old_flag = "EnableCoordS0ix,0x00010003,0"
++            assert inf_text.count(old_flag) == 1
++            inf_text = inf_text.replace(old_flag, "EnableCoordS0ix,0x00010001,1")
++            inf_text = inf_text.replace("(qcpep8750)", "(qcpep8750 v31 coordinated idle lab)")
++        else:
++            inf_text = inf_text.replace("(qcpep8750)", "(qcpep8750 OLED Lab)")
+     else:
+         inf_text = inf_text.replace("12/14/2026,", "12/15/2026,").replace(
+             "Minimal Stub Power Engine Plug-in", "Native OLED Standby PEP (Lab)"
+@@ -112,4 +125,7 @@
+     parser.add_argument(
+         "--qcpep8750", action="store_true", help="build the native SM8750 S0ix lab PEP"
+     )
+-    build(parser.parse_args().qcpep8750)
++    parser.add_argument("--v31", action="store_true",
++                        help="build isolated qcpep8750 with coordinated idle and RPMh v4")
++    args = parser.parse_args()
++    build(args.qcpep8750, args.v31)
+--- a/tools/verify_oled_standby.py
++++ b/tools/verify_oled_standby.py
+@@ -276,7 +276,7 @@
+     print("PASS all 8 CPU _LPI objects expose only NCC.C1 WFI")
+ 
+ 
+-def worker_test(tmp, native):
++def worker_test(tmp, native, coord=False):
+     name = "qcpep8750" if native else "Np05jStubPep"
+     src = (PEP / name / (name + ".c")).read_text()
+     for hook in (
+@@ -290,7 +290,7 @@
+         require(src.count(hook) == 1, f"{name}: missing or repeated {hook}")
+     tests = {"test_oled_standby": [], "test_oled_worker": []}
+     if native:
+-        pkg = ROOT / "out/qcpep8750_oled_v30"
++        pkg = ROOT / ("out/qcpep8750_v31" if coord else "out/qcpep8750_oled_v30")
+         for rel in (
+             "qcpep8750/qcpep8750.c",
+             "Common/Np05jOledWorker.h",
+@@ -317,9 +317,10 @@
+             and hashlib.sha256(sys).hexdigest() == meta["sha256"],
+             "stale or unexpected staged PEP",
+         )
+-        require(
+-            "12/15/2026,6.0.6.0" in (package / "qcpep8750.inf").read_text(), "lab INF"
+-        )
++        inf = (package / "qcpep8750.inf").read_text()
++        version = "6.1.0.0" if coord else "6.0.6.0"
++        require("12/15/2026," + version in inf, "lab INF")
++        require(("EnableCoordS0ix,0x00010001,1" in inf) == coord, "coordination registry flag")
+         # Compile the real registry override and native configuration assignments.
+         start = src.index("static\nVOID\nLoadNp05jPepRegistryOverrides(")
+         (tmp / "lab_config.h").write_text(
+@@ -330,6 +331,7 @@
+             src[start : src.index("    (void)NpRpmhInit(", start)]
+         )
+         tests["test_qcpep8750_oled"] = [
++            *(["-DNP05J_COORD_S0IX=1"] if coord else []),
+             "-I",
+             str(native_src / "include"),
+             "-I",
+@@ -368,16 +370,25 @@
+         "images", type=Path, help="directory containing DEBUG.img and RELEASE.img"
+     )
+     parser.add_argument("--expect-s0ix", action="store_true")
++    parser.add_argument("--v31", action="store_true", help="Require qcpep8750 v31 and its RPMh resource")
+     args = parser.parse_args()
++    if args.v31:
++        args.expect_s0ix = True
+     debug, release = [
+         check_image(args.images / (mode + ".img"), args.expect_s0ix)
+         for mode in ("DEBUG", "RELEASE")
+     ]
+     require(debug == release, "different DSDTs")
+     with tempfile.TemporaryDirectory() as tmp:
+-        worker_test(Path(tmp), args.expect_s0ix)
++        worker_test(Path(tmp), args.expect_s0ix, args.v31)
+         path = Path(tmp) / "DSDT.aml"
+         path.write_bytes(debug)
++        descriptor = bytes.fromhex("86 09 00 00 00 00 3f 0c 00 04 00 00")
++        require(debug.count(descriptor) == int(args.v31), "RPMh resource profile")
++        if args.v31:
++            crs = buffers(aml_run(path, ["PEP0._CRS"]))
++            require(crs == [descriptor + b"\x79\x00"], "PEP0._CRS")
++            print("PASS PEP0._CRS contains only read-only RPMh v4, length 0x400")
+         evaluate(debug)
+         dsm(path)
+         idle_states(path)
+--- a/tools/test_qcpep8750_oled.c
++++ b/tools/test_qcpep8750_oled.c
+@@ -16,6 +16,18 @@
+                 gGpuSlumberPepMode = 2, gEnableGpuIcbScaling = 1, gEnableSleepGpioPark = 1,
+                 gEnableCoordS0ix = 1, gEnableAossQmp = 1, gRailArbiterDryRun = 0,
+                 gLockIntSteerNoPark = 0;
++#ifdef NP05J_COORD_S0IX
++#include <wchar.h>
++typedef void *WDFKEY;
++typedef const wchar_t *UNICODE_STRING;
++typedef unsigned ULONG;
++static int valueInRegistry;
++#define NT_SUCCESS(s) ((s)>=0)
++#define WdfDriverOpenParametersRegistryKey(d,a,b,k) (*(k)=&valueInRegistry,0)
++#define RtlInitUnicodeString(p,str) (*(p)=(str))
++#define WdfRegistryQueryULong(k,n,p) (wcscmp(*(n),L"EnableCoordS0ix") || valueInRegistry<0 ? -1 : (*(p)=valueInRegistry,0))
++#define WdfRegistryClose(k) ((void)(k))
++#endif
+ #include "lab_config.h"
+ 
+ static void reject_write(void *ctx, uint64_t base, uint32_t offset, uint32_t value) {
+@@ -31,17 +43,28 @@
+     NP05J_PPM_MANAGER ppm;
+     NP05J_DPM_MACHINE dpm;
+     NP05J_AOSS_QMP_CLIENT qmp;
++    unsigned expected = 0;
++#ifdef NP05J_COORD_S0IX
++    for (int i=-1; i<=2; ++i) {
++        valueInRegistry=i;
++        LoadNp05jPepRegistryOverrides(NULL);
++        assert(gEnableCoordS0ix==(i==1));
++    }
++    valueInRegistry=1;
++    expected=1;
++    puts("PASS v31 registry missing/0/1/2, only DWORD 1 enables coordinated idle");
++#endif
+     LoadNp05jPepRegistryOverrides(NULL);
+ #include "core_config.h"
+     assert(cfg.RailArbiterDryRun == 1 && cfg.LockIntSteerNoPark == 1);
+-    assert(!cfg.EnableCoordS0ix && !cfg.EnableDynamicDdrRpmh && !cfg.GpuSlumberPepMode);
++    assert(cfg.EnableCoordS0ix==expected && !cfg.EnableDynamicDdrRpmh && !cfg.GpuSlumberPepMode);
+     assert(!cfg.EnablePsciC4 && !cfg.EnableAossQmp && !gEnablePepDirectPsciReset);
+     assert(!gStandbyDdrFloorEnable && !gEnableAmuFeedback && !gEnableCpussSleepStats);
+     assert(!gEnableGpuIcbScaling && !gEnableSleepGpioPark);
+     assert(NpPpmInit(&ppm, &cfg, cfg.EnablePsciC4) == NP_OK);
+     for (unsigned i = 0; i < 8; ++i)
+         assert(NpPpmAcceptProcessor(&ppm, i) == NP_OK);
+-    assert(ppm.AcceptedCpuMask == 255 && !ppm.EnableCoordS0ix && !ppm.EnablePsciC4);
++    assert(ppm.AcceptedCpuMask == 255 && ppm.EnableCoordS0ix==expected && !ppm.EnablePsciC4);
+     for (unsigned i = 0; i < 256; ++i) {
+         uint32_t mask = 255;
+         assert(NpPpmSetParkMask(&ppm, i, &mask) == NP_OK && !mask);
+@@ -64,7 +87,7 @@
+         assert(NpDpmFindDevice(&dpm, 2)->CurrentDState == 1);
+     }
+     assert(gpu->FStateTransitions == 20000 && gpu->DStateTransitions == 20000);
+-    assert(!dpm.EnableCoordS0ix && !ppm.TotalResidencyUs && !dpm.LastSocStats.CxsdCount);
++    assert(dpm.EnableCoordS0ix==expected && !ppm.TotalResidencyUs && !dpm.LastSocStats.CxsdCount);
+     puts("PASS qcpep8750 native core, pinned lab flags, 256 park masks, QMP suppressed, 10000 mocked "
+          "GPU D/F cycles, UFS stays D0");
+     return 0;
+--- /dev/null
++++ b/tools/bootshim_emu/v31_idle.S
+@@ -0,0 +1,63 @@
++/* Standalone QEMU virt guest. Back the RPMh IPA with one read-only test
++ * page. All fixture writes use the separate normal RAM alias. */
++.section .text.boot, "ax"
++.global _start
++_start:
++    mrs x0, CurrentEL
++    cmp x0,#8
++    b.ne fail
++    ldr x0,=0x40600000
++    ldr x1,=0x40601003
++    str x1,[x0]
++    ldr x1,=0x400007fd
++    str x1,[x0,#8]
++    ldr x1,=0x40602003
++    str x1,[x0,#0x1308]
++    ldr x1,=0x4070077f
++    str x1,[x0,#0x2f80]
++    dsb sy
++    msr vttbr_el2,x0
++    ldr x1,=0x80023559
++    msr vtcr_el2,x1
++    mov x1,#3
++    msr cnthctl_el2,x1
++    msr cntvoff_el2,xzr
++    mov x1,#0x80000000
++    orr x1,x1,#1
++    msr hcr_el2,x1
++    isb
++    tlbi vmalls12e1is
++    dsb ish
++    isb
++    ldr x1,=0x40500000
++    msr sp_el1,x1
++    mov x1,#0x3c5
++    msr spsr_el2,x1
++    adr x1,guest
++    msr elr_el2,x1
++    eret
++guest:
++    mrs x0,CurrentEL
++    cmp x0,#4
++    b.ne fail
++    bl main
++    cbnz x0,returncode
++    adr x1,pass
++    mov x0,#4
++    hlt #0xf000
++    mov x0,#0
++returncode:
++    mov x2,x0
++    b finish
++fail:
++    mov x2,#1
++finish:
++    ldr x1,=0x40400000
++    ldr x0,=0x20026
++    stp x0,x2,[x1]
++    mov x0,#0x20
++    hlt #0xf000
++    b .
++pass:
++    .asciz "PASS coord EL1\n"
++    .balign 4
+--- /dev/null
++++ b/tools/test_v31_coord.c
+@@ -0,0 +1,337 @@
++/* Same callback bodies, WDK PPM layouts and fixture on the host and QEMU. */
++#include "Np05jXpuGuard.h"
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef NP_TEST_EL1
++#define CHECK(c)                                                                                       \
++    do {                                                                                               \
++        if (!(c))                                                                                      \
++            return (__LINE__ % 254) + 1;                                                               \
++    } while (0)
++#define regs ((volatile uint32_t *)0x40700000U)
++void *memset(void *p, int c, size_t n) {
++    volatile uint8_t *b = p;
++    while (n--)
++        *b++ = c;
++    return p;
++}
++void *memcpy(void *p, const void *src, size_t n) {
++    volatile uint8_t *b = p;
++    const uint8_t *s = src;
++    while (n--)
++        *b++ = *s++;
++    return p;
++}
++#else
++#include <assert.h>
++#include <string.h>
++#define CHECK(c) assert(c)
++static volatile uint32_t regs[1024];
++#endif
++typedef uint8_t BOOLEAN, UCHAR, *PUCHAR;
++typedef uint16_t USHORT;
++typedef __WCHAR_TYPE__ WCHAR, *PWSTR;
++typedef uint32_t ULONG, *PULONG;
++typedef uint64_t ULONGLONG, ULONG64;
++typedef int32_t LONG, NTSTATUS;
++typedef void VOID, *PVOID, *POHANDLE;
++#define TRUE 1
++#define FALSE 0
++#define CTL_CODE(t, f, m, a) (((t) << 16) | ((a) << 14) | ((f) << 2) | (m))
++#define FILE_DEVICE_UNKNOWN 34U
++#define METHOD_BUFFERED 0U
++#define FILE_READ_ACCESS 1U
++#define C_ASSERT(c) _Static_assert(c, #c)
++#define _Field_range_(a, b)
++#define _Field_size_part_(a, b)
++#define _Field_size_(a)
++#define _Field_size_full_(a)
++#define __field_ecount_full(a)
++#define ANYSIZE_ARRAY 1
++typedef PVOID PEPHANDLE;
++typedef ULONG SYSTEM_POWER_STATE, POWER_ACTION, DEVICE_POWER_STATE, *PDEVICE_POWER_STATE;
++enum { PowerDeviceD0 = 1, PowerDeviceD3 = 4, PowerSystemShutdown = 6 };
++enum { PowerActionShutdown = 4, PowerActionShutdownReset = 5, PowerActionShutdownOff = 6 };
++static volatile LONG gLastSystemShutdownAction;
++#include "wdk_ppm.h"
++#define InterlockedCompareExchange(p, v, c) __sync_val_compare_and_swap(p, c, v)
++#define InterlockedExchange(p, v) __atomic_exchange_n(p, v, __ATOMIC_SEQ_CST)
++#define InterlockedIncrement(p) __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST)
++#define RtlCopyMemory memcpy
++#define READ_REGISTER_ULONG(p) (*(volatile ULONG *)(p))
++#define ARM64_CNTVCT_EL0 1
++#define ARM64_CNTFRQ_EL0 2
++static uint64_t mockTicks, freq;
++#define _ReadStatusReg(id) ((id) == 1 ? mockTicks : freq)
++typedef struct {
++    uint64_t QuadPart;
++} PHYSICAL_ADDRESS;
++typedef struct {
++    ULONG Type, Flags;
++    struct {
++        struct {
++            PHYSICAL_ADDRESS Start;
++            ULONG Length;
++        } Memory;
++    } u;
++} RESOURCE, *PCM_PARTIAL_RESOURCE_DESCRIPTOR;
++typedef RESOURCE *WDFCMRESLIST;
++#define WdfCmResourceListGetCount(p) (1U)
++#define WdfCmResourceListGetDescriptor(p, i) (&(p)[i])
++#define CmResourceTypeMemory 3
++#define CM_RESOURCE_MEMORY_READ_ONLY 1
++#define PAGE_READONLY 2
++#define PAGE_NOCACHE 512
++static unsigned maps;
++static void *MmMapIoSpaceEx(PHYSICAL_ADDRESS pa, ULONG size, ULONG flags) {
++    if (pa.QuadPart != SM8750_RPMH_STATS_PA || size != 0x400 || flags != 514)
++        return NULL;
++    ++maps;
++#ifdef NP_TEST_EL1
++    return (void *)(uintptr_t)pa.QuadPart;
++#else
++    return (void *)regs;
++#endif
++}
++#define MmUnmapIoSpace(p, n) ((void)--maps)
++typedef struct {
++    ULONG IdleExecCount;
++    BOOLEAN Registered;
++    POHANDLE KernelHandle;
++} CPU, *PNP05J_PEP_CPU;
++static CPU gCpus[8];
++static ULONG gEnableCoordS0ix;
++static volatile LONG gCpuAcceptedMask, gSystemShutdownActive;
++#include "CoordPep.h"
++static unsigned reads;
++static uint32_t torn(void *ctx, uint32_t offset) {
++    (void)ctx;
++    return offset == 0x68 ? NP_CXSD : ++reads;
++}
++static void pair(unsigned i, uint64_t v) {
++    regs[i] = v;
++    regs[i + 1] = v >> 32;
++}
++static void record(uint32_t count, uint64_t enter, uint64_t exit, uint64_t ticks) {
++    regs[0x6c / 4] = count;
++    pair(0x70 / 4, enter);
++    pair(0x78 / 4, exit);
++    pair(0x80 / 4, ticks);
++}
++
++#define STATUS_SUCCESS 0
++#define STATUS_DEVICE_NOT_READY (-1)
++#define NT_SUCCESS(s) ((s) >= 0)
++#define PROCESSOR_HALT_CACHE_COHERENT 1U
++#define PROCESSOR_HALT_CONTEXT_RETAINED 2U
++#define Np05jPsciC4HaltRoutine Np05jWfiHaltRoutine
++typedef NTSTATUS (*PPROCESSOR_HALT_ROUTINE)(PVOID);
++static ULONG gEnablePsciC4Retention, mockHalts;
++static LONG gPpmIdleExecCount;
++static NTSTATUS Np05jWfiHaltRoutine(PVOID context) {
++    if (context)
++        return -1;
++    ++mockHalts;
++    mockTicks += 19200020;
++    record(100, 1000, 19201000, 19205000);
++    return STATUS_SUCCESS;
++}
++static NTSTATUS mockHalt(ULONG flags, PVOID context, PPROCESSOR_HALT_ROUTINE routine) {
++    if (flags != 3 || routine != Np05jWfiHaltRoutine)
++        return -1;
++    return routine(context);
++}
++static struct {
++    NTSTATUS (*ProcessorHalt)(ULONG, PVOID, PPROCESSOR_HALT_ROUTINE);
++} gKernelInfo = {mockHalt};
++static BOOLEAN dispatch(PNP05J_PEP_CPU cpu, ULONG notification, PVOID Data) {
++    BOOLEAN handled = FALSE;
++    switch (notification) {
++#include "ppm_dispatch.h"
++    default:
++        break;
++    }
++    return handled;
++}
++int main(void) {
++    RESOURCE res = {
++        CmResourceTypeMemory, CM_RESOURCE_MEMORY_READ_ONLY, {{{SM8750_RPMH_STATS_PA}, 0x400}}};
++    NP_COORD_STATS_V1 out;
++    ULONG coordinated = 0;
++    PEP_PPM_IDLE_EXECUTE_V2 execute = {-1, 0, 0, 1, &coordinated};
++    PEP_PPM_ENTER_SYSTEM_STATE enter = {PowerSystemShutdown};
++    NP_CX_SAMPLE sample;
++    NP_COORD_WINDOW w = {0}, other = {0};
++    PEP_PPM_QUERY_PLATFORM_STATES states = {0};
++    PEP_PPM_QUERY_COORDINATED_STATES q = {0};
++    PEP_PPM_QUERY_COORDINATED_DEPENDENCY dep = {0};
++    PEP_PPM_TEST_IDLE_STATE test = {0};
++    PEP_PPM_PLATFORM_STATE_RESIDENCY r = {0};
++    PEP_PPM_PLATFORM_STATE_RESIDENCIES result = {1, &r};
++    PEP_PPM_QUERY_STATE_NAME name = {0};
++    PEP_PPM_QUERY_VETO_REASON veto = {0};
++    PEP_PPM_QUERY_VETO_REASONS reasons = {0};
++    WCHAR text[48];
++    union {
++        PEP_PPM_QUERY_PLATFORM_STATE q;
++        uint8_t storage[512];
++    } legacy = {0};
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATES, &states));
++    gEnableCoordS0ix = 1;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATES, &states) &&
++          states.PlatformStateCount == 1);
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_STATES, &q));
++    q.Count = 1;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_STATES, &q) && q.Count == 1);
++    CHECK(q.States[0].Latency == 44000 && q.States[0].BreakEvenDuration == 101500);
++    CHECK(q.States[0].DependencyCount == 8 && q.States[0].MaximumDependencySize == 1);
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_DEPENDENCY, &dep));
++    dep.DependencySize = 1;
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_DEPENDENCY, &dep));
++    for (unsigned i = 0; i < 8; i++) {
++        gCpus[i] = (CPU){.Registered = TRUE, .KernelHandle = &gCpus[i]};
++        dep.DependencyIndex = i;
++        CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_DEPENDENCY, &dep));
++        CHECK(dep.TargetProcessor == &gCpus[i] && dep.DependencySizeUsed == 1);
++        CHECK(!dep.Options[0].ExpectedStateIndex && dep.Options[0].InitiatingState &&
++              dep.Options[0].DependentState && dep.Options[0].LooseDependency);
++    }
++    dep.DependencyIndex = 8;
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_DEPENDENCY, &dep) && !dep.DependencySizeUsed);
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE, &legacy.q));
++    legacy.q.State.DependencyArrayCount = 7;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE, &legacy.q) &&
++          legacy.q.State.DependencyArrayUsed == 7);
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_STATE_NAME, &name) &&
++          name.NameSize <= sizeof(text));
++    name.Name = text;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_COORDINATED_STATE_NAME, &name) && text[0] == 'N');
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_VETO_REASONS, &reasons) && reasons.VetoReasonCount == 1);
++    veto.VetoReason = 1;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_VETO_REASON, &veto) && veto.NameSize > 0);
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_TEST_IDLE_STATE, &test) && test.VetoReason == 1);
++    test.PlatformState = PEP_PLATFORM_IDLE_STATE_NONE;
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_TEST_IDLE_STATE, &test) && !test.VetoReason);
++    NpCoordPrepare(&res);
++    CHECK(!maps);
++    freq = NP_XO_HZ;
++    res.Flags = 0;
++    NpCoordPrepare(&res);
++    CHECK(!maps);
++    res.Flags = 1;
++    res.u.Memory.Start.QuadPart = 0x17850000;
++    NpCoordPrepare(&res);
++    CHECK(!maps);
++    res.u.Memory.Start.QuadPart = SM8750_RPMH_STATS_PA;
++    res.u.Memory.Length = 0x1000;
++    NpCoordPrepare(&res);
++    CHECK(!maps);
++    res.u.Memory.Length = 0x400;
++    NpCoordPrepare(&res);
++    CHECK(maps == 1 && !gCoordMapped);
++    CHECK(!NpXpuCheckMmioRange(0x0c330000, 4, 0) && !NpXpuCheckMmioRange(0x0c340000, 4, 0));
++    CHECK(!NpXpuCheckMmioRange(SM8750_RPMH_STATS_PA, 4, 1));
++    CHECK(!NpXpuCheckMmioRange(SM8750_RPMH_STATS_PA + 0x3ff, 4, 0));
++    regs[0x48 / 4] = NP_AOSD;
++    regs[0x68 / 4] = NP_CXSD;
++    regs[0x88 / 4] = NP_CXSD;
++    NpCoordPrepare(&res);
++    CHECK(!gCoordMapped);
++    regs[0x88 / 4] = 0;
++    record(99, 900, 800, 5000);
++    NpCoordPrepare(&res);
++    CHECK(!gCoordMapped);
++    record(99, 100, 800, 5000);
++    NpCoordPrepare(&res);
++    CHECK(gCoordMapped);
++    gCoordOnline = 1;
++    gCpuAcceptedMask = 127;
++    CHECK(!NpCoordReady());
++    CHECK(dispatch(&gCpus[0], PEP_NOTIFY_PPM_IDLE_PRE_EXECUTE, &execute) &&
++          execute.Status == STATUS_DEVICE_NOT_READY);
++    gCpuAcceptedMask = 255;
++    CHECK(NpCoordReady());
++    DEVICE_POWER_STATE minimum = PowerDeviceD3;
++    PEP_DEVICE_PLATFORM_CONSTRAINTS dc = {0};
++    dc.MinimumDStates = &minimum;
++    dc.PlatformStateCount = 1;
++    CHECK(!NpCoordCpuConstraint(&dc) && minimum == PowerDeviceD3);
++    for (unsigned i = 0; i < 8; ++i) {
++        dc.DeviceHandle = &gCpus[i];
++        minimum = PowerDeviceD3;
++        CHECK(NpCoordCpuConstraint(&dc) && minimum == PowerDeviceD0);
++    }
++    CHECK(!NpReadCxsd(torn, NULL, 0x68, &sample));
++    CHECK(!NpReadCxsd(torn, NULL, 0x6c, &sample));
++    CHECK(!NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE_RESIDENCIES, &result));
++    CHECK(NpCoordSnapshot(&out) && out.Offset == 0x68 && !out.Ticks && out.LastCount == 99);
++    NpCoordBegin(&w);
++    NpCoordBegin(&other);
++    CHECK(w.Owner && !other.Owner);
++    mockTicks += 19200000;
++    NpCoordEnd(&w, TRUE);
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE_RESIDENCIES, &result) && !r.Residency);
++    CHECK(dispatch(&gCpus[0], PEP_NOTIFY_PPM_IDLE_PRE_EXECUTE, &execute) &&
++          execute.Status == STATUS_SUCCESS);
++    execute.Status = -1;
++    CHECK(dispatch(&gCpus[0], PEP_NOTIFY_PPM_IDLE_EXECUTE, &execute) &&
++          execute.Status == STATUS_SUCCESS);
++    CHECK(mockHalts == 1 && gCpus[0].IdleExecCount == 1);
++    execute.PlatformState = PEP_PLATFORM_IDLE_STATE_NONE;
++    execute.CoordinatedStateCount = 0;
++    CHECK(dispatch(&gCpus[0], PEP_NOTIFY_PPM_IDLE_EXECUTE, &execute) && mockHalts == 2);
++    CHECK(NpCoordSnapshot(&out) && out.Attempts == 2);
++    CHECK(NpCoordQuery(PEP_NOTIFY_PPM_QUERY_PLATFORM_STATE_RESIDENCIES, &result));
++    CHECK(r.Residency == 10000000 && r.TransitionCount == 1);
++    NpCoordBegin(&w);
++    record(1, 1, 2, 1);
++    mockTicks += 100;
++    NpCoordEnd(&w, TRUE);
++    NpCoordBegin(&w);
++    record(2, 3, 700, 699);
++    mockTicks += 100;
++    NpCoordEnd(&w, TRUE);
++    NpCoordBegin(&w);
++    record(3, 800, 810, 709);
++    mockTicks += 100;
++    NpCoordOffline();
++    NpCoordEnd(&w, TRUE);
++    CHECK(NpCoordSnapshot(&out) && out.Rejected == 3 && out.Transitions == 1 && out.Empty == 1);
++    gCoordOnline = 1;
++    gSystemShutdownActive = 1;
++    NpCoordBegin(&w);
++    CHECK(!w.Owner);
++    gSystemShutdownActive = 0;
++    record(UINT32_MAX, 1000, 2000, 0xffffffff);
++    NpCoordBegin(&w);
++    record(0, 2100, 2148, 0x10000002fULL);
++    mockTicks += 100;
++    NpCoordEnd(&w, TRUE);
++    CHECK(NpCoordSnapshot(&out) && out.Residency100ns == 10000025 && out.Transitions == 2);
++    /* A stale sample must not survive a contended before-read. */
++    gCoordBusy = 1;
++    NpCoordBegin(&w);
++    CHECK(w.Owner && !w.Valid);
++    gCoordBusy = 0;
++    NpCoordEnd(&w, TRUE);
++    CHECK(NpCoordSnapshot(&out) && out.Rejected == 4);
++    for (unsigned action = PowerActionShutdown; action <= PowerActionShutdownOff; ++action) {
++        gCoordOnline = 1;
++        gSystemShutdownActive = 0;
++        NpCoordSystemPower(1, action);
++        CHECK(!gSystemShutdownActive && !gLastSystemShutdownAction);
++        NpCoordBegin(&w);
++        CHECK(w.Owner && w.Valid);
++        LONG epoch = gCoordEpoch;
++        NpCoordSystemPower(PowerSystemShutdown, action);
++        for (int i = 0; i < 8; ++i)
++            CHECK(dispatch(&gCpus[i], PEP_NOTIFY_PPM_ENTER_SYSTEM_STATE, &enter));
++        CHECK(!NpCoordReady() && gCoordEpoch == epoch + 1 && gLastSystemShutdownAction == (LONG)action);
++        NpCoordEnd(&w, TRUE);
++        CHECK(NpCoordSnapshot(&out) && out.Shutdown && out.Transitions == 2);
++    }
++    NpCoordRelease(FALSE);
++    CHECK(!gCoordPage && !maps && !NpCoordReady());
++    return 0;
++}
+--- /dev/null
++++ b/tools/test_v31_coord.py
+@@ -0,0 +1,147 @@
++"""Compile the production coordinated PEP handlers against the WDK layouts.
++Run them with mocked OS and AOP services both on host and at EL1 under QEMU."""
++
++import re
++import subprocess
++import tempfile
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++TOOLS = ROOT / "tools"
++PEP = ROOT / "windows-drivers/qcpep8750"
++
++
++def run(*args, **kw):
++    return subprocess.run(args, check=True, timeout=60, **kw)
++
++
++def test(tmp):
++    wdk = (
++        ROOT / "extracted/wdk_nuget/wdk/c/Include/10.0.28000.0/km/pepfx.h"
++    ).read_text()
++    header = [
++        line
++        for line in wdk.splitlines()
++        if line.startswith(
++            (
++                "#define PEP_NOTIFY_PPM_",
++                "#define PEP_PLATFORM_IDLE_STATE_NONE ",
++                "#define PEP_IDLE_VETO_NONE ",
++            )
++        )
++    ]
++    for name in (
++        "DEVICE_PLATFORM_CONSTRAINTS",
++        "PROCESSOR_IDLE_DEPENDENCY",
++        "PPM_QUERY_PLATFORM_STATES",
++        "PLATFORM_IDLE_STATE",
++        "PPM_QUERY_PLATFORM_STATE",
++        "PPM_PLATFORM_STATE_RESIDENCY",
++        "PPM_PLATFORM_STATE_RESIDENCIES",
++        "PPM_QUERY_VETO_REASONS",
++        "PPM_QUERY_VETO_REASON",
++        "PPM_QUERY_STATE_NAME",
++        "COORDINATED_IDLE_STATE",
++        "PPM_QUERY_COORDINATED_STATES",
++        "COORDINATED_DEPENDENCY_OPTION",
++        "PPM_QUERY_COORDINATED_DEPENDENCY",
++        "PPM_TEST_IDLE_STATE",
++        "PPM_IDLE_EXECUTE",
++        "PPM_IDLE_EXECUTE_V2",
++        "PPM_ENTER_SYSTEM_STATE",
++    ):
++        header.append(
++            re.search(
++                r"typedef struct _PEP_" + name + r"\s*\{[^}]+\}[^;]+;", wdk
++            ).group()
++        )
++    (tmp / "wdk_ppm.h").write_text("\n".join(header) + "\n")
++    # Pull in the dispatch branches themselves, including conditional compilation.
++    src = (PEP / "qcpep8750.c").read_text()
++
++    def cases(first, end):
++        i = src.index("    case PEP_NOTIFY_PPM_" + first + ":")
++        return src[i : src.index("    case PEP_NOTIFY_PPM_" + end + ":", i)]
++
++    (tmp / "ppm_dispatch.h").write_text(
++        cases("IDLE_PRE_EXECUTE", "PARK_SELECTION")
++        + cases("ENTER_SYSTEM_STATE", "RESUME_FROM_SYSTEM_STATE")
++    )
++    flags = [
++        "-DNP05J_OLED_STANDBY=1",
++        "-DNP05J_COORD_S0IX=1",
++        "-fno-strict-aliasing",
++        "-O2",
++        "-Werror",
++        "-Wall",
++        "-Wextra",
++        "-fshort-wchar",
++        "-I",
++        tmp,
++        "-I",
++        PEP / "include",
++        "-I",
++        PEP / "core",
++        TOOLS / "test_v31_coord.c",
++        PEP / "core/Np05jXpuGuard.c",
++    ]
++    run(
++        "gcc",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-no-pie",
++        *flags,
++        "-o",
++        tmp / "host",
++    )
++    run(tmp / "host")
++    print(
++        "PASS production CoordPep handlers, WDK 28000 layouts, ASan/UBSan, 8 dependencies, CPU D0, V2 idle execution, shutdown and restart broadcasts, vetoes, missing resources, counter wrap, invalid and torn records"
++    )
++    (tmp / "idle.ld").write_text("""ENTRY(_start)
++SECTIONS { . = 0x40080000; .text : { *(.text.boot) *(.text*) }
++.rodata : { *(.rodata*) } .data : { *(.data*) } .bss : { *(.bss*) } }
++""")
++    run(
++        "clang",
++        "--target=aarch64-none-elf",
++        "-ffreestanding",
++        "-fno-builtin",
++        "-nostdlib",
++        "-mgeneral-regs-only",
++        "-DNP_TEST_EL1",
++        *flags,
++        TOOLS / "bootshim_emu/v31_idle.S",
++        "-T",
++        tmp / "idle.ld",
++        "-o",
++        tmp / "idle.elf",
++    )
++    run("llvm-objcopy-18", "-O", "binary", tmp / "idle.elf", tmp / "idle.bin")
++    result = run(
++        "qemu-system-aarch64",
++        "-machine",
++        "virt,virtualization=on",
++        "-cpu",
++        "max",
++        "-m",
++        "128M",
++        "-nographic",
++        "-nodefaults",
++        "-no-reboot",
++        "-semihosting-config",
++        "enable=on,target=native",
++        "-kernel",
++        tmp / "idle.bin",
++        stdin=subprocess.DEVNULL,
++        capture_output=True,
++    )
++    assert b"PASS coord EL1" in result.stderr + result.stdout, result
++    print(
++        "PASS QEMU EL1 coordinated PEP fixture, stage-2 read-only RPMh IPA, synthetic AOP samples"
++    )
++
++
++if __name__ == "__main__":
++    with tempfile.TemporaryDirectory() as root:
++        test(Path(root))
+--- /dev/null
++++ b/tools/verify_v31_reset.py
+@@ -0,0 +1,119 @@
++"""Execute v31 runtime reset from each packaged FD. No physical reset or MMIO."""
++
++import re
++import sys
++from pathlib import Path
++from struct import pack, unpack
++
++import pefile
++from dxe_patcher.audit_pakala_handoff import mu_volume, parse_fv
++from unicorn import UC_ARCH_ARM64, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_ARM, Uc
++from unicorn.arm64_const import (
++    UC_ARM64_REG_LR,
++    UC_ARM64_REG_PC,
++    UC_ARM64_REG_SP,
++    UC_ARM64_REG_X0,
++)
++
++BASE = 0x10000000
++RT = 0x20000000
++CONVERT = RT + 0x1000
++END = RT + 0x2000
++HOLD = RT + 0x3000
++STACK = RT + 0x20000
++MODULE = "ResetSystemRuntimeDxe"
++
++
++def run(image, symbols, typ, ok):
++    cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
++    cpu.mem_map(BASE, 0x100000)
++    cpu.mem_map(RT, STACK - RT)
++    cpu.mem_write(BASE, image)
++    cpu.reg_write(UC_ARM64_REG_SP, STACK)
++
++    def ptr(addr, value):
++        cpu.mem_write(addr, pack("<Q", value))
++
++    events = []
++
++    def instruction(uc, pc, size, _):
++        if pc == CONVERT:
++            assert uc.reg_read(UC_ARM64_REG_X0) == 0
++            assert uc.reg_read(UC_ARM64_REG_X0 + 1) == symbols["mPsHoldAddr"]
++            events.append("convert")
++            if ok:
++                ptr(symbols["mPsHoldAddr"], HOLD)
++            uc.reg_write(UC_ARM64_REG_X0, 0 if ok else 0x800000000000000E)
++            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_LR))
++        elif pc == symbols["CpuDeadLoop"]:
++            events.append("stop")
++            uc.emu_stop()
++        elif uc.mem_read(pc, 4) == bytes.fromhex("030000d4"):
++            assert [uc.reg_read(UC_ARM64_REG_X0 + i) for i in range(4)] == [
++                0x84000009,
++                0,
++                0,
++                0,
++            ]
++            events.append("reset")
++            # Simulate a rejected PSCI call to cover the fallback path.
++            uc.reg_write(UC_ARM64_REG_X0, 0xFFFFFFFFFFFFFFFF)
++            uc.reg_write(UC_ARM64_REG_PC, pc + 4)
++
++    def write(uc, access, address, size, value, _):
++        if HOLD <= address < HOLD + 0x1000:
++            assert address == HOLD and value == 0 and size == 4
++            events.append("hold")
++
++    cpu.hook_add(UC_HOOK_CODE, instruction)
++    cpu.hook_add(UC_HOOK_MEM_WRITE, write)
++    cpu.mem_write(symbols["mEfiAtRuntime"], b"\x01")
++    ptr(symbols["mPsHoldAddr"], 0x0C264000)
++    ptr(symbols["gRT"], RT)
++    ptr(RT + 0x40, CONVERT)
++    cpu.reg_write(UC_ARM64_REG_LR, END)
++    cpu.emu_start(symbols["OnPsHoldVirtualAddressChange"], END, count=1000)
++    assert events == ["convert"] and cpu.reg_read(UC_ARM64_REG_PC) == END
++    assert unpack("<Q", cpu.mem_read(symbols["mPsHoldAddr"], 8))[0] == (
++        HOLD if ok else 0
++    )
++    # Unmapped reset payload, status reporting, debug UART and old PA.
++    for i, v in enumerate([typ, 0, 256, 0xDEAD0000]):
++        cpu.reg_write(UC_ARM64_REG_X0 + i, v)
++    cpu.reg_write(UC_ARM64_REG_LR, END)
++    cpu.emu_start(symbols["RuntimeServiceResetSystem"], END, count=2000)
++    assert events == ["convert", "reset"] + (["hold"] if ok else []) + ["stop"], events
++
++
++def test(root, mode):
++    arch = (
++        Path(__file__).resolve().parents[1]
++        / "Mu-Silicium/Build/np05jPkg"
++        / (mode + "_CLANGPDB")
++        / "AARCH64"
++    )
++    linker = (
++        arch / "MdeModulePkg/Universal" / MODULE / MODULE / "DEBUG" / (MODULE + ".map")
++    ).read_text()
++    symbols = {
++        name: BASE + int(a, 16)
++        for a, name in re.findall(
++            r"^([0-9a-f]+)\s+\S+\s+\d+\s+(\w+)$", linker, re.MULTILINE | re.IGNORECASE
++        )
++    }
++    rows = []
++    parse_fv(mu_volume(root / (mode + ".img")), 0, rows, [])
++    (data,) = [r["pe32"] for r in rows if r.get("ui_name") == MODULE]
++    assert (arch / (MODULE + ".efi")).read_bytes() == data
++    image = pefile.PE(data=data).get_memory_mapped_image()
++    for typ in [0, 1]:
++        for ok in [True, False]:
++            run(image, symbols, typ, ok)
++            print(
++                f"PASS {mode} runtime reset type {typ}, mocked PSCI SYSTEM_RESET, VA conversion {ok}, fallback writes {int(ok)}"
++            )
++
++
++if __name__ == "__main__":
++    for mode in sys.argv[2:] or ["DEBUG", "RELEASE"]:
++        test(Path(sys.argv[1]), mode)

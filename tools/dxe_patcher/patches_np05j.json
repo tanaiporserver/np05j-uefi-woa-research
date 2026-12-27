@@ -1,0 +1,548 @@
+{
+  "TzDxeLA": {
+    "guid": "CF6DFC66-14AB-4E13-84DB-9C02912D1404",
+    "orig_sha256": "cff4cdcb726a42df70385d776eb374dcc2016abad3cb5a2589a02e6e6a289abc",
+    "patched_sha256": "caaa25157d9d25d758b0461cc1edbb0dd673933e2503895177069904089c838c",
+    "pe_checksum": "0x00015042",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0xf5b0",
+        "desc": "gTzAppletLoaded (.data) 0 -> 1",
+        "orig_word": "0x00000000",
+        "new_word": "0x00000001"
+      }
+    ]
+  },
+  "PmicDxeLa": {
+    "guid": "5776232E-082D-4B75-9A0E-FE1D13F7A5D9",
+    "orig_sha256": "fea5a225f4c4baabe9025fcaf5bbcc59c0c404bfbb1f85e7c203ce26ec2d8e88",
+    "patched_sha256": "238e97c56acc531d06845ffd0d433cfbed464bac3d7757039c9021d2895ddf84",
+    "pe_checksum": "0x0003e09d",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x4138",
+        "desc": "Skip pm_minimal_init (bl #0x1370c) -> nop",
+        "orig_word": "0x94003d75",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x4140",
+        "desc": "Skip pm_peripheral_disable (bl #0x12078) -> nop",
+        "orig_word": "0x940037ce",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x13294",
+        "desc": "Stub pm_oem_init (BOOT Error Code from SDAM / QBG SID7 0x4F44 XPU crash) -> mov w0, wzr",
+        "orig_word": "0xa9be7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x13298",
+        "desc": "Stub pm_oem_init -> ret",
+        "orig_word": "0xf9000bf3",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0x1e148",
+        "desc": "Skip pm_coincell_enable (bl #0x95c8) -> mov w0, wzr",
+        "orig_word": "0x97ffad20",
+        "new_word": "0x2a1f03e0"
+      }
+    ]
+  },
+  "UFSDxe": {
+    "guid": "0D35CD8E-97EA-4F9A-96AF-0F0D89F76567",
+    "orig_sha256": "94cc336b528ab2b4891a8209fb9be550ac53267d636720c4b0e682ccfb33638b",
+    "patched_sha256": "24ac6cea0f2abffd7ed86aa3215419fb81de4ca525241aa6cee42e9940b7bc86",
+    "pe_checksum": "0x00034abc",
+    "extra_section": true,
+    "patches": [
+      {
+        "offset": "0xa998",
+        "desc": "Replace bl ufs_sleep (#0xbfa4) -> mov w1, #1",
+        "orig_word": "0x94000583",
+        "new_word": "0x52800021"
+      },
+      {
+        "offset": "0xa99c",
+        "desc": "Replace cbnz w0 -> bl ufs_wakeup (#0xc0d0)",
+        "orig_word": "0x35fffd80",
+        "new_word": "0x940005cd"
+      },
+      {
+        "offset": "0x106e8",
+        "desc": "Bypass sleep flag check (ldrb w8, [x0, #0x4a1]) -> mov w8, wzr",
+        "orig_word": "0x39528408",
+        "new_word": "0x2a1f03e8"
+      },
+      {
+        "offset": "0x1191c",
+        "desc": "Redirect link init call -> b .extra trampoline (#0x25000)",
+        "orig_word": "0x97fffe5a",
+        "new_word": "0x14004db9"
+      }
+    ]
+  },
+  "ClockDxe": {
+    "guid": "4DB5DEA6-5302-4D1A-8A82-677A683B0D29",
+    "orig_sha256": "8731da8713ff20c23bb6c6fda28199a503b204db646e1710d62b8e9fc87f34ab",
+    "patched_sha256": "08e140a0bc779293f330291fbbe6a5c059490c6dde0d19dbd3c6d71b5c96064a",
+    "pe_checksum": "0x000485f6",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0xc0a8",
+        "desc": "Skip Clock_InitCESTA (bl #0xbd58) -> mov w0, wzr",
+        "orig_word": "0x97ffff2c",
+        "new_word": "0x2a1f03e0"
+      }
+    ]
+  },
+  "SPMIDxe": {
+    "guid": "2A7B4BEF-80CD-49E1-B473-374BA4D673FC",
+    "orig_sha256": "43c059862ed1046c676f81624cbf68c22eb9e033229962a64a67ff6ba9403445",
+    "patched_sha256": "91a389f82674c8b98969f948c97443d38c4562bee42152cf53b984e264ed0c6d",
+    "pe_checksum": "0x00017bf2",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x2da8",
+        "desc": "SpmiPic_Init() -> mov w0, wzr",
+        "orig_word": "0xa9bd7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x2dac",
+        "desc": "SpmiPic_Init() -> ret",
+        "orig_word": "0xa90157f6",
+        "new_word": "0xd65f03c0"
+      }
+    ]
+  },
+  "RscDxe": {
+    "guid": "EA888DF7-D431-44AF-844C-7B29390F2758",
+    "orig_sha256": "55e12b6be0d04a19541bdffd63df52155375184ba93358d49a5ad5bd0e0ad7b7",
+    "patched_sha256": "775083acafdaffa5c1b15c0218f3b611dae5b0e8945d13d4310a5d19fec779c7",
+    "pe_checksum": "0x00018f4f",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x15a4",
+        "desc": "Skip InitRsc(\"cam\") blr x8 -> nop (cam clocks skipped)",
+        "orig_word": "0xd63f0100",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x15d4",
+        "desc": "Skip InitRsc(\"sde\") blr x8 -> mov w0, wzr (disp clocks skipped; return EFI_SUCCESS instead of EFI_LOAD_ERROR)",
+        "orig_word": "0xd63f0100",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x1750",
+        "desc": "Skip rsc_cam_clock_init check 1 -> mov w0, wzr",
+        "orig_word": "0x940006ae",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x1818",
+        "desc": "Skip rsc_disp_clock_init check -> mov w0, wzr",
+        "orig_word": "0x9400068d",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x1964",
+        "desc": "Skip rsc_cam_clock_init check 2 -> mov w0, wzr",
+        "orig_word": "0x94000629",
+        "new_word": "0x2a1f03e0"
+      }
+    ]
+  },
+  "FeatureEnablerDxe": {
+    "guid": "1C04F529-0612-4319-9315-B2E75C16810A",
+    "orig_sha256": "7d20bc27e27c7603a8b96af5b2f6da38eea6ffba64bd800e1bc843714b87b209",
+    "patched_sha256": "e8e716b99a375148725c8fc43e4db42a37c168b1c12ebb9419e08d40630cf7c9",
+    "pe_checksum": "0x00014152",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x178c",
+        "desc": "DisplayFeatureEnablerInit() -> mov w0, wzr",
+        "orig_word": "0xd100c3ff",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x1790",
+        "desc": "DisplayFeatureEnablerInit() -> ret",
+        "orig_word": "0xa9017bfd",
+        "new_word": "0xd65f03c0"
+      }
+    ]
+  },
+  "DisplayDxe": {
+    "guid": "4138022F-06C7-4F79-9C94-7E33B511A4E7",
+    "orig_sha256": "17f08b601f4356fa91c35326f0fc0cbab2eef423e61ee5fe45ff5eff580b3984",
+    "patched_sha256": "669c9b585b4c447f6047c1cc457a166c46fcf81f303c2c908aab24835c701e99",
+    "pe_checksum": "0x00062284",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x5038",
+        "desc": "HW1: DisplayDxe init skip DSI teardown 1 (bl #0x7e50) -> mov w0, wzr",
+        "orig_word": "0x94000b86",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x5050",
+        "desc": "HW2: DisplayDxe init skip DSI teardown 2 (bl #0x51c4) -> mov w0, wzr",
+        "orig_word": "0x9400005d",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x5444",
+        "desc": "HW3: DisplayDxe skip panel power-down call (bl #0x54a4) -> nop",
+        "orig_word": "0x94000018",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x7104",
+        "desc": "P1: DSIDriver_Close() prologue -> mov w0, wzr",
+        "orig_word": "0xd10183ff",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x7108",
+        "desc": "P1: DSIDriver_Close() prologue -> ret",
+        "orig_word": "0xa9017bfd",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0x7fc0",
+        "desc": "P2a: MDPPLATFORM_CONFIG_RESETPANEL site 1 -> nop",
+        "orig_word": "0x97fff168",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x7fc4",
+        "desc": "P2a: skip RESETPANEL error path -> b #0x7fd8",
+        "orig_word": "0x340000a0",
+        "new_word": "0x14000005"
+      },
+      {
+        "offset": "0x83c8",
+        "desc": "P2b: MDPPLATFORM_CONFIG_RESETPANEL site 2 -> nop",
+        "orig_word": "0x97fff066",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x83cc",
+        "desc": "P2b: skip RESETPANEL error path -> b #0x83e0",
+        "orig_word": "0x340000a0",
+        "new_word": "0x14000005"
+      },
+      {
+        "offset": "0x8708",
+        "desc": "P3a: DSIDriver_SetMode clock config -> mov w0, wzr",
+        "orig_word": "0x940007dc",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x90e4",
+        "desc": "P4a: DSIDriver_Init HAL_DSI_PhyInit -> nop",
+        "orig_word": "0x94000f0a",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x90ec",
+        "desc": "P3b: DSIDriver_Init DSI clock reconfig/disable -> nop",
+        "orig_word": "0x94000627",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x9118",
+        "desc": "P4b: DSIDriver_Init HAL_DSI_PhyConfig -> nop",
+        "orig_word": "0x94000ee2",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x912c",
+        "desc": "P4c: DSIDriver_Init post-init reset -> nop",
+        "orig_word": "0x940006fb",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x134b0",
+        "desc": "HW4: MDPInit skip splash reset call (bl #0x2f068) -> mov w0, wzr",
+        "orig_word": "0x94006eee",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x13528",
+        "desc": "P5: MDPInit SetupMMUSIDs (preserve ABL MDP SMMU 0x800/801/804) -> mov w0, wzr",
+        "orig_word": "0x94001e14",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x145ec",
+        "desc": "HW5: MDPSetProperty bypass status branch (b.ne #0x14618) -> nop",
+        "orig_word": "0x54000161",
+        "new_word": "0xd503201f"
+      },
+      {
+        "offset": "0x14d78",
+        "desc": "HW6: MDPTerm pre-cleanup call (bl #0x4560) -> mov w0, wzr",
+        "orig_word": "0x97ffbdfa",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x14db8",
+        "desc": "P6: MDPTerm() prologue (keep Dual-DSI ON across ExitBootServices) -> mov w0, wzr",
+        "orig_word": "0xa9bd7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x14dbc",
+        "desc": "P6: MDPTerm() prologue -> ret",
+        "orig_word": "0xa90157f6",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0x15234",
+        "desc": "HW7: MDPPanelDeInit() prologue -> mov w0, wzr",
+        "orig_word": "0xa9ba7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x15238",
+        "desc": "HW7: MDPPanelDeInit() prologue -> ret",
+        "orig_word": "0xf9000bfb",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0x2151c",
+        "desc": "HW8: MDPPanel query return active Dual-DSI status (bl #0x7e50) -> mov w0, #3",
+        "orig_word": "0x97ff9a4d",
+        "new_word": "0x52800060"
+      },
+      {
+        "offset": "0x29b94",
+        "desc": "HW9: Skip DSI/MDP teardown block -> b #0x29e64",
+        "orig_word": "0xb942e909",
+        "new_word": "0x140000b4"
+      },
+      {
+        "offset": "0x49bd8",
+        "desc": "HW10: DisplayDxe continuous-splash/init flag (.data) 0 -> 2",
+        "orig_word": "0x00000000",
+        "new_word": "0x00000002"
+      }
+    ]
+  },
+  "ButtonsDxe": {
+    "guid": "5BD181DB-0487-4F1A-AE73-820E165611B3",
+    "orig_sha256": "1c78be91509264804cea8cfd5d24281fced43b64850207d00bf2207766c1adb8",
+    "patched_sha256": "3d92bc47e47d5ea223784403c8b2f3f7abd3b10de03606bf75f1dc7facbac6ac",
+    "pe_checksum": "0x0000bed0",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x36b8",
+        "desc": "mov w8, #0x102 -> mov w8, #0xd",
+        "orig_word": "0x52802048",
+        "new_word": "0x528001a8"
+      },
+      {
+        "offset": "0x36bc",
+        "desc": "b #0x3614 (ScanCode) -> b #0x3670 (UnicodeChar)",
+        "orig_word": "0x17ffffd6",
+        "new_word": "0x17ffffed"
+      }
+    ]
+  },
+  "IPCCDxe": {
+    "guid": "42031F68-1F0B-429B-93F1-0EB0CF89DDBF",
+    "orig_sha256": "6be57b73c370e6a701574084b73c33df0c75ae272c726b9ee9f42713b7fe3044",
+    "patched_sha256": "f7b79e2382325414f437a5e751ec696501d62a7562cd3105c58f516e3a89875c",
+    "pe_checksum": "0x00009e5c",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x2bac",
+        "desc": "IPCCOS_RegisterInterrupt() -> mov w0, wzr (IPCC_EOK=0)",
+        "orig_word": "0xb40002e0",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x2bb0",
+        "desc": "IPCCOS_RegisterInterrupt() -> ret",
+        "orig_word": "0xa9be7bfd",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0x2c10",
+        "desc": "IPCCOS_ToggleInterrupt() -> mov w0, wzr (IPCC_EOK=0)",
+        "orig_word": "0xa9bf7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x2c14",
+        "desc": "IPCCOS_ToggleInterrupt() -> ret",
+        "orig_word": "0x910003fd",
+        "new_word": "0xd65f03c0"
+      }
+    ]
+  },
+  "QcomChargerDxeLA": {
+    "guid": "4BCE7F36-428E-4393-99E3-7E0844404DBA",
+    "orig_sha256": "18e83c13db301411421df17cef39aee748d0a260a7760bb165f1cb91d07cfa8d",
+    "patched_sha256": "fb26aa4465c3c6199fefce002fc12dbc70474833460003392de8f49e49afbf8d",
+    "pe_checksum": "0x00023e7b",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x9b34",
+        "desc": "ChargerLibTarget_Init protocol call 1 (blr x8) -> mov w0, wzr (EFI_SUCCESS)",
+        "orig_word": "0xd63f0100",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x9b58",
+        "desc": "ChargerLibTarget_Init protocol call 2 (blr x8) -> mov w0, wzr (EFI_SUCCESS)",
+        "orig_word": "0xd63f0100",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x9b7c",
+        "desc": "ChargerLibTarget_Init protocol call 3 (blr x8) -> mov w0, wzr (EFI_SUCCESS)",
+        "orig_word": "0xd63f0100",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0xc0a8",
+        "desc": "ChargerLibTarget_InitializeCharging() -> mov w0, wzr",
+        "orig_word": "0xd100c3ff",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0xc0ac",
+        "desc": "ChargerLibTarget_InitializeCharging() -> ret",
+        "orig_word": "0xa9017bfd",
+        "new_word": "0xd65f03c0"
+      },
+      {
+        "offset": "0xc224",
+        "desc": "Stub QcomCharger real-HW SPMI/PMIC crash routine (0x0C224) -> mov w0, wzr",
+        "orig_word": "0xa9be7bfd",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0xc228",
+        "desc": "Stub QcomCharger real-HW SPMI/PMIC crash routine (0x0C228) -> ret",
+        "orig_word": "0xa9014ff4",
+        "new_word": "0xd65f03c0"
+      }
+    ]
+  },
+  "UsbPwrCtrlDxe": {
+    "guid": "11FAED4C-B21F-4D88-8E48-C4C28A1E50DF",
+    "orig_sha256": "f37220ef4b45c9262a22582c332add9fa7f9327cab8da1b83b73687dd37f30cf",
+    "patched_sha256": "32d529fe0f7f1ced7d32a1bf0a5717a1bc5cbef280696864b6d45829b1b7c218",
+    "pe_checksum": "0x000182b3",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x819c",
+        "desc": "Port 0 Charger Detection (.data): HW_PMSCHG (2) -> HW_PMUCSI (6)",
+        "orig_word": "0x00000002",
+        "new_word": "0x00000006"
+      }
+    ]
+  },
+  "UsbMsdDxe": {
+    "guid": "5AF77F10-90DF-4E7E-8325-A17EC09D5443",
+    "orig_sha256": "a62248d9e449db36d93030d5cb3483844f7d51edcfcf9911d81830a238e31226",
+    "patched_sha256": "177a25b9c38d92a7112919f28691f08afeaefb67ec9da5007f3b8519f62233f8",
+    "pe_checksum": "0x0001e84c",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x403c",
+        "desc": "SCSI INQUIRY RMB bit: mov w8, #0x80 -> mov w8, #0",
+        "orig_word": "0x52801008",
+        "new_word": "0x2a1f03e8"
+      }
+    ]
+  },
+  "UsbConfigDxe": {
+    "guid": "CD823A4D-7DEC-4531-AE5D-4134FA4127B8",
+    "orig_sha256": "0f368f399d568f73cc60ad8914154baea940b94809d6b42f97d44448addb3253",
+    "patched_sha256": "0c0443dc42d61347ddb4f11bf345aaf2636a6d26a67380fd67c237f2e60ff365",
+    "pe_checksum": "0x0001b3a9",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x4b58",
+        "desc": "ExitBootServices skip UsbCoreIfc->EnterLPM: cbnz w8, #0x4b70 -> b #0x4b70",
+        "orig_word": "0x350000c8",
+        "new_word": "0x14000006"
+      },
+      {
+        "offset": "0x4bb0",
+        "desc": "ExitBootServices skip IOMMU detach: cbz w8, #0x4bd4 -> b #0x4bd4",
+        "orig_word": "0x34000128",
+        "new_word": "0x14000009"
+      }
+    ]
+  },
+  "PILDxe": {
+    "guid": "1D317734-4083-47C6-83EA-E3A42F2A6BFF",
+    "orig_sha256": "01a8776785e9d282c5b1355f9a3fbb92bbc3a347d952927e138b176fb60e7d6e",
+    "patched_sha256": "af408edfb7e5430675b31a6d5aba32a2a64b1997577532e64b3bdc6e754b49a3",
+    "pe_checksum": "0x0002867c",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x1978",
+        "desc": "Bypass RetailImages whitelist check unconditionally (adrp x8, #0x16000 -> b #0x19d4) for FULL_CDSP_DTB/FULL_CDSP",
+        "orig_word": "0xb00000a8",
+        "new_word": "0x14000017"
+      },
+      {
+        "offset": "0x1d20",
+        "desc": "Hook PIL cfg parser -> bl #0x15118 (modem_a/modem_b PartiGuid sanitizer)",
+        "orig_word": "0x9105d014",
+        "new_word": "0x94004cfe"
+      },
+      {
+        "offset": "0x4bd4",
+        "desc": "Hook ProcessPilImageExt -> bl #0x15100 (modem_a/modem_b PartiGuid sanitizer)",
+        "orig_word": "0xaa1f03e0",
+        "new_word": "0x9400414b"
+      }
+    ]
+  },
+  "PILProxyDxe": {
+    "guid": "8CF9C920-D5E6-4DAC-BEF9-6E6A4EEC7ADD",
+    "orig_sha256": "72cb33889ea117483a68425a4f4834df4993795087416ef759aaac8ce6a16c23",
+    "patched_sha256": "8db4f9a0d5efdc2e380d37dba0f77685e0b33c4ed8521e8e1fc46cb064a8acdf",
+    "pe_checksum": "0x0000e138",
+    "extra_section": false,
+    "patches": [
+      {
+        "offset": "0x154c",
+        "desc": "PILProxyUnvoteCb skip blind 3000ms PILProxyUnvote (bl #0x252c) -> mov w0, wzr",
+        "orig_word": "0x940003f8",
+        "new_word": "0x2a1f03e0"
+      },
+      {
+        "offset": "0x15a4",
+        "desc": "PILProxyDxe ExitBootServices/unvote callback skip PILProxyUnvote (bl #0x252c) -> mov w0, wzr",
+        "orig_word": "0x940003e2",
+        "new_word": "0x2a1f03e0"
+      }
+    ]
+  }
+}

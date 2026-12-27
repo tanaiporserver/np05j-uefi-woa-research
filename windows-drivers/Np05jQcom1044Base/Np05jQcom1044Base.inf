@@ -1,0 +1,40 @@
+;
+; Np05jQcom1044Base.inf — Qualcomm CPU Audio Processing Group (CAPG) DCH Null Base INF
+; Target: Nubia RedMagic Pad 3 Pro / Astra (NP05J, SM8750P) — ACPI\QCOM1044 (DSDT Device AUDP)
+;
+; Purpose:
+;   DSDT Device (AUDP) exposes _HID "QCOM1044" with zero hardware resources (no _CRS),
+;   acting as the DCH Extension anchor for Pack 17's qc_cpu_audio_processing_ext_ep8480.inf
+;   (Class = Extension), which in turn instantiates SWC\VEN_QCOM&DEV_FLUENCEAPO_8480
+;   (qcfluenceai_apo_effectpack8480.inf / FluenceAPO.dll).
+;   Windows PnP requires a matching Base INF before applying an Extension INF; this
+;   Microsoft-sanctioned Null Driver Base INF (Include=machine.inf, Needs=NO_DRV)
+;   resolves the Unknown Device cleanly without a redundant kernel service.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jQcom1044Base.cat
+DriverVer   = 12/14/2026,1.0.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jQcom1044Base_Install, ACPI\QCOM1044
+
+[Np05jQcom1044Base_Install.NT]
+Include = machine.inf
+Needs   = NO_DRV
+
+[Np05jQcom1044Base_Install.NT.Services]
+Include = machine.inf
+Needs   = NO_DRV.Services
+
+[Strings]
+ManufacturerName = "NP05J-WoA Project"
+DeviceDesc       = "Qualcomm CPU Audio Processing Group (CAPG) Base Device"

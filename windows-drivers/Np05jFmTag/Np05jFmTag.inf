@@ -1,0 +1,65 @@
+;
+; Np05jFmTag.inf — FM19511 / FMTag NFC/RF Tag Controller Driver
+; Target: Nubia RedMagic Pad 3 Pro / Astra (NP05J, SM8750P)
+;         DSDT Device (TAG0): ACPI\NUBI0509 / _CID FMTAG57 (I2C8 @ 0x57, GPIO 81 / GPIO 108)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jFmTag.cat
+DriverVer   = 12/21/2026,1.3.1.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jFmTag.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jFmTag_Device, ACPI\NUBI0509
+%DeviceDesc% = Np05jFmTag_Device, ACPI\FMTAG57
+
+[Np05jFmTag_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jFmTag.sys
+
+[Np05jFmTag_Device.NT.HW]
+AddReg = Np05jFmTag_HW_AddReg
+
+[Np05jFmTag_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jFmTag_Device.NT.Services]
+AddService = Np05jFmTag,%SPSVCINST_ASSOCSERVICE%,Np05jFmTag_Service_Inst
+
+[Np05jFmTag_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jFmTag.sys
+
+[Np05jFmTag_Device.NT.Wdf]
+KmdfService = Np05jFmTag, Np05jFmTag_wdfsect
+
+[Np05jFmTag_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J FM19511 FMTag Driver Disk"
+DeviceDesc             = "NP05J FM19511 / FMTag NFC Controller"
+ServiceDesc            = "NP05J FM19511 / FMTag NFC Service"

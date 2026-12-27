@@ -1,0 +1,3156 @@
+diff --git a/BootShim/BootShim.S b/BootShim/BootShim.S
+index 4d20855..7caaffc 100644
+--- a/BootShim/BootShim.S
++++ b/BootShim/BootShim.S
+@@ -1,42 +1,375 @@
++/*
++ * BootShim.S — NFDT FDT Handoff + Table-Driven EL1 -> Gunyah EL2 BootShim
++ * Target: Nubia RedMagic Pad 3 Pro (NP05J / SM8750 Pakala) + Mu-Silicium UEFI
++ *
++ * Placement in flashable image (1024-byte / 0x400 prefix):
++ *   Image = [ BootShim.bin (0x400 B) ] + [ Raw UEFI FD (FD_SIZE @ FD_BASE) ]
++ */
++
++.equ SMC_HYP_ASSIGN_64,    0x42000c16  /* NP05J hyp.img 0x2131b0: flags=0x80000000, handler=0x0b4e68 */
++.equ HYP_ASSIGN_ARG_INFO,  0x00001117  /* 7 args: (RO_PTR, VAL, RO_PTR, VAL, RO_PTR, VAL, VAL); arg[6]=0 */
++.equ QCOM_SCM_INTERRUPTED, 1           /* QTEE/Gunyah interrupted; retry smc #0 keeping x0=1 & x6 session */
++.equ HYP_SMC_RETRY_MAX,    64          /* Bounded retry limit for QCOM_SCM_INTERRUPTED */
++
++.equ VMID_HLOS,            3           /* AP-NS / HLOS / UEFI / Windows (ACVmConfig pa_bits=36) */
++.equ VMID_CDSP,            0x1e        /* 30: CDSP / Turing NSP (Rule id=52 allow_hlos=1) */
++.equ VMID_OEMVM_2D,        0x2d        /* 45: OEMVM/TVM_45 (forbidden for HLOS hyp_assign) */
++.equ VMID_TVM_31,          0x31        /* 49: TVM_49 (forbidden for HLOS hyp_assign) */
++
++.equ PERM_READ,            4
++.equ PERM_WRITE,           2
++.equ PERM_RW,              (PERM_READ | PERM_WRITE) /* 6 */
++
++#ifndef NP05J_MAILBOX_BASE
++#define NP05J_MAILBOX_BASE          0x819F5F00
++#endif
++.equ NP05J_GRMH_OFF,        0x00        /* 0x819F5F00 (128 B) */
++.equ NP05J_HYPM_OFF,        0x80        /* 0x819F5F80 (40 B) */
++.equ NP05J_NFDT_OFF,        0xC0        /* 0x819F5FC0 (32 B) */
++
++#ifndef NP05J_ABL_FDT_HANDOFF_ADDR
++#define NP05J_ABL_FDT_HANDOFF_ADDR  0x819F5FC0
++#endif
++#define NP05J_FDT_HANDOFF_MAGIC     0x5444464E /* "NFDT" */
++#define NP05J_FDT_HANDOFF_VERSION   1
++
++#ifndef NP05J_HYP_TELEMETRY_ADDR
++#define NP05J_HYP_TELEMETRY_ADDR    0x819F5F80
++#endif
++.equ TELEMETRY_MAGIC,      0x4d505948  /* "HYPM" little-endian */
++
++.macro HYP_REGION_ENTRY pa, size, src_vm, dst_cnt, dst0_vm, dst0_perm, dst1_vm=0, dst1_perm=0
++  /* Compile-time NP05J silicon policy guard (TZ.XF.5.29: 36-bit HLOS PA, 4 KiB align, no 0x2d/0x31) */
++  .if ((\pa & 0xFFF) != 0) || ((\size & 0xFFF) != 0) || (\size == 0)
++    .error "HYP_REGION_ENTRY: pa and size must be 4 KiB-aligned and non-zero"
++  .endif
++  .if (\pa < 0x80000000) || ((\pa + \size) > 0x1000000000)
++    .error "HYP_REGION_ENTRY: region outside NP05J HLOS 36-bit DDR window [0x80000000, 0x1000000000)"
++  .endif
++  .if (\dst_cnt < 1) || (\dst_cnt > 2)
++    .error "HYP_REGION_ENTRY: dst_cnt must be 1 or 2"
++  .endif
++  .if (\src_vm == VMID_OEMVM_2D) || (\src_vm == VMID_TVM_31) || (\dst0_vm == VMID_OEMVM_2D) || (\dst0_vm == VMID_TVM_31) || (\dst1_vm == VMID_OEMVM_2D) || (\dst1_vm == VMID_TVM_31)
++    .error "HYP_REGION_ENTRY: VMID 0x2d/0x31 have zero allow_hlos=1 rules on NP05J"
++  .endif
++  .quad \pa                            /* +0x00: 4 KiB-aligned PA */
++  .quad \size                          /* +0x08: 4 KiB-aligned size (0 = end of table) */
++  .word \src_vm                        /* +0x10: current exclusive owner VMID */
++  .word \dst_cnt                       /* +0x14: 1 or 2 destination VM entries */
++  .word \dst0_vm                       /* +0x18: dst[0].vm */
++  .word \dst0_perm                     /* +0x1C: dst[0].perm */
++  .word \dst1_vm                       /* +0x20: dst[1].vm */
++  .word \dst1_perm                     /* +0x24: dst[1].perm */
++.endm
++
+ _Head:
+-  adr   x1, _Payload    /* Set _Entry address */
+-  b     _Start          /* Jump to the real code */
++  adr   x1, _Payload                   /* Set _Entry address (+0x00) */
++  b     _Start                         /* Jump to shim entry (+0x04) */
+ 
+-#if REQUIRES_KERNEL_HEADER == 1
+ _StackBase:
+-  .quad FD_BASE         /* Text Offset */
++  .quad FD_BASE                        /* +0x08: Target UEFI FD PA */
+ 
+ _StackSize:
+-  .quad FD_SIZE         /* Image Size */
+-  .quad 0               /* Flags */
+-  .quad 0               /* Reserved */
+-  .quad 0               /* Reserved */
+-  .quad 0               /* Reserved */
+-  .ascii "ARM\x64"      /* ARM64 Magic */
+-  .long 0               /* Reserved */
++  .quad FD_SIZE                        /* +0x10: UEFI FD Size */
++
++#if REQUIRES_KERNEL_HEADER == 1
++  .quad 0                              /* +0x18: Flags */
++  .quad 0                              /* +0x20: Reserved */
++  .quad 0                              /* +0x28: Reserved */
++  .quad 0                              /* +0x30: Reserved */
++  .ascii "ARM\x64"                     /* +0x38: ARM64 Magic ("ARMd") */
++  .long 0                              /* +0x3C: Reserved */
++
++.org 0x40
+ #endif
+ 
+ _Start:
+-  mov   x4, x1
+-  ldr   x5, =FD_BASE
++  /* 1. Save incoming ABL registers and capture CurrentEL >> 2 once in x8 */
++  mov   x19, x0                        /* DTB PA */
++  mov   x20, x1                        /* _Payload PA */
++  mov   x21, x2
++  mov   x22, x3
++  mrs   x8, CurrentEL
++  ubfx  x8, x8, #2, #2
++
++  /* 1b. Pre-zero shared 256-byte mailbox (GRMH + HYPM + NFDT @ 0x819F5F00..0x819F5FFF) */
++  movz  x28, #(NP05J_MAILBOX_BASE & 0xFFFF)
++  movk  x28, #((NP05J_MAILBOX_BASE >> 16) & 0xFFFF), lsl #16
++  mov   x16, x28
++  mov   w17, #4                        /* 4 x 64-byte cache lines = 256 B */
++.L_zero_mb_loop:
++  stp   xzr, xzr, [x16, #0]
++  stp   xzr, xzr, [x16, #16]
++  stp   xzr, xzr, [x16, #32]
++  stp   xzr, xzr, [x16, #48]
++  dc    cvac, x16
++  add   x16, x16, #64
++  subs  w17, w17, #1
++  b.ne  .L_zero_mb_loop
++  dsb   sy
++
++  /* 2. Save x19 (ABL FDT physical address) & CurrentEL into dedicated mailbox @ 0x819F5FC0 */
++  tst   x19, #0xFFFFFFF000000007
++  b.ne  _SkipFdtHandoff
++  movz  x13, #0x8000, lsl #16
++  cmp   x19, x13
++  b.lo  _SkipFdtHandoff
++
++  /* Verify FDT magic (big-endian 0xD00DFEED) and 0x28 <= totalsize <= 16 MiB */
++  ldr   w13, [x19]
++  rev   w13, w13
++  movz  w14, #0xFEED
++  movk  w14, #0xD00D, lsl #16
++  cmp   w13, w14
++  b.ne  _SkipFdtHandoff
++
++  ldr   w14, [x19, #4]
++  rev   w14, w14
++  cmp   w14, #0x28
++  b.lo  _SkipFdtHandoff
++  movz  w15, #0x0100, lsl #16          /* 16 MiB max */
++  cmp   w14, w15
++  b.hi  _SkipFdtHandoff
++
++  /* MU-7: Overflow-safe fdt_end <= 64 GiB and non-overlap with mailbox [x28, x16) */
++  adds  x15, x19, x14                  /* x15 = fdt_end; C=1 on 64-bit wrap */
++  b.cs  _SkipFdtHandoff
++  sub   x13, x15, #1                   /* fdt_end >= 0x80000028; bit 36 set iff > 64 GiB */
++  tbnz  x13, #36, _SkipFdtHandoff
++  cmp   x15, x28                       /* fdt_end <= mb_base (0x819F5F00) -> safe */
++  b.ls  .L_nfdt_bounds_ok
++  cmp   x19, x16                       /* fdt_start < mb_end (x16 == x28+0x100) -> overlap */
++  b.lo  _SkipFdtHandoff
++.L_nfdt_bounds_ok:
++
++  add   x16, x28, #NP05J_NFDT_OFF
++  movz  w17, #(NP05J_FDT_HANDOFF_MAGIC & 0xFFFF)
++  movk  w17, #((NP05J_FDT_HANDOFF_MAGIC >> 16) & 0xFFFF), lsl #16
++  mov   w18, #NP05J_FDT_HANDOFF_VERSION
++  stp   w17, w18, [x16, #0]
++  str   x19,      [x16, #8]
++  stp   w14, w8,  [x16, #16]
++
++  /* Checksum = FdtPhysAddr ^ (FdtTotalSize << 32) ^ Magic ^ BootCurrentEl */
++  lsl   x14, x14, #32
++  eor   x14, x14, x19
++  eor   x14, x14, x17
++  eor   x14, x14, x8
++  str   x14, [x16, #24]
++
++  dc    cvac, x16
++  dsb   sy
++
++_SkipFdtHandoff:
++  /* 3. Initialize HYPM directly in pre-zeroed 64B-aligned mailbox @ 0x819F5F80 */
++  add   x24, x28, #NP05J_HYPM_OFF
++  movz  w17, #(TELEMETRY_MAGIC & 0xFFFF)
++  movk  w17, #((TELEMETRY_MAGIC >> 16) & 0xFFFF), lsl #16
++  stp   w17, w8, [x24, #0]             /* magic="HYPM", current_el */
++  mov   w27, #-1                       /* first_err_idx = -1 */
++  str   w27, [x24, #0x20]
++  cmp   x8, #1
++  b.ne  .L_mirror_telemetry
++
++  /* 4. Walk .L_assign_table until terminator (size == 0) */
++  adr   x23, .L_assign_table
++  mov   w25, wzr                       /* total_entries = 0 */
++  mov   w26, wzr                       /* ok_count = 0 */
++
++.L_table_loop:
++  ldp   x8, x9, [x23]                  /* x8 = pa, x9 = size */
++  cbz   x9, .L_table_done
++
++  adr   x10, .L_hyp_scratch
++  stp   x8, x9, [x10]                  /* .L_ipa_list = { pa, size } */
++
++  ldp   w11, w12, [x23, #0x10]         /* w11 = src_vm, w12 = dst_count (1 or 2) */
++  stp   w11, wzr, [x10, #0x10]         /* .L_src_vm_list[0] = src_vm, [1] = 0 */
++
++  ldp   x13, x14, [x23, #0x18]         /* x13 = {dst0_vm, dst0_perm}, x14 = {dst1_vm, dst1_perm} */
++  str   x13, [x10, #0x18]              /* dst[0].vm, dst[0].perm */
++  stp   xzr, xzr, [x10, #0x20]         /* dst[0].ctx = 0, ctx_size = 0 */
++  str   x14, [x10, #0x30]              /* dst[1].vm, dst[1].perm */
++  stp   xzr, xzr, [x10, #0x38]         /* dst[1].ctx = 0, ctx_size = 0 */
++
++  /* dst_vm_perm_list_size = dst_count * 24 bytes */
++  add   w12, w12, w12, lsl #1
++  lsl   x12, x12, #3
++
++  mov   x15, #4                        /* src_vm_list_size = 4 bytes */
++  add   x16, x10, #0x18                /* PA(.L_dst_vm_perm_list) */
++  stp   x15, x16, [x10, #0x48]         /* .L_indirect_args[0..1] */
++  stp   x12, xzr, [x10, #0x58]         /* .L_indirect_args[2..3] */
++
++  and   x0, x10, #~63
++  adr   x1, .L_hyp_scratch_end
++.L_clean_pre:
++  dc    cvac, x0
++  add   x0, x0, #64
++  cmp   x0, x1
++  b.lo  .L_clean_pre
++  dsb   sy
++
++  movz  x0, #(SMC_HYP_ASSIGN_64 & 0xffff)
++  movk  x0, #(SMC_HYP_ASSIGN_64 >> 16), lsl #16
++  movz  x1, #HYP_ASSIGN_ARG_INFO
++  mov   x2, x10                        /* PA(.L_ipa_list) */
++  mov   x3, #16                        /* sizeof(ipa_list) */
++  add   x4, x10, #0x10                 /* PA(.L_src_vm_list) */
++  add   x5, x10, #0x48                 /* PA(.L_indirect_args) */
++  mov   x6, xzr
++  mov   w28, #HYP_SMC_RETRY_MAX        /* callee-saved w28 (free after HYPM setup) survives smc #0 */
++.L_smc_issue:
++  mov   x7, xzr                        /* SMCCC v1.2: clear x7 before every smc #0 (incl. retries) */
++  smc   #0
++  cmp   x0, #QCOM_SCM_INTERRUPTED      /* x0 == 1 -> retry keeping x0=1 and x6 session token */
++  b.ne  .L_smc_done
++  subs  w28, w28, #1
++  b.ne  .L_smc_issue
++.L_smc_done:
++  /* NP05J hyp.img 0xb4fd4..0xb4fe0 & 0xb54dc..0xb54e0:
++   * HYP_ASSIGN succeeds iff x0 == 0 AND x1 (AC status out[0]) == 0. */
++  orr   x15, x0, x1
++  cbnz  x15, .L_entry_failed
++  add   w26, w26, #1                   /* ok_count++ */
++  b     .L_entry_next
++
++.L_entry_failed:
++  tbz   w27, #31, .L_entry_next
++  mov   w27, w25
++  stp   x0, x1, [x24, #0x10]
++
++.L_entry_next:
++  add   w25, w25, #1
++  add   x23, x23, #40
++  b     .L_table_loop
++
++.L_table_done:
++  stp   w25, w26, [x24, #0x08]         /* telemetry.total_entries, ok_count */
++  str   w27, [x24, #0x20]              /* telemetry.first_err_idx */
++
++.L_mirror_telemetry:
++  /* 5. Compute XOR32 checksum over words [0..8] (+0x00..+0x20) -> store at +0x24 & clean */
++  ldp   x8, x9, [x24, #0]              /* w0|(w1<<32), w2|(w3<<32) */
++  ldp   x10, x11, [x24, #16]           /* w4|(w5<<32), w6|(w7<<32) */
++  ldr   w12, [x24, #32]                /* w8 (first_err_idx), zero-extended */
++  eor   x13, x8, x9
++  eor   x13, x13, x10
++  eor   x13, x13, x11
++  eor   x13, x13, x13, lsr #32         /* w13 = w0^w1^w2^w3^w4^w5^w6^w7 */
++  eor   w13, w13, w12                  /* w13 ^= w8 */
++  str   w13, [x24, #36]                /* store checksum @ 0x819F5FA4 */
++  dc    cvac, x24
++  dsb   sy
++  isb
++
++  /* 6. Overlap-safe relocation of UEFI FD from x20 to FD_BASE */
++.L_relocate_uefi:
++  mov   x4, x20
++  ldr   x5, _StackBase
++  ldr   x6, _StackSize
++  mov   x0, x19
++  mov   x1, x20
++  mov   x2, x21
++  mov   x3, x22
++  mov   x7, x5
+   cmp   x4, x5
+-  beq   _Entry
+-  ldr   x6,  =FD_SIZE
++  b.eq  _Entry
++  b.hi  .L_forward
++  /* A higher destination is always safe to fill from the end (64B/iter). */
++.if ((FD_BASE & 63) != 0) || ((FD_SIZE & 63) != 0) || (FD_SIZE == 0)
++.error "FD_BASE and FD_SIZE must be 64-byte aligned and non-zero"
++.endif
++  add   x4, x4, x6
++  add   x5, x5, x6
++.L_copy_bwd_64:
++  ldp   x8,  x9,  [x4, #-64]!
++  ldp   x11, x12, [x4, #16]
++  ldp   x13, x14, [x4, #32]
++  ldp   x15, x16, [x4, #48]
++  stp   x8,  x9,  [x5, #-64]!
++  stp   x11, x12, [x5, #16]
++  stp   x13, x14, [x5, #32]
++  stp   x15, x16, [x5, #48]
++  dc    cvac, x5
++  cmp   x5, x7
++  b.hi  .L_copy_bwd_64
++  b     _Entry
+ 
+-_CopyLoop:
+-  ldp   x2, x3, [x4], #16
+-  stp   x2, x3, [x5], #16
+-  subs  x6, x6, #16
+-  b.ne  _CopyLoop
+-  ldr   x5, =FD_BASE
++.L_forward:
++  /* Keep the last destination line in registers. If the executing shim
++   * overlaps the destination, run the position-independent copy loop in
++   * the last source line (outside the destination). No extra RAM needed.
++   * A gap under 64 bytes overlaps only the unused end of the shim. */
++  add   x17, x4, x6
++  sub   x17, x17, #64
++  ldp   x10, x11, [x17]
++  ldp   x12, x13, [x17, #16]
++  ldp   x14, x15, [x17, #32]
++  ldp   x16, x18, [x17, #48]
++  sub   x8, x4, x5
++  cmp   x8, #64
++  b.lo  .L_copy
++  adr   x8, .L_copy
++  add   x9, x5, x6
++  cmp   x8, x9
++  b.hs  .L_copy
++  mov   x23, x17
++  add   x9, x17, #64
++1:
++  ldp   x24, x25, [x8], #16
++  stp   x24, x25, [x23]
++  dc    cvac, x23
++  add   x23, x23, #16
++  cmp   x23, x9
++  b.lo  1b
++  dsb   sy
++  ic    iallu
++  dsb   sy
++  isb
++  br    x17
+ 
++.L_copy:
++  ldp   x8, x9, [x4], #16
++  stp   x8, x9, [x5]
++  dc    cvac, x5
++  add   x5, x5, #16
++  cmp   x4, x17
++  b.lo  .L_copy
++  stp   x10, x11, [x5]
++  stp   x12, x13, [x5, #16]
++  stp   x14, x15, [x5, #32]
++  stp   x16, x18, [x5, #48]
++  dc    cvac, x5
+ _Entry:
+-  br    x5
++  dsb   sy
++  ic    iallu
++  dsb   sy
++  isb
++  br    x7
++.if (. - .L_copy) != 64
++.error "relocation loop must fit exactly one 64-byte line"
++.endif
++
++.ltorg
++
++/* =========================================================================
++ * 8-Byte Aligned Scratch Buffers & Telemetry (cacheline-spanning dc cvac)
++ * ========================================================================= */
++.balign 8
++.L_hyp_scratch:
++  .space 0x68, 0                       /* ipa(16) + src(8) + dst[2](48) + indirect(32) */
++.L_hyp_scratch_end:
+ 
+-_Dead:
+-  b     _Dead
++.balign 8
++.L_assign_table:
++  /* Entry 0 (NP05J hyp.img primary Rule id=52, allow_hlos=1, src={3}->dst={30:RWX,3:RWX}):
++   * Global_SYNC / ipclite (0x82600000, 1 MiB) */
++  HYP_REGION_ENTRY 0x82600000, 0x00100000, VMID_HLOS, 2, VMID_HLOS, PERM_RW, VMID_CDSP, PERM_RW
+ 
+-.text
+-.align 4
++  /* Terminator (size == 0) */
++  .quad 0
++  .quad 0
+ 
++.org 0x400
+ _Payload:
+diff --git a/Mu_Basecore b/Mu_Basecore
+index b4c49a7..6500085 160000
+--- a/Mu_Basecore
++++ b/Mu_Basecore
+@@ -1 +1 @@
+-Subproject commit b4c49a7fbd6172980d61960cb5a8eea5832b1fae
++Subproject commit 6500085b307d2ff2b3631d58a53a48e6719a3a32-dirty
+diff --git a/Silicon/Qualcomm/PakalaPkg/Library/PlatformSecLib/PlatformSec.c b/Silicon/Qualcomm/PakalaPkg/Library/PlatformSecLib/PlatformSec.c
+index 4088fa5..1bc65df 100644
+--- a/Silicon/Qualcomm/PakalaPkg/Library/PlatformSecLib/PlatformSec.c
++++ b/Silicon/Qualcomm/PakalaPkg/Library/PlatformSecLib/PlatformSec.c
+@@ -9,8 +9,8 @@
+ VOID
+ PlatformInitialize ()
+ {
+-  // Set MDP SIDs
+-  CONST UINT16 MdpStreams[] = { 0x800, 0x801, 0x804 };
++  // Set MDP SIDs (matches SM8750 qcom,handoff-smrs = <0x800 0x02> -> 0x800..0x802 + 0x804)
++  CONST UINT16 MdpStreams[] = { 0x800, 0x801, 0x802, 0x804 };
+ 
+   // Detach IOMMU Domains
+   ArmSmmuDetach (MdpStreams, ARRAY_SIZE (MdpStreams));
+diff --git a/Silicon/Qualcomm/PakalaPkg/PakalaPkg.dsc.inc b/Silicon/Qualcomm/PakalaPkg/PakalaPkg.dsc.inc
+index 5b8b6c3..df5c4db 100644
+--- a/Silicon/Qualcomm/PakalaPkg/PakalaPkg.dsc.inc
++++ b/Silicon/Qualcomm/PakalaPkg/PakalaPkg.dsc.inc
+@@ -15,18 +15,18 @@
+   USE_PHYSICAL_TIMER                         = 0
+ 
+   #
+-  # KEP
++  # KEP (Gunyah EL1 errata patches required for SM8750 Windows 11 boot)
+   #
+-  HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA         = 0
+-  HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA   = 0
+-  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 0
++  HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA         = 1
++  HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA   = 1
++  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1
+   HAS_PSCI_MEMPROTECT_FAILING_ERRATA         = 0
+ 
+ !include QcomPkg/QcomPkg.dsc.inc
+ 
+ [BuildOptions]
+-  # ARM Version Incorrect?
+-  *_*_AARCH64_CC_FLAGS = -march=armv8-a+crypto+rcpc -DSOC_TYPE=$(SOC_TYPE)
++  # Target ARMv8.2-A with LSE atomics + crypto + rcpc for Snapdragon 8 Elite (Oryon Gen 2)
++  *_*_AARCH64_CC_FLAGS = -march=armv8.2-a+crypto+rcpc+lse -DSOC_TYPE=$(SOC_TYPE) -DHAS_SM8750_ORYON_IRM_TOPOLOGY=1
+ 
+ [PcdsFixedAtBuild]
+   #
+@@ -72,6 +72,11 @@
+   #
+   PlatformSecLib|PakalaPkg/Library/PlatformSecLib/PlatformSecLib.inf
+ 
++  #
++  # ACPI Libraries (patches live SMEM Item 137 SOSI + ChipInfo into DSDT before Windows boot)
++  #
++  AcpiTableUpdateLib|PakalaPkg/Library/AcpiTableUpdateLib/AcpiTableUpdateLib.inf
++
+ [Components]
+   #
+   # Custom Drivers
+diff --git a/Silicon/Qualcomm/QcomPkg/Drivers/IortDtDxe/IortDtDxe.c b/Silicon/Qualcomm/QcomPkg/Drivers/IortDtDxe/IortDtDxe.c
+index 01015b8..3cec3c7 100644
+--- a/Silicon/Qualcomm/QcomPkg/Drivers/IortDtDxe/IortDtDxe.c
++++ b/Silicon/Qualcomm/QcomPkg/Drivers/IortDtDxe/IortDtDxe.c
+@@ -1,3 +1,4 @@
++#include <Library/BaseMemoryLib.h>
+ #include <Library/DebugLib.h>
+ #include <Library/UefiBootServicesTableLib.h>
+ #include <Library/MemoryMapHelperLib.h>
+@@ -45,9 +46,13 @@ DiscoverDt (
+ {
+   EFI_MEMORY_REGION_DESCRIPTOR XblDtRegion;
+ 
++  ZeroMem (&XblDtRegion, sizeof (XblDtRegion));
++
+   // Locate XBL DT Memory Region
+   for (UINT8 i = 0; i < ARRAY_SIZE (XblDtMemoryName); i++) {
+-    LocateMemoryRegionByName (XblDtMemoryName[i], &XblDtRegion);
++    if (!EFI_ERROR (LocateMemoryRegionByName (XblDtMemoryName[i], &XblDtRegion)) && XblDtRegion.Address != 0) {
++      break;
++    }
+   }
+ 
+   // Verify XBL DT Memory Region
+@@ -56,10 +61,16 @@ DiscoverDt (
+     return EFI_NOT_FOUND;
+   }
+ 
+-  // Find XBL DT
+-  for (EFI_PHYSICAL_ADDRESS Current = XblDtRegion.Address; Current < XblDtRegion.Address + XblDtRegion.Length; Current += 4) {
+-    // Set DT Memory Location
+-    CONST VOID *XblDt = (CONST VOID *)Current;
++  // Find XBL DT (guard header bounds + fast-path FDT big-endian magic 0xD00DFEED before FdtCheckHeader)
++  for (EFI_PHYSICAL_ADDRESS Current = XblDtRegion.Address;
++       Current + 40ULL <= XblDtRegion.Address + XblDtRegion.Length;
++       Current += 4)
++  {
++    CONST VOID *XblDt = (CONST VOID *)(UINTN)Current;
++
++    if (*(CONST UINT32 *)XblDt != 0xEDFE0DD0U) {
++      continue;
++    }
+ 
+     // Verify DT Header
+     if (FdtCheckHeader (XblDt) < 0) {
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/ArmSmmuDetachLib.c b/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/ArmSmmuDetachLib.c
+index 9432499..dcab90d 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/ArmSmmuDetachLib.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/ArmSmmuDetachLib.c
+@@ -12,7 +12,6 @@
+ #include <Library/ArmSmmuDetachLib.h>
+ #include <Library/MemoryMapHelperLib.h>
+ #include <Library/BaseMemoryLib.h>
+-#include <Library/TimerLib.h>
+ 
+ #include "SmmuV2.h"
+ 
+@@ -24,14 +23,23 @@ STATIC ARM_SMMU_V2_DEVICE SmmuDevice;
+ VOID
+ ArmSmmuDisableContextBank (IN UINT32 ContextBankIndex)
+ {
++  UINT32 Sctlr;
+   UINT32 FaultStatus;
+ 
++  // Disable stage-1 translation (CB_SCTLR.M = 0) BEFORE zeroing TTBR/TCR
++  Sctlr = ArmSmmuCbRead (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_SCTLR);
++  if ((Sctlr & ARM_SMMU_CB_SCTLR_M) != 0U) {
++    ArmSmmuCbWrite (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_SCTLR, Sctlr & ~ARM_SMMU_CB_SCTLR_M);
++    MemoryFence ();
++  }
++
+   // Clear Page Table Base Addresses
+   ArmSmmuCbWrite64 (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_TTBR0, 0);
+   ArmSmmuCbWrite64 (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_TTBR1, 0);
+ 
+   // Clear CB_TCR
+   ArmSmmuCbWrite (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_TCR, 0);
++  MemoryFence ();
+ 
+   // Get Fault Status
+   FaultStatus = ArmSmmuCbRead (&SmmuDevice, ContextBankIndex, ARM_SMMU_CB_FSR);
+@@ -163,21 +171,21 @@ ArmSmmuDetachAll (
+       continue;
+     }
+ 
++    // Invalidate SMR Entry FIRST so no live DMA matches while updating S2CR
++    Smr &= ~SMR_VALID;
++    ArmSmmuGr0Write (&SmmuDevice, ARM_SMMU_GR0_SMR (i), Smr);
++    MemoryFence ();
++
+     // Set FAULT Mode
+     S2cr  = ((S2CR_TYPE_FAULT & S2CR_TYPE_MASK) << S2CR_TYPE_SHIFT);
+     S2cr |= ((ContextBankIndex & S2CR_CBNDX_MASK) << S2CR_CBNDX_SHIFT);
+ 
+     // Write GR0_S2CR
+     ArmSmmuGr0Write (&SmmuDevice, ARM_SMMU_GR0_S2CR (i), S2cr);
+-
+-    // Invalidate SMR Entry
+-    Smr &= ~SMR_VALID;
+-  
+-    // Write GR0_SMR
+-    ArmSmmuGr0Write (&SmmuDevice, ARM_SMMU_GR0_SMR (i), Smr);
++    MemoryFence ();
+   }
+ 
+-  // Invalidate TLB
++  // Invalidate CPU TLB (avoid TZ-guarded SMMU GR0 global TLB registers on SM8750 EL1)
+   ArmInvalidateTlb ();
+ 
+   // Go thru all Context Banks
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/SmmuV2.h b/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/SmmuV2.h
+index 81cd715..855fa79 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/SmmuV2.h
++++ b/Silicon/Qualcomm/QcomPkg/Library/ArmSmmuDetachLib/SmmuV2.h
+@@ -21,8 +21,8 @@
+ //
+ // SMMU v2 Register offsets
+ //
+-#define ARM_SMMU_GR0_ID0 0x20
+-#define ARM_SMMU_GR0_ID1 0x24
++#define ARM_SMMU_GR0_ID0         0x20
++#define ARM_SMMU_GR0_ID1         0x24
+ 
+ //
+ // Page Selector Constants
+@@ -41,10 +41,12 @@
+ //
+ // Context Bank Registers
+ //
++#define ARM_SMMU_CB_SCTLR 0x00
+ #define ARM_SMMU_CB_TTBR0 0x20
+ #define ARM_SMMU_CB_TTBR1 0x28
+ #define ARM_SMMU_CB_TCR   0x30
+ #define ARM_SMMU_CB_FSR   0x58
++#define ARM_SMMU_CB_SCTLR_M (1U << 0)
+ 
+ //
+ // SMR Bits
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ErrataPatchesLib.c b/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ErrataPatchesLib.c
+index 2e59076..35ddd87 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ErrataPatchesLib.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ErrataPatchesLib.c
+@@ -24,7 +24,44 @@ ApplyReadActlrEl1Patch (
+     UINT32 Instruction = ARM64_INSTRUCTION (Current);
+ 
+     // Verify Instruction | mrs x?, actlr_el1
+-    if ((Instruction & ~0x1F) != 0xD5381020) {
++    if ((Instruction & ~0x1F) == 0xD5381020) {
++      // Replace Instruction | mov x?, #0x0
++      ARM64_INSTRUCTION (Current) = 0xD2800000 | (Instruction & 0x1F);
++
++      // Flush Cache
++      WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
++      InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
++
++      // Show Progress
++      DEBUG ((EFI_D_WARN, "[WINLOAD] Patched ACTLR_EL1 Read at 0x%p\n", Current));
++    } else if ((Instruction & ~0x1F) == 0xD5181020) {
++      // Replace Instruction | msr actlr_el1, x? -> nop (all GPRs)
++      ARM64_INSTRUCTION (Current) = 0xD503201F;
++
++      // Flush Cache
++      WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
++      InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
++
++      // Show Progress
++      DEBUG ((EFI_D_WARN, "[WINLOAD] Patched ACTLR_EL1 Write at 0x%p\n", Current));
++    }
++  }
++}
++#endif
++
++#if HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA == 1
++VOID
++ApplyReadAmcntenset0El0Patch (
++  IN EFI_PHYSICAL_ADDRESS Base,
++  IN EFI_PHYSICAL_ADDRESS End)
++{
++  // Go thru Winload Memory
++  for (EFI_PHYSICAL_ADDRESS Current = Base; Current < End; Current += ARM64_INSTRUCTION_LENGTH) {
++    // Get Current Instruction
++    UINT32 Instruction = ARM64_INSTRUCTION (Current);
++
++    // Verify Instruction | mrs x?, amcntenset0_el0
++    if ((Instruction & ~0x1F) != 0xD53BD2A0) {
+       continue;
+     }
+ 
+@@ -36,7 +73,7 @@ ApplyReadActlrEl1Patch (
+     InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
+ 
+     // Show Progress
+-    DEBUG ((EFI_D_WARN, "[WINLOAD] Patched ACTLR_EL1 Instruction at 0x%p\n", Current));
++    DEBUG ((EFI_D_WARN, "[WINLOAD] Patched AMCNTENSET0_EL0 Read at 0x%p\n", Current));
+   }
+ }
+ #endif
+@@ -50,6 +87,10 @@ ApplyPlatformErrataPatches (
+   // Apply ACTLR_EL1 Errata Patch
+   ApplyReadActlrEl1Patch (Base, End);
+ #endif
++#if HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA == 1
++  // Apply AMCNTENSET0_EL0 Errata Patch
++  ApplyReadAmcntenset0El0Patch (Base, End);
++#endif
+ }
+ 
+ VOID
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h b/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h
+index 9cae0be..77b64b1 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h
++++ b/Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h
+@@ -11,6 +11,118 @@
+ STATIC
+ UINT8
+ TransferToKernelShellCode[] = {
++#if defined (HAS_SM8750_ORYON_IRM_TOPOLOGY) && (HAS_SM8750_ORYON_IRM_TOPOLOGY == 1)
++  // Hardened 1120-byte Gunyah-safe zero-overwrite SM8750 (Pakala) EL1 KEP ShellCode (v5):
++  //   Generated by tools/build_kep_v5_shellcode.py (SHA-256: 7dba383d34e28cc9...).
++  //   1. Full LoadOrderListHead module loop (ntoskrnl.exe + boot drivers), preserving x0/x1/x18..x30/sp.
++  //   2. ZERO `dc cvau` / ZERO `ic ialluis` / ZERO `SMC`/`HVC` (Gunyah EL2 HCR_EL2.TPU-safe);
++  //      ends with `dsb ish; ic iallu; dsb ish; isb`.
++  //   3. Patches mrs actlr_el1 / mrs amcntenset0_el0 -> movz xRt,#0 and msr actlr_el1, x8/x9 ONLY
++  //      (0xD5181028..29 -> nop) so ntoskrnl.exe literal opcode table (0xD5181020) is untouched.
++  //   4. Dynamic PE section parser finds >=288 B (0x120) of 100%-zeroed page-tail slack in a non-paged,
++  //      non-discardable RX section of ntoskrnl.exe (ZERO live kernel code overwritten).
++  //   5. Patches ALL in-range icc_sgi1r_el1 x10/x8 BEFORE copying the 164 B hardened 6+2 Oryon IRM=1
++  //      trampoline to slack+0x00..0xA4 (saves/restores x9..x12 + NZCV on 16B-aligned SP).
++  //   6. Dynamically locates HalpGic3SetLineState GICD_IROUTER store (0xF828498D) via unique 5-insn
++  //      anchor + forward <=0x100 B pair check, installs 100 B kep_gicd_irouter_premask_trampoline
++  //      at slack+0xB0..0x114 + "P05JKEP5" marker at slack+0x118..0x120 (fail-closed),
++  //      pre-masking GICD_ICENABLER + bounded RWP wait before writing GICD_IROUTER so Gunyah EL2
++  //      vgic_list_irq (deliver.c:1976) never asserts on live SPI/ESPI rebalance.
++  0x07, 0x40, 0x00, 0x91, 0xE6, 0x00, 0x40, 0xF9, 0xDF, 0x00, 0x07, 0xEB,
++  0x80, 0x22, 0x00, 0x54, 0x08, 0x04, 0x82, 0x52, 0x08, 0xA7, 0xBA, 0x72,
++  0x09, 0x54, 0x9A, 0x52, 0x69, 0xA7, 0xBA, 0x72, 0x0A, 0x05, 0x82, 0x52,
++  0x0A, 0xA3, 0xBA, 0x72, 0x4B, 0x75, 0x99, 0x52, 0x0B, 0xA3, 0xBA, 0x72,
++  0x6E, 0x09, 0x00, 0x51, 0x0F, 0x50, 0xBA, 0x52, 0xF0, 0x03, 0x84, 0x52,
++  0x70, 0xA0, 0xBA, 0x72, 0x0C, 0x00, 0x80, 0xD2, 0xC2, 0x18, 0x40, 0xF9,
++  0xC3, 0x40, 0x40, 0xB9, 0x82, 0x03, 0x00, 0xB4, 0x7F, 0x20, 0x00, 0x71,
++  0x43, 0x03, 0x00, 0x54, 0x44, 0x00, 0x03, 0x8B, 0x43, 0x00, 0x40, 0xB9,
++  0x65, 0x68, 0x1B, 0x12, 0xBF, 0x00, 0x08, 0x6B, 0xA0, 0x01, 0x00, 0x54,
++  0xBF, 0x00, 0x09, 0x6B, 0x60, 0x01, 0x00, 0x54, 0x65, 0x00, 0x0A, 0x4B,
++  0xBF, 0x04, 0x00, 0x71, 0x89, 0x01, 0x00, 0x54, 0x8C, 0x01, 0x00, 0xB5,
++  0x7F, 0x00, 0x0B, 0x6B, 0x60, 0x00, 0x00, 0x54, 0x7F, 0x00, 0x0E, 0x6B,
++  0x01, 0x01, 0x00, 0x54, 0xEC, 0x03, 0x06, 0xAA, 0x06, 0x00, 0x00, 0x14,
++  0x65, 0x10, 0x00, 0x12, 0xE5, 0x01, 0x05, 0x2A, 0x45, 0x00, 0x00, 0xB9,
++  0x02, 0x00, 0x00, 0x14, 0x50, 0x00, 0x00, 0xB9, 0x42, 0x10, 0x00, 0x91,
++  0x5F, 0x00, 0x04, 0xEB, 0x23, 0xFD, 0xFF, 0x54, 0xC6, 0x00, 0x40, 0xF9,
++  0xDF, 0x00, 0x07, 0xEB, 0x01, 0xFC, 0xFF, 0x54, 0xCC, 0x13, 0x00, 0xB4,
++  0x8D, 0x19, 0x40, 0xF9, 0x91, 0x41, 0x40, 0xB9, 0xA3, 0x01, 0x40, 0x79,
++  0xA4, 0x49, 0x8B, 0x52, 0x7F, 0x00, 0x04, 0x6B, 0x01, 0x13, 0x00, 0x54,
++  0xA4, 0x3D, 0x40, 0xB9, 0x85, 0x00, 0x01, 0x11, 0xBF, 0x00, 0x11, 0x6B,
++  0x88, 0x12, 0x00, 0x54, 0xAF, 0x01, 0x04, 0x8B, 0xE3, 0x01, 0x40, 0xB9,
++  0x04, 0xAA, 0x88, 0x52, 0x7F, 0x00, 0x04, 0x6B, 0xE1, 0x11, 0x00, 0x54,
++  0xE5, 0x0D, 0x40, 0x79, 0xA5, 0x11, 0x00, 0x34, 0xE3, 0x29, 0x40, 0x79,
++  0xEF, 0x61, 0x00, 0x91, 0xEF, 0x01, 0x03, 0x8B, 0x06, 0x00, 0x80, 0xD2,
++  0xE3, 0x25, 0x40, 0xB9, 0x43, 0x03, 0xE8, 0x36, 0x23, 0x03, 0xD8, 0x36,
++  0x03, 0x03, 0xC8, 0x37, 0xE3, 0x09, 0x40, 0xB9, 0xC3, 0x02, 0x00, 0x34,
++  0xE4, 0x0D, 0x40, 0xB9, 0x83, 0x00, 0x03, 0x0B, 0x64, 0x3C, 0x00, 0x11,
++  0x84, 0x6C, 0x1C, 0x12, 0x63, 0xFC, 0x3F, 0x11, 0x63, 0x4C, 0x14, 0x12,
++  0x7F, 0x00, 0x11, 0x6B, 0xC8, 0x01, 0x00, 0x54, 0x7F, 0x00, 0x04, 0x6B,
++  0x89, 0x01, 0x00, 0x54, 0x62, 0x00, 0x04, 0x4B, 0x5F, 0x80, 0x04, 0x71,
++  0x23, 0x01, 0x00, 0x54, 0xA2, 0x01, 0x04, 0x8B, 0x49, 0x80, 0x04, 0x91,
++  0x4A, 0x44, 0x40, 0xB8, 0xAA, 0x00, 0x00, 0x35, 0x5F, 0x00, 0x09, 0xEB,
++  0xA3, 0xFF, 0xFF, 0x54, 0xA6, 0x01, 0x04, 0x8B, 0x05, 0x00, 0x00, 0x14,
++  0xEF, 0xA1, 0x00, 0x91, 0xA5, 0x04, 0x00, 0x71, 0x61, 0xFC, 0xFF, 0x54,
++  0x46, 0x0D, 0x00, 0xB4, 0xE2, 0x03, 0x0D, 0xAA, 0xA4, 0x01, 0x11, 0x8B,
++  0x07, 0x80, 0xB2, 0x52, 0xC8, 0x30, 0x00, 0x91, 0x43, 0x00, 0x40, 0xB9,
++  0x7F, 0x00, 0x0B, 0x6B, 0xA0, 0x00, 0x00, 0x54, 0x7F, 0x00, 0x0E, 0x6B,
++  0x61, 0x01, 0x00, 0x54, 0xC5, 0x00, 0x02, 0xCB, 0x02, 0x00, 0x00, 0x14,
++  0x05, 0x01, 0x02, 0xCB, 0xA9, 0xFC, 0x5B, 0x93, 0x69, 0x00, 0x00, 0xB4,
++  0x3F, 0x05, 0x00, 0xB1, 0x81, 0x00, 0x00, 0x54, 0xA5, 0x6C, 0x42, 0xD3,
++  0xA5, 0x00, 0x07, 0x2A, 0x45, 0x00, 0x00, 0xB9, 0x42, 0x10, 0x00, 0x91,
++  0x5F, 0x00, 0x04, 0xEB, 0xE3, 0xFD, 0xFF, 0x54, 0xE2, 0x03, 0x06, 0xAA,
++  0xE3, 0x0A, 0x00, 0x10, 0xE4, 0x0F, 0x00, 0x10, 0x65, 0x44, 0x40, 0xB8,
++  0x45, 0x44, 0x00, 0xB8, 0x7F, 0x00, 0x04, 0xEB, 0xA3, 0xFF, 0xFF, 0x54,
++  0x3F, 0x82, 0x00, 0x71, 0x63, 0x09, 0x00, 0x54, 0xA8, 0x01, 0x86, 0x52,
++  0x08, 0x50, 0xAA, 0x72, 0x49, 0x01, 0x84, 0x52, 0x09, 0x50, 0xAA, 0x72,
++  0x2A, 0x01, 0x90, 0x52, 0x0A, 0x50, 0xAA, 0x72, 0x0B, 0x01, 0x80, 0x52,
++  0x8B, 0x51, 0xAA, 0x72, 0xEC, 0xF3, 0x87, 0x52, 0x6C, 0xA0, 0xBA, 0x72,
++  0xE2, 0x03, 0x0D, 0xAA, 0xA4, 0x01, 0x11, 0x8B, 0x84, 0x50, 0x00, 0xD1,
++  0x43, 0x00, 0x40, 0xB9, 0x7F, 0x00, 0x08, 0x6B, 0xA1, 0x01, 0x00, 0x54,
++  0x43, 0x04, 0x40, 0xB9, 0x7F, 0x00, 0x09, 0x6B, 0x41, 0x01, 0x00, 0x54,
++  0x43, 0x08, 0x40, 0xB9, 0x7F, 0x00, 0x0A, 0x6B, 0xE1, 0x00, 0x00, 0x54,
++  0x43, 0x0C, 0x40, 0xB9, 0x7F, 0x00, 0x0B, 0x6B, 0x81, 0x00, 0x00, 0x54,
++  0x43, 0x10, 0x40, 0xB9, 0x7F, 0x00, 0x0C, 0x6B, 0xA0, 0x00, 0x00, 0x54,
++  0x42, 0x10, 0x00, 0x91, 0x5F, 0x00, 0x04, 0xEB, 0xE3, 0xFD, 0xFF, 0x54,
++  0x2B, 0x00, 0x00, 0x14, 0x4E, 0x00, 0x04, 0x91, 0xAF, 0x01, 0x11, 0x8B,
++  0xEF, 0x11, 0x00, 0xD1, 0xDF, 0x01, 0x0F, 0xEB, 0xCE, 0x31, 0x8F, 0x9A,
++  0x08, 0xA1, 0x81, 0x52, 0x68, 0x61, 0xA1, 0x72, 0xA9, 0x31, 0x89, 0x52,
++  0x09, 0x05, 0xBF, 0x72, 0x42, 0x50, 0x00, 0x91, 0x5F, 0x00, 0x0E, 0xEB,
++  0xE2, 0x03, 0x00, 0x54, 0x43, 0x00, 0x40, 0xB9, 0x7F, 0x00, 0x08, 0x6B,
++  0x81, 0x00, 0x00, 0x54, 0x43, 0x04, 0x40, 0xB9, 0x7F, 0x00, 0x09, 0x6B,
++  0x60, 0x00, 0x00, 0x54, 0x42, 0x10, 0x00, 0x91, 0xF7, 0xFF, 0xFF, 0x17,
++  0x42, 0x10, 0x00, 0x91, 0xC8, 0xC0, 0x02, 0x91, 0x05, 0x01, 0x02, 0xCB,
++  0xA9, 0xFC, 0x5B, 0x93, 0x69, 0x00, 0x00, 0xB4, 0x3F, 0x05, 0x00, 0xB1,
++  0x01, 0x02, 0x00, 0x54, 0xEA, 0x03, 0x08, 0xAA, 0x83, 0x07, 0x00, 0x10,
++  0x84, 0x0A, 0x00, 0x10, 0x6B, 0x44, 0x40, 0xB8, 0x4B, 0x45, 0x00, 0xB8,
++  0x7F, 0x00, 0x04, 0xEB, 0xA3, 0xFF, 0xFF, 0x54, 0x0B, 0x0A, 0x86, 0xD2,
++  0xAB, 0x46, 0xA9, 0xF2, 0x6B, 0xA9, 0xC8, 0xF2, 0x0B, 0xAA, 0xE6, 0xF2,
++  0xCB, 0x8C, 0x00, 0xF9, 0xA5, 0x6C, 0x42, 0xD3, 0xA5, 0x00, 0x07, 0x2A,
++  0x45, 0x00, 0x00, 0xB9, 0x9F, 0x3B, 0x03, 0xD5, 0x1F, 0x75, 0x08, 0xD5,
++  0x9F, 0x3B, 0x03, 0xD5, 0xDF, 0x3F, 0x03, 0xD5, 0x43, 0x00, 0x00, 0x14,
++  0xE9, 0x2B, 0xBD, 0xA9, 0xEA, 0x03, 0x08, 0xAA, 0x02, 0x00, 0x00, 0x14,
++  0xE9, 0x2B, 0xBD, 0xA9, 0x4A, 0x04, 0x40, 0xB6, 0xEB, 0x33, 0x01, 0xA9,
++  0x0C, 0x42, 0x3B, 0xD5, 0xEC, 0x13, 0x00, 0xF9, 0x4A, 0x0D, 0x68, 0x92,
++  0x4A, 0x01, 0x40, 0xB2, 0xA9, 0x00, 0x38, 0xD5, 0x29, 0x5D, 0x48, 0xD3,
++  0x0B, 0x00, 0x80, 0xD2, 0x7F, 0x01, 0x09, 0xEB, 0x80, 0x00, 0x00, 0x54,
++  0x4C, 0x41, 0x0B, 0xAA, 0xAC, 0xCB, 0x18, 0xD5, 0x9F, 0x3F, 0x03, 0xD5,
++  0x6B, 0x05, 0x00, 0x91, 0x7F, 0x19, 0x00, 0xF1, 0x23, 0xFF, 0xFF, 0x54,
++  0x4A, 0x01, 0x60, 0xB2, 0x0B, 0x20, 0x80, 0xD2, 0x7F, 0x01, 0x09, 0xEB,
++  0x60, 0x00, 0x00, 0x54, 0xAA, 0xCB, 0x18, 0xD5, 0x9F, 0x3F, 0x03, 0xD5,
++  0x6B, 0x05, 0x00, 0x91, 0x7F, 0x01, 0x09, 0xEB, 0x80, 0x00, 0x00, 0x54,
++  0x4C, 0x01, 0x70, 0xB2, 0xAC, 0xCB, 0x18, 0xD5, 0x9F, 0x3F, 0x03, 0xD5,
++  0xEC, 0x13, 0x40, 0xF9, 0x0C, 0x42, 0x1B, 0xD5, 0xEB, 0x33, 0x41, 0xA9,
++  0xE9, 0x2B, 0xC3, 0xA8, 0xC0, 0x03, 0x5F, 0xD6, 0xAA, 0xCB, 0x18, 0xD5,
++  0xE9, 0x2B, 0xC3, 0xA8, 0xC0, 0x03, 0x5F, 0xD6, 0x86, 0x49, 0x68, 0xF8,
++  0xDF, 0x00, 0x0D, 0xEB, 0xC0, 0x02, 0x00, 0x54, 0x67, 0x7D, 0x05, 0x53,
++  0x46, 0x09, 0x07, 0x0B, 0x85, 0x49, 0x66, 0xB8, 0x24, 0x00, 0x80, 0x52,
++  0x84, 0x20, 0xCB, 0x1A, 0xBF, 0x00, 0x04, 0x6A, 0xA0, 0x01, 0x00, 0x54,
++  0xC5, 0x00, 0x02, 0x11, 0xC7, 0x00, 0x08, 0x11, 0x5F, 0x01, 0x04, 0x71,
++  0xA6, 0x00, 0x87, 0x1A, 0x84, 0x49, 0x26, 0xB8, 0x9F, 0x3F, 0x03, 0xD5,
++  0x05, 0x80, 0x80, 0x52, 0x86, 0x01, 0x40, 0xB9, 0x86, 0x00, 0xF8, 0x36,
++  0x3F, 0x20, 0x03, 0xD5, 0xA5, 0x04, 0x00, 0x71, 0x81, 0xFF, 0xFF, 0x54,
++  0x8D, 0x49, 0x28, 0xF8, 0x9F, 0x3F, 0x03, 0xD5, 0xC0, 0x03, 0x5F, 0xD6,
++  0x1F, 0x20, 0x03, 0xD5,
++#else
+ #if HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA == 1
+   0xEB, 0x03, 0x00, 0xAA,
+   0x68, 0x0D, 0x41, 0xF8,
+@@ -347,6 +459,7 @@ TransferToKernelShellCode[] = {
+   0xF8, 0xFF, 0xFF, 0x17,
+   0x00, 0x00, 0x00, 0x14,
+ #endif
++#endif /* HAS_SM8750_ORYON_IRM_TOPOLOGY */
+ };
+ 
+ #endif /* _SHELL_CODE_H_ */
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
+index dc2f911..bb35f2e 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
+@@ -3,6 +3,7 @@
+ #include <Library/DeviceBootManagerLib.h>
+ #include <Library/RfsProtectionLib.h>
+ #include <Protocol/EFIScm.h>
++#include "NpClients.h"
+ 
+ STATIC
+ VOID
+@@ -77,18 +78,24 @@ ExitBootServicesCallback (
+   IN EFI_EVENT Event,
+   IN VOID     *Context)
+ {
+-  EFI_STATUS Status;
+-  QCOM_SCM_PROTOCOL *ScmProtocol;
++  EFI_STATUS         Status;
++  EFI_STATUS         NpResult;
++  QCOM_SCM_PROTOCOL  *ScmProtocol;
+ 
+   // Locate SCM Protocol
+   Status = gBS->LocateProtocol (&gQcomScmProtocolGuid, NULL, (VOID *)&ScmProtocol);
+   if (EFI_ERROR (Status)) {
++    (VOID)NpCompleted (NP_SCM, Status);
+     DEBUG ((EFI_D_ERROR, "%a: Failed to Locate SCM Protocol! Status = %r\n", __FUNCTION__, Status));
+     return;
+   }
+ 
+   // Call Exit Boot Services Callback
+   Status = ScmProtocol->ScmExitBootServicesHandler(ScmProtocol);
++  NP_LOG ("scm_handler", Status);
++  NpResult = NpCompleted (NP_SCM, Status);
++  NP_LOG ("scm_adapter", NpResult);
++  (VOID)NpResult;
+   if (EFI_ERROR (Status)) {
+     DEBUG ((EFI_D_ERROR, "%a: Failed to Call Exit Boot Services Callback! Status = %r\n", __FUNCTION__, Status));
+     return;
+@@ -114,13 +121,47 @@ RegisterEBSCallback ()
+   return;
+ }
+ 
++typedef struct _BDS_NP05J_NV_PERSIST_PROTOCOL BDS_NP05J_NV_PERSIST_PROTOCOL;
++
++typedef
++EFI_STATUS
++(EFIAPI *BDS_NP05J_NV_PERSIST_RESTORE)(
++  IN BDS_NP05J_NV_PERSIST_PROTOCOL *This
++  );
++
++struct _BDS_NP05J_NV_PERSIST_PROTOCOL {
++  UINT64                       Revision;
++  BDS_NP05J_NV_PERSIST_RESTORE Restore;
++  VOID                        *Flush;
++};
++
++STATIC EFI_GUID mNp05jNvPersistProtocolGuid = {
++  0x4E503035, 0x4A4E, 0x5650, { 0x45, 0x52, 0x53, 0x49, 0x53, 0x54, 0x87, 0x50 }
++};
++
+ VOID
+ EFIAPI
+ DeviceBootManagerBdsEntry ()
+ {
++  EFI_STATUS                   NpStatus;
++  BDS_NP05J_NV_PERSIST_PROTOCOL *NvPersist = NULL;
++
+   // Protect Shared RFS Area
+   ProtectRfsSharedArea ();
+ 
++  // Restore persisted BootOrder / Boot0000..Boot00FF / Np05j* from ESP A/B store before BDS evaluates BootNext/BootOrder
++  NpStatus = gBS->LocateProtocol (&mNp05jNvPersistProtocolGuid, NULL, (VOID **)&NvPersist);
++  if (!EFI_ERROR (NpStatus) && NvPersist != NULL && NvPersist->Restore != NULL) {
++    NpStatus = NvPersist->Restore (NvPersist);
++    DEBUG ((DEBUG_INFO, "DeviceBootManagerBdsEntry: Np05jNvPersist Restore -> %r\n", NpStatus));
++  }
++
++  // Resolve once at BDS, after DXE dispatch. Preserve the existing SCM call.
++  NpStatus = NpResolve (gBS);
++  if (EFI_ERROR (NpStatus)) {
++    DEBUG ((DEBUG_WARN, "NpTransition unavailable %r\n", NpStatus));
++  }
++
+   // Register EBS Callback
+   RegisterEBSCallback ();
+ }
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
+index f74d800..7db987e 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
++++ b/Silicon/Qualcomm/QcomPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
+@@ -8,6 +8,8 @@
+ 
+ [Sources]
+   PlatformBootManager.c
++  NpTransition.h
++  NpClients.h
+ 
+ [Packages]
+   MdePkg/MdePkg.dec
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/UefiConfig.c b/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/UefiConfig.c
+index a6c8d2b..dd40c37 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/UefiConfig.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/UefiConfig.c
+@@ -17,7 +17,7 @@ LocateConfigurationEntryString (
+   CHAR8 *PlatformType = FixedPcdGetPtr (PcdPlatformType);
+ 
+   // Verify Platform Type
+-  ASSERT (PlatformType != "NULL");
++  ASSERT (AsciiStrCmp (PlatformType, "NULL") != 0);
+ 
+   // Compare Entry Names
+   if (!AsciiStriCmp (EntryName, "OsTypeString")) {
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/XblProtocols.c b/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/XblProtocols.c
+index fc8a6ce..61af3a7 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/XblProtocols.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/PlatformPeiLib/XblProtocols.c
+@@ -49,7 +49,7 @@ ParseHobFunction (
+   BOOLEAN              GuidMatched      = FALSE;
+ 
+   // Go thru the HOB Function
+-  for (EFI_PHYSICAL_ADDRESS Current = FunctionStart;; Current += ARM64_INSTRUCTION_LENGTH) {
++  for (EFI_PHYSICAL_ADDRESS Current = FunctionStart, ScanEnd = FunctionStart + (4096U * ARM64_INSTRUCTION_LENGTH); Current < ScanEnd; Current += ARM64_INSTRUCTION_LENGTH) {
+     // Get Current Instruction
+     UINT32 Instruction = ARM64_INSTRUCTION (Current);
+ 
+@@ -118,8 +118,17 @@ GetXblHobAddresses (
+     return;
+   }
+ 
++  // Require at least 40 bytes (10 instructions) before scanning Reserved FD Region
++  if (ReservedFd.Length < 40U) {
++    return;
++  }
++
+   // Go thru the Reserved FD Region
+-  for (EFI_PHYSICAL_ADDRESS Current = ReservedFd.Address; Current < ReservedFd.Address + ReservedFd.Length; Current += ARM64_INSTRUCTION_LENGTH) {
++  for (EFI_PHYSICAL_ADDRESS Current = ReservedFd.Address; Current <= ReservedFd.Address + ReservedFd.Length - 40U; Current += ARM64_INSTRUCTION_LENGTH) {
++    if (*SchedulerInterfaceAddr != 0 && *DtbExtensionAddr != 0) {
++      break;
++    }
++
+     // Check for Basic HOB Registration Function
+     if (*(UINT64 *)Current != 0xA9017BFDD10083FF) {
+       continue;
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/RamManagerLib/RamManager.c b/Silicon/Qualcomm/QcomPkg/Library/RamManagerLib/RamManager.c
+index 5894c79..66b827f 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/RamManagerLib/RamManager.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/RamManagerLib/RamManager.c
+@@ -40,7 +40,10 @@ GetUsableMemoryRanges (
+ 
+ cleanup:
+   // Free Buffer
+-  FreePool (RamPartition);
++  if (RamPartition != NULL) {
++    FreePool (RamPartition);
++    RamPartition = NULL;
++  }
+ 
+   return Status;
+ }
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/RfsProtectionLib/RfsProtection.c b/Silicon/Qualcomm/QcomPkg/Library/RfsProtectionLib/RfsProtection.c
+index c35a063..b906fbf 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/RfsProtectionLib/RfsProtection.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/RfsProtectionLib/RfsProtection.c
+@@ -95,7 +95,10 @@ ProtectRfsSharedArea ()
+ 
+ exit:
+   // Free Destination VM List Buffer
+-  FreePool (DestinationVmList);
++  if (DestinationVmList != NULL) {
++    FreePool (DestinationVmList);
++    DestinationVmList = NULL;
++  }
+ 
+   // Free Data Buffer
+   if (Data != NULL) {
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/SmBiosTableLib.inf b/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/SmBiosTableLib.inf
+index b9687ce..8d289d8 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/SmBiosTableLib.inf
++++ b/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/SmBiosTableLib.inf
+@@ -20,6 +20,7 @@
+ [LibraryClasses]
+   DebugLib
+   UefiBootServicesTableLib
++  UefiRuntimeServicesTableLib
+   MemoryAllocationLib
+   PrintLib
+   BaseLib
+diff --git a/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/Utils.c b/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/Utils.c
+index ba8b007..4622bf6 100644
+--- a/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/Utils.c
++++ b/Silicon/Qualcomm/QcomPkg/Library/SmBiosTableLib/Utils.c
+@@ -1,5 +1,6 @@
+ #include <Library/DebugLib.h>
+ #include <Library/UefiBootServicesTableLib.h>
++#include <Library/UefiRuntimeServicesTableLib.h>
+ #include <Library/PrintLib.h>
+ 
+ #include <Protocol/EFIClock.h>
+@@ -8,6 +9,28 @@
+ 
+ #include "SmBiosTable.h"
+ 
++/* Matches Np05jCpuPerfDxe.c NP05J_CPU_PERF_HANDOFF V1 prefix */
++STATIC EFI_GUID mNp05jCpuPerfVarGuid = {
++  0x4E503035, 0x4A87, 0x5043, { 0x50, 0x55, 0x50, 0x45, 0x52, 0x46, 0x01, 0x00 }
++};
++
++#pragma pack(1)
++typedef struct {
++  UINT32 Magic;
++  UINT32 Version;
++  UINT32 DomainCount;
++  UINT32 Reserved;
++  UINT32 MinLevel[2];
++  UINT32 MaxLevel[2];
++  UINT32 AppliedLevel[2];
++  UINT32 FcSetPa[2];
++  UINT32 FcGetPa[2];
++  UINT64 MaxFreqHz[2];
++  UINT32 LevelCount[2];
++  UINT32 FreqMhz[2][48];
++} NP05J_SMBIOS_CPU_PERF_PREFIX;
++#pragma pack()
++
+ //
+ // Global Protocols
+ //
+@@ -25,6 +48,35 @@ GetClusterSpeeds (
+   UINT32     PerformanceLevel[2];
+   UINT32     Freq[2];
+ 
++  // Fast path: read verified 64-bit speeds already published by Np05jCpuPerfDxe
++  // (avoids SM8750 SCMI Protocol 0x13 Msg 0x8 PERF_LEVEL_GET error -2 on Cluster 1)
++  if (gRT != NULL && gRT->GetVariable != NULL && Cluster < 2U) {
++    UINT8 PerfBuf[1024];
++    UINTN DataSize = sizeof (PerfBuf);
++    Status = gRT->GetVariable (L"Np05jCpuPerfInfo", &mNp05jCpuPerfVarGuid, NULL, &DataSize, PerfBuf);
++    if (!EFI_ERROR (Status) &&
++        DataSize >= (UINTN)OFFSET_OF (NP05J_SMBIOS_CPU_PERF_PREFIX, LevelCount))
++    {
++      CONST NP05J_SMBIOS_CPU_PERF_PREFIX *Perf = (CONST NP05J_SMBIOS_CPU_PERF_PREFIX *)PerfBuf;
++      if (Perf->Magic == 0x354A504EU &&
++          Cluster < Perf->DomainCount &&
++          Perf->MaxFreqHz[Cluster] >= 500000000ULL)
++      {
++        UINT16 MaxMhz = (UINT16)(Perf->MaxFreqHz[Cluster] / 1000000ULL);
++        UINT16 CurMhz = MaxMhz;
++        if (DataSize >= sizeof (NP05J_SMBIOS_CPU_PERF_PREFIX) &&
++            Perf->AppliedLevel[Cluster] < 48U &&
++            Perf->FreqMhz[Cluster][Perf->AppliedLevel[Cluster]] >= 300U)
++        {
++          CurMhz = (UINT16)Perf->FreqMhz[Cluster][Perf->AppliedLevel[Cluster]];
++        }
++        *MaxSpeed     = MaxMhz;
++        *CurrentSpeed = CurMhz;
++        return EFI_SUCCESS;
++      }
++    }
++  }
++
+   // Verify Protocol Presense
+   if (mClockProtocol == NULL) {
+     return EFI_NOT_READY;
+@@ -41,26 +93,40 @@ GetClusterSpeeds (
+     return Status;
+   }
+ 
+-  // Get Current Performance Level
++  // Get Current Performance Level (non-fatal fallback to MaxPerfLevel if SCMI PERF_LEVEL_GET returns -2)
+   Status = mClockProtocol->GetCpuPerfLevel (mClockProtocol, Cluster, &PerformanceLevel[1]);
+   if (EFI_ERROR (Status)) {
+-    return Status;
++    PerformanceLevel[1] = PerformanceLevel[0];
+   }
+ 
+   // Go thru each Performance Level
+   for (UINT8 i = 0; i < 2; i++) {
+     UINT32 RequiredVoltage;
+-
+-    // Convert Performance Level
+-    Status = mClockProtocol->GetCpuPerfLevelFrequency (mClockProtocol, Cluster, PerformanceLevel[i], &Freq[i], &RequiredVoltage);
++    UINT32 Lvl = PerformanceLevel[i];
++
++    // Convert Performance Level (handle exclusive MaxPerfLevel if needed)
++    Status = mClockProtocol->GetCpuPerfLevelFrequency (mClockProtocol, Cluster, Lvl, &Freq[i], &RequiredVoltage);
++    if (EFI_ERROR (Status) && i == 0 && Lvl > 0) {
++      Lvl--;
++      PerformanceLevel[0] = Lvl;
++      Status = mClockProtocol->GetCpuPerfLevelFrequency (mClockProtocol, Cluster, Lvl, &Freq[i], &RequiredVoltage);
++    }
+     if (EFI_ERROR (Status)) {
+       return Status;
+     }
+   }
+ 
+-  // Pass Cluster Speeds
+-  *MaxSpeed     = Freq[0] / 1000000;
+-  *CurrentSpeed = Freq[1] / 1000000;
++  // Pass Cluster Speeds (unwrap 32-bit Hz truncation for >= 4.30 GHz CPUs like SM8750 4.32/4.47 GHz)
++  {
++    UINT64 MaxHz = (PerformanceLevel[0] >= 10 && Freq[0] < 500000000U)
++                     ? (0x100000000ULL + (UINT64)Freq[0])
++                     : (UINT64)Freq[0];
++    UINT64 CurHz = (PerformanceLevel[1] >= 10 && Freq[1] < 500000000U)
++                     ? (0x100000000ULL + (UINT64)Freq[1])
++                     : (UINT64)Freq[1];
++    *MaxSpeed     = (UINT16)(MaxHz / 1000000ULL);
++    *CurrentSpeed = (UINT16)(CurHz / 1000000ULL);
++  }
+ 
+   return EFI_SUCCESS;
+ }
+@@ -137,8 +203,17 @@ GetDdrSpeeds (
+ {
+   EFI_STATUS          Status;
+   ddr_freq_plan_entry DdrFreqTable;
++  UINT32              CurFreqKhz = 0;
++  UINT32              MaxFreqKhz = 0;
++  UINT32              Count;
++
++  // Verify Parameters & Protocol Presense
++  if (MaxSpeed == NULL || CurrentSpeed == NULL) {
++    return EFI_INVALID_PARAMETER;
++  }
++  *MaxSpeed     = 0;
++  *CurrentSpeed = 0;
+ 
+-  // Verify Protocol Presense
+   if (mDdrInfoProtocol == NULL) {
+     return EFI_NOT_READY;
+   }
+@@ -153,11 +228,12 @@ GetDdrSpeeds (
+     return EFI_ABORTED;
+   }
+ 
+-  // Get Current DDR Freq
+-  Status = mDdrInfoProtocol->GetDDRFreq (mDdrInfoProtocol, CurrentSpeed);
++  // Get Current DDR Freq (returned in kHz -> SMBIOS 3.1+ Type 17 uses MT/s = (kHz / 1000) * 2)
++  Status = mDdrInfoProtocol->GetDDRFreq (mDdrInfoProtocol, &CurFreqKhz);
+   if (EFI_ERROR (Status)) {
+     return Status;
+   }
++  *CurrentSpeed = (CurFreqKhz / 1000U) * 2U;
+ 
+   // Get DDR Freq Table
+   Status = mDdrInfoProtocol->GetDDRFreqTable (mDdrInfoProtocol, &DdrFreqTable);
+@@ -165,19 +241,21 @@ GetDdrSpeeds (
+     return Status;
+   }
+ 
+-  // Go thru each DDR Freq
+-  for (UINT8 i = 0; i < DdrFreqTable.num_ddr_freqs; i++) {
++  // Go thru each DDR Freq (clamped to MAX_DDR_ENTRIES = 14)
++  Count = (DdrFreqTable.num_ddr_freqs <= 14U) ? DdrFreqTable.num_ddr_freqs : 14U;
++  for (UINT32 i = 0; i < Count; i++) {
+     // Verify DDR Freq
+     if (!DdrFreqTable.ddr_freq[i].freq_khz || !DdrFreqTable.ddr_freq[i].enable) {
+       continue;
+     }
+ 
+-    // Save Max DDR Freq
+-    if (i == DdrFreqTable.num_ddr_freqs - 1) {
+-      *MaxSpeed = DdrFreqTable.ddr_freq[i].freq_khz / 1000;
++    if (DdrFreqTable.ddr_freq[i].freq_khz > MaxFreqKhz) {
++      MaxFreqKhz = DdrFreqTable.ddr_freq[i].freq_khz;
+     }
+   }
+ 
++  *MaxSpeed = (MaxFreqKhz > 0U) ? ((MaxFreqKhz / 1000U) * 2U) : *CurrentSpeed;
++
+   return EFI_SUCCESS;
+ }
+ 
+diff --git a/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/BaseCryptLib.inf b/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/BaseCryptLib.inf
+index 2f4e103..8b1c73a 100644
+--- a/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/BaseCryptLib.inf
++++ b/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/BaseCryptLib.inf
+@@ -58,6 +58,7 @@
+   Pk/CryptDh.c
+   Pk/CryptX509.c
+   Pk/CryptAuthenticode.c
++  Pk/CryptMuCompat.c
+   Pk/CryptTs.c
+   Pk/CryptRsaPss.c
+   Pk/CryptRsaPssSign.c
+@@ -105,6 +106,12 @@
+   # UefiBootServicesTableLib # MU_CHANGE
+   # SynchronizationLib       # MU_CHANGE
+ 
++[Guids]
++  gEfiHashAlgorithmSha256Guid
++  gEfiHashAlgorithmSha384Guid
++  gEfiHashAlgorithmSha512Guid
++  gEfiHashAlgorithmSha1Guid
++
+ [Protocols]
+   # gEfiMpServiceProtocolGuid # MU_CHANGE
+ 
+diff --git a/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/RuntimeCryptLib.inf b/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/RuntimeCryptLib.inf
+index 1bee267..8b8cfed 100644
+--- a/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/RuntimeCryptLib.inf
++++ b/Silicon/Silicium/OpensslPkg/Library/BaseCryptLib/RuntimeCryptLib.inf
+@@ -57,6 +57,7 @@
+   Pk/CryptDhNull.c
+   Pk/CryptX509.c
+   Pk/CryptAuthenticodeNull.c
++  Pk/CryptMuCompatRuntime.c
+   Pk/CryptTsNull.c
+   Pk/CryptRsaPssNull.c
+   Pk/CryptRsaPssSignNull.c
+@@ -100,6 +101,12 @@
+   IntrinsicLib
+   PrintLib
+ 
++[Guids]
++  gEfiHashAlgorithmSha256Guid
++  gEfiHashAlgorithmSha384Guid
++  gEfiHashAlgorithmSha512Guid
++  gEfiHashAlgorithmSha1Guid
++
+ #
+ # Remove these [BuildOptions] after this library is cleaned up
+ #
+diff --git a/Silicon/Silicium/SiliciumPkg/Applications/MassStorage/MassStorage.c b/Silicon/Silicium/SiliciumPkg/Applications/MassStorage/MassStorage.c
+index 8171781..3c34346 100644
+--- a/Silicon/Silicium/SiliciumPkg/Applications/MassStorage/MassStorage.c
++++ b/Silicon/Silicium/SiliciumPkg/Applications/MassStorage/MassStorage.c
+@@ -10,11 +10,46 @@
+ 
+ #include "MassStorage.h"
+ 
++//
++// Minimal Local Protocol Bindings (keeps SiliciumPkg decoupled from np05jPkg)
++//
++#define MSD_USB_ROLE_AUTO    0U
++#define MSD_USB_ROLE_DEVICE  3U
++
++typedef struct {
++  UINT64     Revision;
++  VOID      *GetPortState;
++  EFI_STATUS (EFIAPI *SetDataRole)(IN VOID *This, IN UINT32 Role);
++} MSD_USBC_TYPEC_PROTO;
++
++typedef struct {
++  UINT64     Revision;
++  VOID      *Slot1_9[9];
++  EFI_STATUS (EFIAPI *StartController)(IN VOID *This, IN UINT32 CoreNum, IN UINT32 ModeType);
++} MSD_QCOM_USB_CFG_PROTO;
++
++STATIC EFI_GUID mMsdUsbCTypeCGuid = {
++  0x4E503035, 0x4A55, 0x5342, { 0x43, 0x54, 0x59, 0x50, 0x45, 0x43, 0x87, 0x50 }
++};
++
++STATIC EFI_GUID mMsdUsbfnIoGuid = {
++  0x32D2963A, 0xFE5D, 0x4F30, { 0xB6, 0x33, 0x6E, 0x5D, 0xC5, 0x58, 0x03, 0xCC }
++};
++
++STATIC EFI_GUID mMsdUsbInitEvtGuid = {
++  0x1C0CFFCE, 0xFC8D, 0x4E44, { 0x8C, 0x78, 0x9C, 0x9E, 0x5B, 0x53, 0x0D, 0x36 }
++};
++
++STATIC EFI_GUID mMsdQcomUsbCfgGuid = {
++  0xE722B03F, 0xB250, 0x42CE, { 0x8E, 0xBD, 0x5B, 0xD5, 0x18, 0x12, 0xD0, 0x37 }
++};
++
+ //
+ // Global Protocols
+ //
+ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL *mGopProtocol;
+ STATIC EFI_USB_MSD_PROTOCOL         *mUsbMsdProtocol;
++STATIC UINT8                         mAssignedMsdLuns = 0;
+ 
+ VOID
+ PrintUI (IN CHAR8 *Message)
+@@ -24,7 +59,7 @@ PrintUI (IN CHAR8 *Message)
+   UINTN                         XPos;
+ 
+   // Verify Parameter
+-  if (Message == NULL) {
++  if (Message == NULL || mGopProtocol == NULL) {
+     return;
+   }
+ 
+@@ -52,21 +87,71 @@ GetPressedKey (IN BOOLEAN Wait)
+ {
+   EFI_INPUT_KEY Key;
+ 
++  Key.ScanCode    = SCAN_NULL;
++  Key.UnicodeChar = CHAR_NULL;
++
++  if (gST->ConIn == NULL) {
++    return Key;
++  }
++
+   // Wait for Keypress
+   if (Wait) {
+     gBS->WaitForEvent (1, &gST->ConIn->WaitForKey, NULL);
+   }
+ 
+   // Get Detected Keypress
+-  gST->ConIn->ReadKeyStroke (gST->ConIn, &Key);
++  if (EFI_ERROR (gST->ConIn->ReadKeyStroke (gST->ConIn, &Key))) {
++    Key.ScanCode    = SCAN_NULL;
++    Key.UnicodeChar = CHAR_NULL;
++  }
+ 
+   return Key;
+ }
+ 
++STATIC
++VOID
++EnsureUsbfnReady (VOID)
++{
++  EFI_STATUS              Status;
++  VOID                   *UsbfnIo = NULL;
++  MSD_QCOM_USB_CFG_PROTO *UsbCfg  = NULL;
++
++  Status = gBS->LocateProtocol (&mMsdUsbfnIoGuid, NULL, &UsbfnIo);
++  if (!EFI_ERROR (Status) && UsbfnIo != NULL) {
++    return;
++  }
++
++  EfiEventGroupSignal (&mMsdUsbInitEvtGuid);
++  Status = gBS->LocateProtocol (&mMsdUsbfnIoGuid, NULL, &UsbfnIo);
++  if (!EFI_ERROR (Status) && UsbfnIo != NULL) {
++    return;
++  }
++
++  Status = gBS->LocateProtocol (&mMsdQcomUsbCfgGuid, NULL, (VOID **)&UsbCfg);
++  if (!EFI_ERROR (Status) && UsbCfg != NULL && UsbCfg->StartController != NULL) {
++    UsbCfg->StartController (UsbCfg, 0U, 4U /* USB_DEVICE_MODE_SS */);
++  }
++}
++
+ VOID
+ MassStorageStart ()
+ {
+-  EFI_STATUS Status;
++  EFI_STATUS            Status;
++  MSD_USBC_TYPEC_PROTO *UsbCTypeC  = NULL;
++  EFI_INPUT_KEY         Key;
++  UINT32                KeyPollDiv = 0;
++
++  // Lock Type-C port to Device (UFP) Mode while preserving PD Sink charging
++  if (!EFI_ERROR (gBS->LocateProtocol (&mMsdUsbCTypeCGuid, NULL, (VOID **)&UsbCTypeC)) &&
++      UsbCTypeC != NULL && UsbCTypeC->SetDataRole != NULL)
++  {
++    UsbCTypeC->SetDataRole (UsbCTypeC, MSD_USB_ROLE_DEVICE);
++  } else {
++    UsbCTypeC = NULL;
++  }
++
++  // Ensure Qualcomm UsbfnDwc3Dxe / UsbfnIoProtocol is active
++  EnsureUsbfnReady ();
+ 
+   // Show Cancel Instruction
+   PrintUI ("[Volume Up] Exit Mass Storage");
+@@ -75,17 +160,31 @@ MassStorageStart ()
+   Status = mUsbMsdProtocol->StartDevice (mUsbMsdProtocol);
+   if (EFI_ERROR (Status)) {
+     DEBUG ((EFI_D_ERROR, "%a: Failed to Start USB Device! Status = %r\n", __FUNCTION__, Status));
++    PrintUI ("ERROR: Mass Storage StartDevice Failed!");
++    gBS->Stall (3000000);
++    if (UsbCTypeC != NULL) {
++      UsbCTypeC->SetDataRole (UsbCTypeC, MSD_USB_ROLE_AUTO);
++    }
+     return;
+   }
+ 
++  // Drain any stale keystrokes (e.g. Volume Up used to enter Boot Menu)
++  if (gST->ConIn != NULL) {
++    while (!EFI_ERROR (gST->ConIn->ReadKeyStroke (gST->ConIn, &Key))) {
++      /* drain */
++    }
++  }
++
+   while (TRUE) {
+     // Handle USB Events
+     mUsbMsdProtocol->EventHandler (mUsbMsdProtocol);
+ 
+-    // Get current Keypress
+-    EFI_INPUT_KEY Key = GetPressedKey (FALSE);
+-    if (Key.ScanCode == SCAN_UP) {
+-      break;
++    // Throttle ConIn polling to avoid SPMI ButtonsDxe latency jitter during USB transfers
++    if ((++KeyPollDiv & 0xFFU) == 0U) {
++      Key = GetPressedKey (FALSE);
++      if (Key.ScanCode == SCAN_UP || Key.ScanCode == SCAN_ESC) {
++        break;
++      }
+     }
+   }
+ 
+@@ -94,6 +193,11 @@ MassStorageStart ()
+   if (EFI_ERROR (Status)) {
+     DEBUG ((EFI_D_ERROR, "%a: Failed to Stop USB Device! Status = %r\n", __FUNCTION__, Status));
+   }
++
++  // Restore Auto Role Switch cleanly
++  if (UsbCTypeC != NULL) {
++    UsbCTypeC->SetDataRole (UsbCTypeC, MSD_USB_ROLE_AUTO);
++  }
+ }
+ 
+ EFI_STATUS
+@@ -164,6 +268,7 @@ AssignStorageHandles ()
+     return EFI_NOT_FOUND;
+   }
+ 
++  mAssignedMsdLuns = AssignedMsdLuns;
+   return EFI_SUCCESS;
+ }
+ 
+@@ -178,8 +283,11 @@ MassStorageEntry (
+   // Locate GOP Protocol
+   Status = gBS->HandleProtocol (gST->ConsoleOutHandle, &gEfiGraphicsOutputProtocolGuid, (VOID *)&mGopProtocol);
+   if (EFI_ERROR (Status)) {
+-    DEBUG ((EFI_D_ERROR, "%a: Failed to Locate GOP Protocol! Status = %r\n", __FUNCTION__, Status));
+-    return Status;
++    Status = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID *)&mGopProtocol);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((EFI_D_ERROR, "%a: Failed to Locate GOP Protocol! Status = %r\n", __FUNCTION__, Status));
++      return Status;
++    }
+   }
+ 
+   // Locate USB MSD Protocol
+@@ -204,13 +312,14 @@ MassStorageEntry (
+   // Start Mass Storage
+   MassStorageStart ();
+ 
+-  // Unassign BLKIO Protocols
+-  for (UINT8 i = 0; i < MAX_UINT8; i++) {
++  // Unassign only previously assigned BLKIO LUNs (prevents NumLuns UINTN underflow in UsbMsd.c)
++  for (UINT8 i = 0; i < mAssignedMsdLuns; i++) {
+     Status = mUsbMsdProtocol->AssignBlkIoHandle (mUsbMsdProtocol, NULL, i);
+     if (EFI_ERROR (Status)) {
+       break;
+     }
+   }
++  mAssignedMsdLuns = 0;
+ 
+   return EFI_SUCCESS;
+ }
+diff --git a/Silicon/Silicium/SiliciumPkg/Drivers/RamManagerDxe/RamManager.c b/Silicon/Silicium/SiliciumPkg/Drivers/RamManagerDxe/RamManager.c
+index f5d3d52..a870a10 100644
+--- a/Silicon/Silicium/SiliciumPkg/Drivers/RamManagerDxe/RamManager.c
++++ b/Silicon/Silicium/SiliciumPkg/Drivers/RamManagerDxe/RamManager.c
+@@ -191,8 +191,8 @@ ManageRam (
+   IN EFI_SYSTEM_TABLE *SystemTable)
+ {
+   EFI_STATUS        Status;
+-  EFI_MEMORY_RANGE *MemoryRange;
+-  UINT8             MemoryRangeCount;
++  EFI_MEMORY_RANGE *MemoryRange      = NULL;
++  UINT8             MemoryRangeCount = 0;
+ 
+   // Get EFI Memory Map
+   Status = GetEfiMemoryMap ();
+diff --git a/Silicon/Silicium/SiliciumPkg/Drivers/SmBiosTableDxe/TableDefinitions.h b/Silicon/Silicium/SiliciumPkg/Drivers/SmBiosTableDxe/TableDefinitions.h
+index 9f56d07..821bf1e 100644
+--- a/Silicon/Silicium/SiliciumPkg/Drivers/SmBiosTableDxe/TableDefinitions.h
++++ b/Silicon/Silicium/SiliciumPkg/Drivers/SmBiosTableDxe/TableDefinitions.h
+@@ -205,7 +205,7 @@ mSmBiosType3 = {
+     //
+     // Chassis Details
+     //
+-    .Type   = MiscChassisTypeUnknown,
++    .Type   = MiscChassisTablet,
+     .Height = ChassisHeightUnspecified,
+ 
+     //
+diff --git a/Silicon/Silicium/SiliciumPkg/Extra.fdf.inc b/Silicon/Silicium/SiliciumPkg/Extra.fdf.inc
+index 95a096d..e06ecf2 100644
+--- a/Silicon/Silicium/SiliciumPkg/Extra.fdf.inc
++++ b/Silicon/Silicium/SiliciumPkg/Extra.fdf.inc
+@@ -9,8 +9,10 @@
+   #
+   INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
+   INF PcBdsPkg/MsBootPolicy/MsBootPolicy.inf
++!if $(ENABLE_FFU) == 1
+   INF SiliciumPkg/Applications/UFPLoader/UFPLoader.inf
+   INF SiliciumPkg/Applications/UFP/ufpdevicefw.inf
++!endif
+   INF SiliciumPkg/Applications/MassStorage/MassStorage.inf
+ 
+   #
+@@ -18,7 +20,11 @@
+   #
+ !if $(ENABLE_SECUREBOOT) == 1
+   FILE FREEFORM = PCD (gSiliciumPkgTokenSpaceGuid.PcdSiPolicyFile) {
++!ifdef CUSTOM_SIPOLICY_FILE
++    SECTION RAW = $(CUSTOM_SIPOLICY_FILE)
++!else
+     SECTION RAW = SiliciumPkg/Include/Resources/SecureBoot/SiPolicy.p7b
++!endif
+     SECTION UI = "SiPolicy.p7b"
+   }
+ !endif
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/AslUpdateLib/AslUpdateLib.c b/Silicon/Silicium/SiliciumPkg/Library/AslUpdateLib/AslUpdateLib.c
+index 3e77938..3b4aca9 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/AslUpdateLib/AslUpdateLib.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/AslUpdateLib/AslUpdateLib.c
+@@ -174,6 +174,11 @@ AslUpdateName (
+     return EFI_UNSUPPORTED;
+   }
+ 
++  // Verify Table Length Bounds
++  if (Table->Length <= sizeof (EFI_ACPI_DESCRIPTION_HEADER) + 6U) {
++    return EFI_BAD_BUFFER_SIZE;
++  }
++
+   // Set Table Memory Area
+   UINT8 *TableStart = (UINT8 *)Table + sizeof (EFI_ACPI_DESCRIPTION_HEADER);
+   UINT8 *TableEnd   = (UINT8 *)Table + Table->Length;
+@@ -196,10 +201,13 @@ AslUpdateName (
+       return Status;
+     }
+ 
+-    // Verify Original Name Data Size
++    // Verify Original Name Data Size & Table Bounds
+     if (Length > OrigDataSize) {
+       return EFI_BUFFER_TOO_SMALL;
+     }
++    if ((UINTN)(TableEnd - Current) < 6U + Length) {
++      return EFI_BAD_BUFFER_SIZE;
++    }
+ 
+     // Overwrite Original Value
+     CopyMem (Current + 6, Buffer, Length);
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.c b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.c
+index 077ebd9..fe3759c 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.c
+@@ -20,6 +20,7 @@
+ #include <Library/PrintLib.h>
+ 
+ #include <Configuration/BootDevices.h>
++#include <Protocol/Fastboot.h>
+ 
+ #include "BootManager.h"
+ 
+@@ -32,7 +33,7 @@ STATIC UINTN YPos = 0;
+ //
+ // BDS Combo Message
+ //
+-STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager";
++STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager  |  [Hold Volume Down] Fastboot (USB HS)";
+ 
+ VOID
+ EFIAPI
+@@ -151,12 +152,25 @@ PlatformBootManagerPriorityBoot (IN OUT UINT16 **BootNext)
+ {
+   EFI_STATUS                   Status;
+   EFI_BOOT_MANAGER_LOAD_OPTION LoadOption;
++  SILICIUM_FASTBOOT_PROTOCOL  *FastbootProtocol;
+   BOOLEAN                      BootManagerFlag;
++  BOOLEAN                      FastbootFlag;
+ 
+-  // Unregister Key Callback
++  // Unregister Key Callback (includes final poll for held Volume Down / Volume Up)
+   UnregisterKeyCallback ();
+ 
+-  // Get Boot Manager Flag
++  // Priority 1: Hold Volume Down -> UEFI Fastboot Protocol (USB 2.0 High-Speed)
++  FastbootFlag = EnterFastboot ();
++  if (FastbootFlag) {
++    Status = gBS->LocateProtocol (&gSiliciumFastbootProtocolGuid, NULL, (VOID **)&FastbootProtocol);
++    if (!EFI_ERROR (Status) && FastbootProtocol != NULL && FastbootProtocol->StartFastboot != NULL) {
++      FastbootProtocol->StartFastboot (FastbootProtocol, TRUE);
++    } else {
++      DEBUG ((EFI_D_ERROR, "%a: Fastboot requested (Vol-) but SILICIUM_FASTBOOT_PROTOCOL missing (%r)\n", __FUNCTION__, Status));
++    }
++  }
++
++  // Priority 2: Volume Up -> Mu Boot Manager Menu (also reachable after exiting Fastboot if Vol+ pressed)
+   BootManagerFlag = EnterBootManager ();
+   if (BootManagerFlag == FALSE) {
+     return;
+@@ -180,6 +194,9 @@ PlatformBootManagerWaitCallback (IN UINT16 TimeoutRemain)
+ {
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL Color;
+ 
++  /* Continuously sample held Volume Down / Volume Up buttons during boot timeout */
++  PollKeyCallback ();
++
+   // Verify Combo Message Position
+   if (XPos == 0 && YPos == 0) {
+     return;
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.h b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.h
+index fcb30a9..5728d33 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.h
++++ b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManager.h
+@@ -5,9 +5,15 @@ EFI_STATUS
+ RegisterKeyCallback (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath);
+ 
+ VOID
+-UnregisterKeyCallback ();
++PollKeyCallback (VOID);
++
++VOID
++UnregisterKeyCallback (VOID);
++
++BOOLEAN
++EnterBootManager (VOID);
+ 
+ BOOLEAN
+-EnterBootManager ();
++EnterFastboot (VOID);
+ 
+ #endif /* _PLATFORM_BOOT_MANAGER_H_ */
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManagerLib.inf b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManagerLib.inf
+index 69d5da2..8581676 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManagerLib.inf
++++ b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/BootManagerLib.inf
+@@ -49,3 +49,4 @@
+   gKeypadDeviceProtocolGuid
+   gEfiGraphicsOutputProtocolGuid
+   gEfiSimpleTextInputExProtocolGuid
++  gSiliciumFastbootProtocolGuid
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/KeyCallback.c b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/KeyCallback.c
+index 800d50f..b3f40d1 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/KeyCallback.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/KeyCallback.c
+@@ -15,20 +15,50 @@
+ //
+ // Global Variables
+ //
+-STATIC EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL *mSimpleInExProtocol  = NULL;
+-STATIC VOID                              *mNotifyHandle        = NULL;
+-STATIC BOOLEAN                            mEnterBootManager    = FALSE;
++STATIC EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL *mSimpleInExProtocol   = NULL;
++STATIC VOID                              *mVolUpNotifyHandle    = NULL;
++STATIC VOID                              *mVolDownNotifyHandle  = NULL;
++STATIC BOOLEAN                            mEnterBootManager     = FALSE;
++STATIC BOOLEAN                            mEnterFastboot        = FALSE;
+ 
++STATIC
+ EFI_STATUS
+ EFIAPI
+-KeyNotify (IN EFI_KEY_DATA *KeyData)
++VolUpKeyNotify (IN EFI_KEY_DATA *KeyData)
+ {
+-  // Toggle Boot Manager Flag
+   mEnterBootManager = TRUE;
++  return EFI_SUCCESS;
++}
+ 
++STATIC
++EFI_STATUS
++EFIAPI
++VolDownKeyNotify (IN EFI_KEY_DATA *KeyData)
++{
++  mEnterFastboot = TRUE;
+   return EFI_SUCCESS;
+ }
+ 
++VOID
++PollKeyCallback (VOID)
++{
++  EFI_KEY_DATA KeyData;
++
++  if (mSimpleInExProtocol == NULL) {
++    return;
++  }
++
++  /* Drain any queued or held button strokes from ButtonsDxe (PMIC Vol+/Vol-) */
++  while (!EFI_ERROR (mSimpleInExProtocol->ReadKeyStrokeEx (mSimpleInExProtocol, &KeyData))) {
++    if (KeyData.Key.ScanCode == SCAN_DOWN) {
++      mEnterFastboot = TRUE;
++    } else if (KeyData.Key.ScanCode == SCAN_UP) {
++      mEnterBootManager = TRUE;
++    }
++  }
++}
++
++STATIC
+ EFI_STATUS
+ SetupKeypad (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+ {
+@@ -40,12 +70,9 @@ SetupKeypad (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+   // Locate Keypad Controller Protocols
+   Status = gBS->LocateHandleBuffer (ByProtocol, &gKeypadDeviceProtocolGuid, NULL, &KeypadCount, &KeypadBuffer);
+   if (!EFI_ERROR (Status)) {
+-    // Start all Keypad Controllers
+     for (UINTN i = 0; i < KeypadCount; i++) {
+       gBS->ConnectController (KeypadBuffer[i], NULL, NULL, TRUE);
+     }
+-
+-    // Free Buffer
+     FreePool (KeypadBuffer);
+   }
+ 
+@@ -63,6 +90,10 @@ SetupKeypad (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+     return Status;
+   }
+ 
++  /* Peek pre-held Volume Down / Volume Up presses BEFORE resetting the input queue
++   * so holding Volume Down from power-on / fastboot boot triggers Fastboot immediately! */
++  PollKeyCallback ();
++
+   // Reset STI Device
+   Status = mSimpleInExProtocol->Reset (mSimpleInExProtocol, TRUE);
+   if (EFI_ERROR (Status)) {
+@@ -72,25 +103,32 @@ SetupKeypad (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+   return EFI_SUCCESS;
+ }
+ 
++STATIC
+ EFI_STATUS
+-RegisterKeyNotify ()
++RegisterKeyNotify (VOID)
+ {
+   EFI_STATUS   Status;
+   EFI_KEY_DATA KeyData;
+ 
+-  // Set Key Data
++  // Register Volume Up (SCAN_UP) -> Mu Boot Manager Menu
+   KeyData.KeyState.KeyToggleState = 0;
+   KeyData.KeyState.KeyShiftState  = 0;
+   KeyData.Key.UnicodeChar         = CHAR_NULL;
+   KeyData.Key.ScanCode            = SCAN_UP;
+ 
+-  // Register Volume Up Key Notify
+-  Status = mSimpleInExProtocol->RegisterKeyNotify (mSimpleInExProtocol, &KeyData, &KeyNotify, &mNotifyHandle);
++  Status = mSimpleInExProtocol->RegisterKeyNotify (mSimpleInExProtocol, &KeyData, &VolUpKeyNotify, &mVolUpNotifyHandle);
+   if (EFI_ERROR (Status)) {
+     DEBUG ((EFI_D_ERROR, "%a: Failed to Register Volume Up Key Notify! Status = %r\n", __FUNCTION__, Status));
+     return Status;
+   }
+ 
++  // Register Hold Volume Down (SCAN_DOWN) -> UEFI Fastboot Protocol (USB High-Speed)
++  KeyData.Key.ScanCode = SCAN_DOWN;
++  Status = mSimpleInExProtocol->RegisterKeyNotify (mSimpleInExProtocol, &KeyData, &VolDownKeyNotify, &mVolDownNotifyHandle);
++  if (EFI_ERROR (Status)) {
++    DEBUG ((EFI_D_ERROR, "%a: Failed to Register Volume Down Key Notify! Status = %r\n", __FUNCTION__, Status));
++  }
++
+   return EFI_SUCCESS;
+ }
+ 
+@@ -99,13 +137,14 @@ RegisterKeyCallback (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+ {
+   EFI_STATUS Status;
+ 
+-  // Setup Keypad
++  mEnterBootManager = FALSE;
++  mEnterFastboot    = FALSE;
++
+   Status = SetupKeypad (DevicePath);
+   if (EFI_ERROR (Status)) {
+     return Status;
+   }
+ 
+-  // Register Key Notify
+   Status = RegisterKeyNotify ();
+   if (EFI_ERROR (Status)) {
+     return Status;
+@@ -115,25 +154,34 @@ RegisterKeyCallback (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
+ }
+ 
+ VOID
+-UnregisterKeyCallback ()
++UnregisterKeyCallback (VOID)
+ {
+-  EFI_STATUS Status;
+-
+-  // Verify STI Protocol Presense & Key Notify
+-  if (mSimpleInExProtocol == NULL || mNotifyHandle == NULL) {
++  if (mSimpleInExProtocol == NULL) {
+     return;
+   }
+ 
+-  // Unregister Volume Up Key Notify
+-  Status = mSimpleInExProtocol->UnregisterKeyNotify (mSimpleInExProtocol, mNotifyHandle);
+-  if (EFI_ERROR (Status)) {
+-    DEBUG ((EFI_D_ERROR, "%a: Failed to Unregister Volume Up Key Notify! Status = %r\n", __FUNCTION__, Status));
++  /* Final poll right before BDS decides boot target so a last-moment Vol- hold is caught */
++  PollKeyCallback ();
++
++  if (mVolUpNotifyHandle != NULL) {
++    mSimpleInExProtocol->UnregisterKeyNotify (mSimpleInExProtocol, mVolUpNotifyHandle);
++    mVolUpNotifyHandle = NULL;
++  }
++
++  if (mVolDownNotifyHandle != NULL) {
++    mSimpleInExProtocol->UnregisterKeyNotify (mSimpleInExProtocol, mVolDownNotifyHandle);
++    mVolDownNotifyHandle = NULL;
+   }
+ }
+ 
+ BOOLEAN
+-EnterBootManager ()
++EnterBootManager (VOID)
+ {
+-  // Pass Boot Manager Flag
+   return mEnterBootManager;
+ }
++
++BOOLEAN
++EnterFastboot (VOID)
++{
++  return mEnterFastboot;
++}
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c b/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
+index d2844e0..2fe1d13 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c
+@@ -15,6 +15,14 @@ DrawPixel (
+   IN UINT32  PixelColor,
+   IN UINT32  FontScale)
+ {
++  if (FB_BPP == 4) {
++    UINT32 *Pix32 = (UINT32 *)Pixels;
++    for (UINT8 i = 0; i < FontScale; i++) {
++      *Pix32++ = PixelColor;
++    }
++    return (UINT8 *)Pix32;
++  }
++
+   // Repeat Action
+   for (UINT8 i = 0; i < FontScale; i++) {
+     // Save Pixel Color
+@@ -97,15 +105,17 @@ DrawGlyph (
+   }
+ }
+ 
+-VOID
+-AdvanceNewLine (
++STATIC
++BOOLEAN
++AdvanceNewLineInternal (
+   IN EFI_PHYSICAL_ADDRESS       FbBase,
+-  IN UINT64                     FbLength,
+   IN EFI_FRAME_BUFFER_POSITION *CurrentPosition,
+   IN EFI_FRAME_BUFFER_POSITION  MaxPosition)
+ {
+-  // Wait
+-  MicroSecondDelay (FB_DELAY_US);
++  // Wait only when delay PCD is non-zero
++  if (FB_DELAY_US > 0U) {
++    MicroSecondDelay (FB_DELAY_US);
++  }
+ 
+   // Update Position
+   CurrentPosition->XPos  = 0;
+@@ -114,12 +124,26 @@ AdvanceNewLine (
+   // Verify Y Position
+   if (CurrentPosition->YPos >= MaxPosition.YPos) {
+     // Clear Frame Buffer
+-    ZeroMem ((VOID *)FbBase, FB_WIDTH * FB_HEIGHT * FB_BPP);
++    ZeroMem ((VOID *)(UINTN)FbBase, FB_WIDTH * FB_HEIGHT * FB_BPP);
+ 
+     // Reset X & Y Position
+     CurrentPosition->XPos = 0;
+     CurrentPosition->YPos = 0;
++    return TRUE;
+   }
++
++  return FALSE;
++}
++
++VOID
++AdvanceNewLine (
++  IN EFI_PHYSICAL_ADDRESS       FbBase,
++  IN UINT64                     FbLength,
++  IN EFI_FRAME_BUFFER_POSITION *CurrentPosition,
++  IN EFI_FRAME_BUFFER_POSITION  MaxPosition)
++{
++  (VOID)FbLength;
++  (VOID)AdvanceNewLineInternal (FbBase, CurrentPosition, MaxPosition);
+ }
+ 
+ UINT8
+@@ -127,9 +151,10 @@ GetFontScale ()
+ {
+   // Get Smaller Display Dimension
+   UINT32 ShorterDimension = (FB_WIDTH < FB_HEIGHT) ? FB_WIDTH : FB_HEIGHT;
++  UINT8  Scale            = (ShorterDimension < 426) ? 1 : (UINT8)(ShorterDimension / 426);
+ 
+-  // Return Calculated Font Scale
+-  return (ShorterDimension < 426) ? 1 : (UINT8)(ShorterDimension / 426);
++  // Cap at 2x so high-res panels (e.g. 2400x1504) show 62+ lines per screen without wiping exception headers
++  return (Scale > 2) ? 2 : Scale;
+ }
+ 
+ VOID
+@@ -153,26 +178,37 @@ GetFbPositions (
+   *MaxPosition = LocalMaxPosition;
+ }
+ 
++STATIC
+ VOID
+-WriteFrameBuffer (
+-  IN EFI_PHYSICAL_ADDRESS FbBase,
+-  IN UINT64               FbLength,
+-  IN UINT8                Character)
++WriteFrameBufferCharFast (
++  IN     EFI_PHYSICAL_ADDRESS       FbBase,
++  IN     UINT64                     FbLength,
++  IN     UINT8                      Character,
++  IN     UINT8                      GlyphFontScale,
++  IN     EFI_FRAME_BUFFER_POSITION *CurrentPosition,
++  IN     EFI_FRAME_BUFFER_POSITION  MaxPosition,
++  IN OUT UINTN                     *DirtyStart,
++  IN OUT UINTN                     *DirtyEnd,
++  IN OUT BOOLEAN                   *ScreenCleared)
+ {
+-  EFI_FRAME_BUFFER_POSITION *CurrentPosition;
+-  EFI_FRAME_BUFFER_POSITION  MaxPosition;
+-  UINT8                     *Pixels;
++  UINT8 *Pixels;
+ 
+   // Set Glyph Font
+   STATIC CONST UINT64 GlyphFont[] = GLYPH_FONT;
+ 
+-  // Set Glyph Font Scale
+-  UINT8 GlyphFontScale = GetFontScale ();
+-
+-  // Get Frame Buffer Positions
+-  GetFbPositions (FbBase, FbLength, GlyphFontScale, &CurrentPosition, &MaxPosition);
++  // Guard against uninitialized or out-of-bounds trailing cursor state
++  if (MaxPosition.XPos == 0 || MaxPosition.YPos == 0) {
++    return;
++  }
++  if (CurrentPosition->YPos >= MaxPosition.YPos) {
++    CurrentPosition->XPos = 0;
++    CurrentPosition->YPos = 0;
++  }
++  if (CurrentPosition->XPos >= MaxPosition.XPos) {
++    CurrentPosition->XPos = 0;
++  }
+ 
+-  // Skip Invalid ACSII Characters
++  // Skip Invalid ASCII Characters
+   if (Character >= 127) {
+     return;
+   }
+@@ -180,7 +216,9 @@ WriteFrameBuffer (
+   // Handle Control Characters
+   if (Character < 32) {
+     if (Character == '\n') {
+-      AdvanceNewLine (FbBase, FbLength, CurrentPosition, MaxPosition);
++      if (AdvanceNewLineInternal (FbBase, CurrentPosition, MaxPosition)) {
++        *ScreenCleared = TRUE;
++      }
+     } else if (Character == '\r') {
+       CurrentPosition->XPos = 0;
+     }
+@@ -193,17 +231,30 @@ WriteFrameBuffer (
+     return;
+   }
+ 
+-  // Translate ACSII Character
++  // Translate ASCII Character
+   UINT64 Glyph = GlyphFont[Character - 32];
+ 
+   // Calculate Glyph Dimension
+   UINTN GlyphWidth  = (FONT_WIDTH  + 1) * GlyphFontScale;
+   UINTN GlyphHeight = (FONT_HEIGHT - 4) * GlyphFontScale;
++  UINTN RowStride   = (UINTN)FB_WIDTH * FB_BPP;
++  UINTN LineStart   = (UINTN)CurrentPosition->YPos * GlyphHeight * RowStride;
++  UINTN LineEnd     = LineStart + ((12U * GlyphFontScale) * RowStride);
++
++  if (LineEnd > (UINTN)FbLength) {
++    LineEnd = (UINTN)FbLength;
++  }
++  if (LineStart < *DirtyStart) {
++    *DirtyStart = LineStart;
++  }
++  if (LineEnd > *DirtyEnd) {
++    *DirtyEnd = LineEnd;
++  }
+ 
+   // Set Glyph Pixels
+-  Pixels  = (VOID *)FbBase;
+-  Pixels += (UINTN)CurrentPosition->YPos * GlyphHeight * (FB_WIDTH * FB_BPP);
+-  Pixels += (UINTN)CurrentPosition->XPos * GlyphWidth  * FB_BPP;
++  Pixels  = (UINT8 *)(UINTN)FbBase;
++  Pixels += LineStart;
++  Pixels += (UINTN)CurrentPosition->XPos * GlyphWidth * FB_BPP;
+ 
+   // Draw Glyph
+   DrawGlyph (Pixels, Glyph, GlyphFontScale);
+@@ -213,10 +264,42 @@ WriteFrameBuffer (
+ 
+   // Check Max X Position
+   if (CurrentPosition->XPos >= MaxPosition.XPos) {
+-    AdvanceNewLine (FbBase, FbLength, CurrentPosition, MaxPosition);
++    if (AdvanceNewLineInternal (FbBase, CurrentPosition, MaxPosition)) {
++      *ScreenCleared = TRUE;
++    }
+   }
+ }
+ 
++VOID
++WriteFrameBuffer (
++  IN EFI_PHYSICAL_ADDRESS FbBase,
++  IN UINT64               FbLength,
++  IN UINT8                Character)
++{
++  EFI_FRAME_BUFFER_POSITION *CurrentPosition;
++  EFI_FRAME_BUFFER_POSITION  MaxPosition;
++  UINTN                      DirtyStart    = (UINTN)FbLength;
++  UINTN                      DirtyEnd      = 0;
++  BOOLEAN                    ScreenCleared = FALSE;
++  UINT8                      GlyphFontScale = GetFontScale ();
++
++  GetFbPositions (FbBase, FbLength, GlyphFontScale, &CurrentPosition, &MaxPosition);
++  WriteFrameBufferCharFast (
++    FbBase,
++    FbLength,
++    Character,
++    GlyphFontScale,
++    CurrentPosition,
++    MaxPosition,
++    &DirtyStart,
++    &DirtyEnd,
++    &ScreenCleared
++    );
++}
++
++STATIC EFI_PHYSICAL_ADDRESS mCachedFbBase   = 0;
++STATIC UINT64               mCachedFbLength = 0;
++
+ EFI_STATUS
+ GetFrameBufferMemory (
+   OUT EFI_PHYSICAL_ADDRESS *Base,
+@@ -224,16 +307,29 @@ GetFrameBufferMemory (
+ {
+   EFI_MEMORY_REGION_DESCRIPTOR FbRegion;
+ 
++  if (mCachedFbBase != 0 && mCachedFbLength != 0) {
++    *Base   = mCachedFbBase;
++    *Length = mCachedFbLength;
++    return EFI_SUCCESS;
++  }
++
++  ZeroMem (&FbRegion, sizeof (FbRegion));
++
+   // Locate "Display Reserved" Memory Region
+-  LocateMemoryRegionByName ("Display Reserved", &FbRegion);
+-  LocateMemoryRegionByName ("Display_Reserved", &FbRegion);
++  if (EFI_ERROR (LocateMemoryRegionByName ("Display Reserved", &FbRegion)) ||
++      (!FbRegion.Address && !FbRegion.Length))
++  {
++    LocateMemoryRegionByName ("Display_Reserved", &FbRegion);
++  }
+   if (!FbRegion.Address && !FbRegion.Length) {
+     return EFI_NOT_FOUND;
+   }
+ 
+   // Pass Frame Buffer Memory
+-  *Base   = FbRegion.Address;
+-  *Length = FbRegion.Length;
++  mCachedFbBase   = FbRegion.Address;
++  mCachedFbLength = FbRegion.Length;
++  *Base           = FbRegion.Address;
++  *Length         = FbRegion.Length;
+ 
+   return EFI_SUCCESS;
+ }
+@@ -244,16 +340,28 @@ SerialPortWrite (
+   IN UINT8 *Buffer,
+   IN UINTN  NumberOfBytes)
+ {
+-  EFI_STATUS           Status;
+-  EFI_PHYSICAL_ADDRESS FbBase;
+-  UINT64               FbLength;
++  EFI_STATUS                 Status;
++  EFI_PHYSICAL_ADDRESS       FbBase;
++  UINT64                     FbLength;
++  EFI_FRAME_BUFFER_POSITION *CurrentPosition;
++  EFI_FRAME_BUFFER_POSITION  MaxPosition;
++  UINT8                      GlyphFontScale;
++  UINTN                      DirtyStart;
++  UINTN                      DirtyEnd;
++  BOOLEAN                    ScreenCleared;
+ 
+-  // Get Frame Buffer Memory
++  // Get Frame Buffer Memory (cached after first lookup)
+   Status = GetFrameBufferMemory (&FbBase, &FbLength);
+   if (EFI_ERROR (Status)) {
+     return 0;
+   }
+ 
++  GlyphFontScale = GetFontScale ();
++  GetFbPositions (FbBase, FbLength, GlyphFontScale, &CurrentPosition, &MaxPosition);
++  DirtyStart    = (UINTN)FbLength;
++  DirtyEnd      = 0;
++  ScreenCleared = FALSE;
++
+   // Get Interrupts State
+   BOOLEAN InterruptState = ArmGetInterruptState ();
+ 
+@@ -264,7 +372,17 @@ SerialPortWrite (
+ 
+   // Write Debug Message to Frame Buffer
+   for (UINTN i = 0; i < NumberOfBytes; i++) {
+-    WriteFrameBuffer (FbBase, FbLength, *Buffer++);
++    WriteFrameBufferCharFast (
++      FbBase,
++      FbLength,
++      *Buffer++,
++      GlyphFontScale,
++      CurrentPosition,
++      MaxPosition,
++      &DirtyStart,
++      &DirtyEnd,
++      &ScreenCleared
++      );
+   }
+ 
+   // Enable Interrupts
+@@ -272,8 +390,20 @@ SerialPortWrite (
+     ArmEnableInterrupts ();
+   }
+ 
+-  // Flush Frame Buffer
+-  WriteBackInvalidateDataCacheRange ((VOID *)FbBase, FbLength);
++  // Flush only modified frame buffer scanlines (or active buffer if cleared) + cursor state
++  if (ScreenCleared) {
++    UINTN ActiveBytes = (UINTN)FB_WIDTH * (UINTN)FB_HEIGHT * (UINTN)FB_BPP;
++    if (ActiveBytes == 0 || ActiveBytes > (UINTN)FbLength) {
++      ActiveBytes = (UINTN)FbLength;
++    }
++    WriteBackInvalidateDataCacheRange ((VOID *)(UINTN)FbBase, ActiveBytes);
++  } else if (DirtyEnd > DirtyStart) {
++    WriteBackInvalidateDataCacheRange ((VOID *)((UINTN)FbBase + DirtyStart), DirtyEnd - DirtyStart);
++  }
++  WriteBackInvalidateDataCacheRange (
++    (VOID *)((UINTN)FbBase + (UINTN)FbLength - sizeof (EFI_FRAME_BUFFER_POSITION)),
++    sizeof (EFI_FRAME_BUFFER_POSITION)
++    );
+ 
+   return NumberOfBytes;
+ }
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.c b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.c
+index be13821..aee7fde 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.c
+@@ -8,6 +8,9 @@
+   SPDX-License-Identifier: MIT
+ **/
+ 
++#include <Library/BaseLib.h>
++#include <Library/BaseMemoryLib.h>
++#include <Library/CacheMaintenanceLib.h>
+ #include <Library/DebugLib.h>
+ #include <Library/UefiBootServicesTableLib.h>
+ #include <Library/ErrataPatchesLib.h>
+@@ -15,125 +18,95 @@
+ 
+ #include "KernelErrataPatcherLib.h"
+ 
++#if defined (HAS_SM8750_ORYON_IRM_TOPOLOGY) && (HAS_SM8750_ORYON_IRM_TOPOLOGY == 1)
+ //
+-// gBS Function Backups
++// Shared KEP v5 -> qcpep8750 Persistent Mailbox Contract (inside FDT_MAILBOX 0x819F5000..0x819F5FFF,
++// strictly outside GRMH 0xF00..0xF7F, HYPM 0xF80..0xFA7, NFDT 0xFC0..0xFDF)
+ //
+-STATIC EFI_ALLOCATE_PAGES     mOrigAllocatePages    = NULL;
+-STATIC EFI_EXIT_BOOT_SERVICES mOrigExitBootServices = NULL;
+-
+-//
+-// Winload Memory
+-//
+-extern EFI_PHYSICAL_ADDRESS mWinloadBase;
+-extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
++#define NP05J_KEP5_MBX_PA                 0x819F5EC0ULL
++#define NP05J_KEP5_MAGIC                  0x3550454BU   /* "KEP5" LE */
++#define NP05J_KEP5_VERSION                1U
++#define NP05J_KEP5_FLAG_GIC_PREMASK_ARMED (1U << 0)
++#define NP05J_KEP5_FLAG_OSC_PARKING_ON    (1U << 1)
++#define NP05J_KEP5_FLAG_GICD_QUIESCED     (1U << 2)
++#define NP05J_KEP5_XOR_SALT               0xA55A8750U
++
++typedef struct {
++  UINT32 Magic;
++  UINT32 Version;
++  UINT32 Flags;
++  UINT32 ShellSz;
++  UINT64 WinloadBase;
++  UINT32 XorCheck; /* Magic ^ Version ^ Flags ^ ShellSz ^ (UINT32)WinloadBase ^ (UINT32)(WinloadBase >> 32) ^ 0xA55A8750U */
++  UINT32 Reserved;
++} NP05J_KEP5_MAILBOX; /* 32 bytes */
++
++STATIC_ASSERT (sizeof (NP05J_KEP5_MAILBOX) == 32, "NP05J_KEP5_MAILBOX must be 32 bytes");
+ 
+ STATIC
+-BOOLEAN
+-KepParseAllocatedMemory (
++UINT64
++ComputeWinloadTextDigest (
+   IN EFI_PHYSICAL_ADDRESS Base,
+-  IN UINTN                Pages,
+-  IN EFI_MEMORY_TYPE      MemoryType)
++  IN EFI_PHYSICAL_ADDRESS End)
+ {
+-  // Set Default Loader Range Details
+-  STATIC EFI_PHYSICAL_ADDRESS LoaderBase[MAX_LOADER_RANGES] = {0};
+-  STATIC EFI_PHYSICAL_ADDRESS LoaderEnd[MAX_LOADER_RANGES]  = {0};
+-  STATIC UINT8                LoaderCount                   = 0;
+-
+-  // Save Memory Allocation
+-  if (MemoryType == EfiLoaderCode && LoaderCount < MAX_LOADER_RANGES) {
+-    LoaderBase[LoaderCount] = Base;
+-    LoaderEnd[LoaderCount]  = Base + EFI_PAGES_TO_SIZE (Pages);
+-    LoaderCount++;
+-  }
++  UINT64 Sum = 0;
++  UINT64 Xor = 0;
+ 
+-  // Go thru Saved Memory Allocations
+-  for (UINT8 i = 0; i < LoaderCount; i++) {
+-    // Check for Winload Memory
+-    if (IsWinloadMemory (LoaderBase[i], LoaderEnd[i])) {
+-      return TRUE;
+-    }
++  for (EFI_PHYSICAL_ADDRESS Cur = Base; Cur + sizeof (UINT32) <= End; Cur += sizeof (UINT32)) {
++    UINT32 Word = *(CONST UINT32 *)(UINTN)Cur;
++    Sum += (UINT64)Word;
++    Xor ^= ((UINT64)Word << (((UINTN)Cur >> 2) & 31U));
+   }
+ 
+-  return FALSE;
++  return (Sum << 32) ^ Xor ^ Sum;
+ }
++#endif
+ 
+-EFI_STATUS
+-EFIAPI
+-KepAllocatePagesHook (
+-  IN     EFI_ALLOCATE_TYPE     Type,
+-  IN     EFI_MEMORY_TYPE       MemoryType,
+-  IN     UINTN                 Pages,
+-  IN OUT EFI_PHYSICAL_ADDRESS *Memory)
+-{
+-  EFI_STATUS Status;
+-
+-  // Allocate Specified Pages
+-  Status = mOrigAllocatePages (Type, MemoryType, Pages, Memory);
+-  if (EFI_ERROR (Status)) {
+-    return Status;
+-  }
+-
+-  // Parse Allocated Memory
+-  if (!KepParseAllocatedMemory ((EFI_PHYSICAL_ADDRESS)(*Memory), Pages, MemoryType)) {
+-    return EFI_SUCCESS;
+-  }
+-
+-  // Restore Original AllocatePages
+-  gBS->AllocatePages = mOrigAllocatePages;
+-
+-  // Calculate new CRC32
+-  gBS->Hdr.CRC32 = 0;
+-  gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
+-
+-  // Show Winload .text Memory Range
+-  DEBUG ((EFI_D_WARN, "[KEP] Winload .text Memory Range = 0x%p - 0x%p\n", mWinloadBase, mWinloadEnd));
+-
+-  // Unprotect Winload .text Section
+-  Status = SetWinloadProtection (FALSE);
+-  if (EFI_ERROR (Status)) {
+-    DEBUG ((EFI_D_ERROR, "[KEP] Failed to Unprotect Winload .text Section! Status = %r\n", Status));
+-    return EFI_SUCCESS;
+-  }
+-
+-  // Apply Platform Specific Patches
+-  ApplyPlatformErrataPatches (mWinloadBase, mWinloadEnd);
+-
+-  // Reprotect Winload .text Section
+-  Status = SetWinloadProtection (TRUE);
+-  if (EFI_ERROR (Status)) {
+-    DEBUG ((EFI_D_ERROR, "[KEP] Failed to Reprotect Winload .text Section! Status = %r\n", Status));
+-  }
++//
++// gBS Function Backup
++//
++STATIC EFI_EXIT_BOOT_SERVICES mOrigExitBootServices = NULL;
+ 
+-  return EFI_SUCCESS;
+-}
++//
++// Winload Memory
++//
++extern EFI_PHYSICAL_ADDRESS mWinloadBase;
++extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
+ 
+ EFI_STATUS
+ EFIAPI
+-KepExitBootServicesHook (
+-  IN EFI_HANDLE ImageHandle,
+-  IN UINTN      MapKey)
++KernelErrataPatcherExitBootServices (
++  IN EFI_HANDLE           ImageHandle,
++  IN UINTN                MapKey,
++  IN EFI_PHYSICAL_ADDRESS ReturnAddress)
+ {
+   EFI_STATUS  Status;
+   UINT8      *ShellCode;
+   UINTN       ShellCodeSize;
+ 
+-  // Restore Original EBS
++  // Restore Original EBS (winload may call ExitBootServices multiple times on retry)
+   gBS->ExitBootServices = mOrigExitBootServices;
+ 
+   // Calculate new CRC32
+   gBS->Hdr.CRC32 = 0;
+   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
+ 
+-  // Verify Winload Memory Range
+-  if (mWinloadBase == 0 || mWinloadEnd == 0) {
++#if defined (HAS_SM8750_ORYON_IRM_TOPOLOGY) && (HAS_SM8750_ORYON_IRM_TOPOLOGY == 1)
++  // Fail-closed: zero KEP5 handoff mailbox first and flush before attempting winload patch
++  ZeroMem ((VOID *)(UINTN)NP05J_KEP5_MBX_PA, sizeof (NP05J_KEP5_MAILBOX));
++  MemoryFence ();
++  WriteBackDataCacheRange ((VOID *)(UINTN)NP05J_KEP5_MBX_PA, sizeof (NP05J_KEP5_MAILBOX));
++#endif
++
++  // Locate Winload .text Range from Caller Return Address (x30 / LR)
++  mWinloadBase = 0;
++  mWinloadEnd  = 0;
++  if (!LocateWinloadFromReturnAddress (ReturnAddress)) {
+     goto exit;
+   }
+ 
+-  // Get Platform Shell Code
+-  GetPlatformShellCode (&ShellCode, &ShellCodeSize);
+-  if (ShellCode == NULL || ShellCodeSize == 0) {
+-    goto exit;
+-  }
++  // Show Winload .text Memory Range
++  DEBUG ((EFI_D_WARN, "[KEP] Winload .text Memory Range = 0x%p - 0x%p (LR=0x%p)\n", mWinloadBase, mWinloadEnd, ReturnAddress));
+ 
+   // Unprotect Winload .text Section
+   Status = SetWinloadProtection (FALSE);
+@@ -142,8 +115,60 @@ KepExitBootServicesHook (
+     goto exit;
+   }
+ 
+-  // Patch Transfer to Kernel
+-  PatchWinloadTransferToKernel (ShellCode, ShellCodeSize);
++  // Apply Platform Specific Patches to Winload (ACTLR_EL1 / AMCNTENSET0_EL0 + Cache Flush)
++  ApplyPlatformErrataPatches (mWinloadBase, mWinloadEnd);
++
++  // Get Platform Shell Code (SM8750 6+2 Oryon + GICD_IROUTER Pre-Mask v5 ShellCode from ErrataPatchesLib)
++  ShellCode     = NULL;
++  ShellCodeSize = 0;
++  GetPlatformShellCode (&ShellCode, &ShellCodeSize);
++  if (ShellCode != NULL && ShellCodeSize != 0) {
++#if defined (HAS_SM8750_ORYON_IRM_TOPOLOGY) && (HAS_SM8750_ORYON_IRM_TOPOLOGY == 1)
++    UINT64               PreDigest   = ComputeWinloadTextDigest (mWinloadBase, mWinloadEnd);
++    EFI_PHYSICAL_ADDRESS TextPageEnd = ALIGN_VALUE (mWinloadEnd, EFI_PAGE_SIZE);
++    BOOLEAN              UseTailSlack =
++      (TextPageEnd > mWinloadEnd) && ((TextPageEnd - mWinloadEnd) >= (ShellCodeSize + sizeof (UINT32)));
++#endif
++    // Patch Transfer to Kernel (.text tail-slack / Generic-ARM64 + Cache Flush)
++    PatchWinloadTransferToKernel (ShellCode, ShellCodeSize);
++
++#if defined (HAS_SM8750_ORYON_IRM_TOPOLOGY) && (HAS_SM8750_ORYON_IRM_TOPOLOGY == 1)
++    UINT64  PostDigest = ComputeWinloadTextDigest (mWinloadBase, mWinloadEnd);
++    BOOLEAN Patched    = (PostDigest != PreDigest);
++    if (Patched && UseTailSlack) {
++      Patched = (CompareMem ((CONST VOID *)(UINTN)mWinloadEnd, ShellCode, ShellCodeSize) == 0);
++    }
++
++    if (Patched) {
++      volatile NP05J_KEP5_MAILBOX *Mbx     = (volatile NP05J_KEP5_MAILBOX *)(UINTN)NP05J_KEP5_MBX_PA;
++      UINT32                       Magic   = NP05J_KEP5_MAGIC;
++      UINT32                       Version = NP05J_KEP5_VERSION;
++      UINT32                       Flags   = NP05J_KEP5_FLAG_GIC_PREMASK_ARMED |
++                                             NP05J_KEP5_FLAG_OSC_PARKING_ON    |
++                                             NP05J_KEP5_FLAG_GICD_QUIESCED;
++      UINT32                       ShellSz = (UINT32)ShellCodeSize;
++      UINT64                       WlBase  = (UINT64)mWinloadBase;
++      UINT32                       XorChk  = Magic ^ Version ^ Flags ^ ShellSz ^
++                                             (UINT32)WlBase ^ (UINT32)(WlBase >> 32) ^
++                                             NP05J_KEP5_XOR_SALT;
++
++      Mbx->Version     = Version;
++      Mbx->Flags       = Flags;
++      Mbx->ShellSz     = ShellSz;
++      Mbx->WinloadBase = WlBase;
++      Mbx->XorCheck    = XorChk;
++      Mbx->Reserved    = 0U;
++      MemoryFence ();
++      Mbx->Magic       = Magic;
++      MemoryFence ();
++      WriteBackDataCacheRange ((VOID *)(UINTN)NP05J_KEP5_MBX_PA, sizeof (NP05J_KEP5_MAILBOX));
++      DEBUG ((EFI_D_WARN, "[KEP5] Mailbox armed @ 0x%p (Flags=0x%x Sz=%u Base=0x%p Xor=0x%08x)\n",
++        (VOID *)(UINTN)NP05J_KEP5_MBX_PA, Flags, ShellSz, (VOID *)(UINTN)WlBase, XorChk));
++    } else {
++      DEBUG ((EFI_D_ERROR, "[KEP5] PatchWinloadTransferToKernel did not verify; mailbox remains zeroed!\n"));
++    }
++#endif
++  }
+ 
+   // Reprotect Winload .text Section
+   Status = SetWinloadProtection (TRUE);
+@@ -153,7 +178,7 @@ KepExitBootServicesHook (
+ 
+ exit:
+   // Call Original EBS
+-  return gBS->ExitBootServices (ImageHandle, MapKey);
++  return mOrigExitBootServices (ImageHandle, MapKey);
+ }
+ 
+ VOID
+@@ -162,13 +187,13 @@ ReadyToBootHandler (
+   IN EFI_EVENT  Event,
+   IN VOID      *Context)
+ {
+-  // Save Original gBS Functions
++  PERF_CALLBACK_BEGIN (&gEfiEventReadyToBootGuid);
++
++  // Save Original gBS->ExitBootServices (no gBS->AllocatePages hook)
+   mOrigExitBootServices = gBS->ExitBootServices;
+-  mOrigAllocatePages    = gBS->AllocatePages;
+ 
+-  // Hook into gBS
+-  gBS->AllocatePages    = KepAllocatePagesHook;
+-  gBS->ExitBootServices = KepExitBootServicesHook;
++  // Hook into gBS->ExitBootServices via LR-capturing ASM wrapper
++  gBS->ExitBootServices = ExitBootServicesWrapper;
+ 
+   // Calculate new CRC32
+   gBS->Hdr.CRC32 = 0;
+@@ -176,6 +201,8 @@ ReadyToBootHandler (
+ 
+   // Close Event
+   gBS->CloseEvent (Event);
++
++  PERF_CALLBACK_END (&gEfiEventReadyToBootGuid);
+ }
+ 
+ EFI_STATUS
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.h b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.h
+index 1abc705..cd5bf04 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.h
++++ b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.h
+@@ -14,11 +14,26 @@
+ //
+ // Save Limits
+ //
+-#define MAX_LOADER_RANGES 64
++#define MAX_WINLOAD_SEARCH_PAGES  2048U
+ 
+ //
+ // Functions
+ //
++EFI_STATUS
++EFIAPI
++ExitBootServicesWrapper (
++  IN EFI_HANDLE ImageHandle,
++  IN UINTN      MapKey
++  );
++
++EFI_STATUS
++EFIAPI
++KernelErrataPatcherExitBootServices (
++  IN EFI_HANDLE           ImageHandle,
++  IN UINTN                MapKey,
++  IN EFI_PHYSICAL_ADDRESS ReturnAddress
++  );
++
+ EFI_STATUS
+ LocateMemoryAttributeProtocol (VOID);
+ 
+@@ -28,6 +43,11 @@ IsWinloadMemory (
+   IN EFI_PHYSICAL_ADDRESS End
+   );
+ 
++BOOLEAN
++LocateWinloadFromReturnAddress (
++  IN EFI_PHYSICAL_ADDRESS ReturnAddress
++  );
++
+ EFI_STATUS
+ SetWinloadProtection (IN BOOLEAN Enable);
+ 
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.inf b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.inf
+index c9b0a13..6be6f38 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.inf
++++ b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/KernelErrataPatcherLib.inf
+@@ -19,6 +19,9 @@
+   MemoryAttribute.c
+   Winload.c
+ 
++[Sources.AARCH64]
++  BootServicesIntercepterHelper.S
++
+ [Packages]
+   MdePkg/MdePkg.dec
+   SiliciumPkg/SiliciumPkg.dec
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/MemoryAttribute.c b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/MemoryAttribute.c
+index 1d7404c..a9f3ac7 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/MemoryAttribute.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/MemoryAttribute.c
+@@ -16,7 +16,8 @@
+ //
+ // Global Variables
+ //
+-STATIC EFI_MEMORY_ATTRIBUTE_PROTOCOL *mMemoryAttributeProtocol;
++STATIC EFI_MEMORY_ATTRIBUTE_PROTOCOL *mMemoryAttributeProtocol = NULL;
++STATIC UINT64                         mWinloadOrigAttributes   = 0;
+ 
+ //
+ // Winload Memory
+@@ -27,22 +28,68 @@ extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
+ EFI_STATUS
+ SetWinloadProtection (IN BOOLEAN Enable)
+ {
++  EFI_STATUS           Status;
++  EFI_PHYSICAL_ADDRESS AlignedBase;
++  EFI_PHYSICAL_ADDRESS AlignedEnd;
++  UINTN                WinloadLength;
++
+   // Verify Memory Attribute Protocol
+   if (mMemoryAttributeProtocol == NULL) {
+     return EFI_SUCCESS;
+   }
+ 
+   // Verify Winload Memory Range
+-  if (mWinloadBase == 0 || mWinloadEnd == 0) {
++  if (mWinloadBase == 0 || mWinloadEnd <= mWinloadBase) {
+     return EFI_INVALID_PARAMETER;
+   }
+ 
+-  // Set Memory Length
+-  UINTN WinloadLength = ALIGN_VALUE ((mWinloadEnd - mWinloadBase), EFI_PAGE_SIZE);
++  // Compute Page-Aligned .text Range (includes tail slack page)
++  AlignedBase   = mWinloadBase & ~((EFI_PHYSICAL_ADDRESS)(EFI_PAGE_SIZE - 1ULL));
++  AlignedEnd    = ALIGN_VALUE (mWinloadEnd, EFI_PAGE_SIZE);
++  WinloadLength = (UINTN)(AlignedEnd - AlignedBase);
++
++  if (!Enable) {
++    mWinloadOrigAttributes = 0;
++    Status = mMemoryAttributeProtocol->GetMemoryAttributes (
++                                         mMemoryAttributeProtocol,
++                                         AlignedBase,
++                                         WinloadLength,
++                                         &mWinloadOrigAttributes
++                                         );
++    if (EFI_ERROR (Status)) {
++      // Fallback if pages have mixed attributes: unconditionally clear EFI_MEMORY_RO
++      mWinloadOrigAttributes = EFI_MEMORY_RO;
++      return mMemoryAttributeProtocol->ClearMemoryAttributes (
++                                         mMemoryAttributeProtocol,
++                                         AlignedBase,
++                                         WinloadLength,
++                                         EFI_MEMORY_RO
++                                         );
++    }
++
++    if ((mWinloadOrigAttributes & EFI_MEMORY_RO) != 0) {
++      return mMemoryAttributeProtocol->ClearMemoryAttributes (
++                                         mMemoryAttributeProtocol,
++                                         AlignedBase,
++                                         WinloadLength,
++                                         EFI_MEMORY_RO
++                                         );
++    }
+ 
+-  // Set / Clear Read-Only Memory Attribute
+-  return Enable ? mMemoryAttributeProtocol->SetMemoryAttributes   (mMemoryAttributeProtocol, mWinloadBase, WinloadLength, EFI_MEMORY_RO)
+-                : mMemoryAttributeProtocol->ClearMemoryAttributes (mMemoryAttributeProtocol, mWinloadBase, WinloadLength, EFI_MEMORY_RO);
++    return EFI_SUCCESS;
++  }
++
++  // Re-enable EFI_MEMORY_RO only if it was originally set
++  if ((mWinloadOrigAttributes & EFI_MEMORY_RO) != 0) {
++    return mMemoryAttributeProtocol->SetMemoryAttributes (
++                                       mMemoryAttributeProtocol,
++                                       AlignedBase,
++                                       WinloadLength,
++                                       EFI_MEMORY_RO
++                                       );
++  }
++
++  return EFI_SUCCESS;
+ }
+ 
+ EFI_STATUS
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/Winload.c b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/Winload.c
+index 9ba5d34..f0cf031 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/Winload.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/KernelErrataPatcherLib/Winload.c
+@@ -13,7 +13,9 @@
+ #include <Library/CacheMaintenanceLib.h>
+ #include <Library/AssemblyUtilsLib.h>
+ #include <Library/BaseLib.h>
++#include <Library/UefiBootServicesTableLib.h>
+ 
++#include "KernelErrataPatcherLib.h"
+ #include "Winload.h"
+ 
+ //
+@@ -38,9 +40,10 @@ GetTextMemory (
+       continue;
+     }
+ 
+-    // Save .text Memory Range
++    // Save .text Memory Range (use MAX of VirtualSize & SizeOfRawData so tail slack never overlaps active code)
++    UINT32 TextSpan = MAX (SectionHeader[i].Misc.VirtualSize, SectionHeader[i].SizeOfRawData);
+     mWinloadBase = Base + SectionHeader[i].VirtualAddress;
+-    mWinloadEnd  = mWinloadBase + SectionHeader[i].SizeOfRawData;
++    mWinloadEnd  = ALIGN_VALUE (mWinloadBase + TextSpan, ARM64_INSTRUCTION_LENGTH);
+ 
+     return EFI_SUCCESS;
+   }
+@@ -168,56 +171,330 @@ IsWinloadMemory (
+   return FALSE;
+ }
+ 
++BOOLEAN
++LocateWinloadFromReturnAddress (
++  IN EFI_PHYSICAL_ADDRESS ReturnAddress)
++{
++  EFI_PHYSICAL_ADDRESS Base;
++
++  if (ReturnAddress < EFI_PAGE_SIZE) {
++    return FALSE;
++  }
++
++  Base = ReturnAddress & ~((EFI_PHYSICAL_ADDRESS)(EFI_PAGE_SIZE - 1ULL));
++
++  // Walk backwards page-by-page (bounded) to locate the enclosing PE64 image header
++  for (UINTN Step = 0; Step < MAX_WINLOAD_SEARCH_PAGES; Step++) {
++    CONST EFI_IMAGE_DOS_HEADER *DosHeader = (CONST EFI_IMAGE_DOS_HEADER *)(UINTN)Base;
++
++    if (DosHeader->e_magic == EFI_IMAGE_DOS_SIGNATURE) {
++      UINT32 PeOff = (UINT32)DosHeader->e_lfanew;
++
++      // Require NT headers to stay within the validated header page (prevents wild pointer reads)
++      if ((PeOff >= sizeof (EFI_IMAGE_DOS_HEADER)) &&
++          (PeOff <= (EFI_PAGE_SIZE - sizeof (EFI_IMAGE_NT_HEADERS64))))
++      {
++        CONST EFI_IMAGE_NT_HEADERS64 *NtHeader = (CONST EFI_IMAGE_NT_HEADERS64 *)(UINTN)(Base + PeOff);
++
++        if ((NtHeader->Signature == EFI_IMAGE_NT_SIGNATURE) &&
++            (NtHeader->OptionalHeader.Magic == EFI_IMAGE_NT_OPTIONAL_HDR64_MAGIC))
++        {
++          UINT32 SizeOfImage = NtHeader->OptionalHeader.SizeOfImage;
++
++          if ((SizeOfImage >= EFI_PAGE_SIZE) &&
++              (SizeOfImage <= 0x04000000U) &&
++              (ReturnAddress >= Base) &&
++              (ReturnAddress < (Base + SizeOfImage)))
++          {
++            // Found enclosing PE64 caller image: verify it is winload.sys and extract .text range
++            return IsWinloadMemory (Base, Base + SizeOfImage);
++          }
++        }
++      }
++    }
++
++    if (Base < EFI_PAGE_SIZE) {
++      break;
++    }
++    Base -= EFI_PAGE_SIZE;
++  }
++
++  return FALSE;
++}
++
++STATIC
++VOID
++InjectShellCodeAndPatchCaller (
++  IN CONST CHAR8          *SemesterName,
++  IN EFI_PHYSICAL_ADDRESS  TransferToKernelAddr,
++  IN EFI_PHYSICAL_ADDRESS  CallerAddr,
++  IN UINT8                *ShellCode,
++  IN UINTN                 ShellCodeSize)
++{
++  EFI_PHYSICAL_ADDRESS TextPageEnd = ALIGN_VALUE (mWinloadEnd, EFI_PAGE_SIZE);
++  EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = 0;
++  UINTN                TotalInjectedSize       = ShellCodeSize + ARM64_INSTRUCTION_LENGTH;
++  BOOLEAN              NeedBranchTail          = TRUE;
++
++  // Show Detected Codebase Semester
++  DEBUG ((EFI_D_WARN, "[WINLOAD] Detected Codebase Semester = %a (Transfer=0x%p)\n", SemesterName, TransferToKernelAddr));
++
++  // 1. Prefer executable .text tail page slack (guaranteed mapped in winload's transition VA space)
++  if ((TextPageEnd > mWinloadEnd) && ((TextPageEnd - mWinloadEnd) >= TotalInjectedSize)) {
++    NewTransferToKernelAddr = mWinloadEnd;
++  } else {
++    // 2. Fallback: allocate an EfiLoaderCode page within ARM64 +/-128 MiB B/BL reach of CallerAddr & TransferToKernelAddr
++    EFI_PHYSICAL_ADDRESS MaxReach = CallerAddr + 0x07F00000ULL;
++    EFI_STATUS           AllocSt  = gBS->AllocatePages (
++                                           AllocateMaxAddress,
++                                           EfiLoaderCode,
++                                           EFI_SIZE_TO_PAGES (TotalInjectedSize),
++                                           &MaxReach
++                                           );
++    if (!EFI_ERROR (AllocSt)) {
++      INT64 D1 = (INT64)(MaxReach - CallerAddr);
++      INT64 D2 = (INT64)(TransferToKernelAddr - (MaxReach + ShellCodeSize));
++      if (D1 > -0x08000000LL && D1 < 0x08000000LL && D2 > -0x08000000LL && D2 < 0x08000000LL) {
++        NewTransferToKernelAddr = MaxReach;
++      } else {
++        gBS->FreePages (MaxReach, EFI_SIZE_TO_PAGES (TotalInjectedSize));
++      }
++    }
++    if (NewTransferToKernelAddr == 0) {
++      DEBUG ((EFI_D_ERROR, "[WINLOAD] Insufficient .text slack and cannot allocate near EfiLoaderCode page; aborting KEP inject!\n"));
++      return;
++    }
++  }
++
++  CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
++  if (NeedBranchTail) {
++    // Append unconditional `b TransferToKernelAddr`
++    EFI_PHYSICAL_ADDRESS JumpSite = NewTransferToKernelAddr + ShellCodeSize;
++    INT64                Delta    = (INT64)(TransferToKernelAddr - JumpSite);
++    ARM64_INSTRUCTION (JumpSite)  = 0x14000000U | ((UINT32)(Delta >> 2) & 0x03FFFFFFU);
++  }
++
++  // Patch caller `bl` instruction (clean 26-bit signed displacement for both forward and backward targets)
++  INT64 CallerDelta              = (INT64)(NewTransferToKernelAddr - CallerAddr);
++  ARM64_INSTRUCTION (CallerAddr) = 0x94000000U | ((UINT32)(CallerDelta >> 2) & 0x03FFFFFFU);
++
++  // Flush Cache
++  WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, TotalInjectedSize);
++  InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, TotalInjectedSize);
++  WriteBackInvalidateDataCacheRange ((VOID *)CallerAddr, ARM64_INSTRUCTION_LENGTH);
++  InvalidateInstructionCacheRange   ((VOID *)CallerAddr, ARM64_INSTRUCTION_LENGTH);
++
++  // Show Progress
++  DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code (%u B) at 0x%p\n", (UINT32)TotalInjectedSize, NewTransferToKernelAddr));
++  DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", CallerAddr));
++}
++
++STATIC
++BOOLEAN
++IsArm64BrInsn (
++  IN UINT32 W
++  )
++{
++  UINT32 Rn;
++
++  if ((W & 0xFFFFFC1FU) != 0xD61F0000U &&
++      (W & 0xFFFFF81FU) != 0xD61F081FU &&
++      (W & 0xFFFFF800U) != 0xD71F0800U)
++  {
++    return FALSE;
++  }
++
++  Rn = (W >> 5) & 0x1FU;
++  return (Rn != 16U && Rn != 17U && Rn != 30U && Rn != 31U);
++}
++
++STATIC
++BOOLEAN
++IsArm64FuncTerminator (
++  IN UINT32 W
++  )
++{
++  if (W == 0xD65F03C0U ||                  // ret
++      (W & 0xFFFFFBFFU) == 0xD65F0BFFU ||  // retaa / retab
++      W == 0xD69F03E0U ||                  // eret
++      (W & 0xFFFFFBFFU) == 0xD69F0BFFU ||  // eretaa / eretab
++      W == 0U ||                           // udf #0
++      (W & 0xFFE0001FU) == 0xD4200000U)    // brk #imm
++  {
++    return TRUE;
++  }
++
++  return ((W & 0xFFFFFC1FU) == 0xD61F0000U ||
++          (W & 0xFFFFF81FU) == 0xD61F081FU ||
++          (W & 0xFFFFF800U) == 0xD71F0800U);
++}
++
++STATIC
++BOOLEAN
++IsArm64StpFpLr (
++  IN UINT32 W
++  )
++{
++  return ((W & 0xFFC07FFFU) == 0xA9807BFDU) ||
++         ((W & 0xFFC07FFFU) == 0xA9007BFDU);
++}
++
++STATIC
++EFI_PHYSICAL_ADDRESS
++FindFirstBlCaller (
++  IN EFI_PHYSICAL_ADDRESS Target
++  )
++{
++  for (EFI_PHYSICAL_ADDRESS Current = mWinloadBase;
++       Current + ARM64_INSTRUCTION_LENGTH <= mWinloadEnd;
++       Current += ARM64_INSTRUCTION_LENGTH)
++  {
++    UINT32 ExpectedBl = 0x94000000U | ((UINT32)(((UINT64)(Target - Current)) >> 2) & 0x03FFFFFFU);
++    if (ARM64_INSTRUCTION (Current) == ExpectedBl) {
++      return Current;
++    }
++  }
++
++  return 0;
++}
++
++STATIC
++BOOLEAN
++FindEntryAndBlCaller (
++  IN  EFI_PHYSICAL_ADDRESS  Anchor,
++  IN  UINTN                 MaxBack,
++  OUT EFI_PHYSICAL_ADDRESS *EntryOut,
++  OUT EFI_PHYSICAL_ADDRESS *CallerOut
++  )
++{
++  for (UINTN Back = 0; Back <= MaxBack; Back += ARM64_INSTRUCTION_LENGTH) {
++    EFI_PHYSICAL_ADDRESS Entry;
++    EFI_PHYSICAL_ADDRESS Caller;
++
++    if (Anchor < mWinloadBase + Back) {
++      break;
++    }
++
++    Entry = Anchor - Back;
++    if (Back > 0) {
++      UINT32 W = ARM64_INSTRUCTION (Entry);
++      if (IsArm64FuncTerminator (W) || IsArm64StpFpLr (W)) {
++        break;
++      }
++    }
++
++    Caller = FindFirstBlCaller (Entry);
++    if (Caller != 0) {
++      *EntryOut  = Entry;
++      *CallerOut = Caller;
++      return TRUE;
++    }
++  }
++
++  return FALSE;
++}
++
+ VOID
+ PatchWinloadTransferToKernel (
+   IN UINT8 *ShellCode,
+   IN UINTN  ShellCodeSize)
+ {
++  UINT32               MovSpCount = 0;
++  EFI_PHYSICAL_ADDRESS FirstMovSp = 0;
++
+   // Verify Winload Memory Range
+-  if (mWinloadBase == 0 || mWinloadEnd == 0) {
++  if (mWinloadBase == 0 || mWinloadEnd <= mWinloadBase + 0x20) {
+     return;
+   }
+ 
+-  // Go thru each Codebase Semester
++  // 1. Try known Codebase Semesters across full .text
+   for (UINT8 i = 0; i < ARRAY_SIZE (CodebaseSemester); i++) {
+-    // Set TransferToKernel Function Locations
+-    EFI_PHYSICAL_ADDRESS TransferToKernelAddr    = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
+-    EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = TransferToKernelAddr - ShellCodeSize;
+-
+-    // Parse TransferToKernel Function
+-    for (EFI_PHYSICAL_ADDRESS Current = TransferToKernelAddr; Current < TransferToKernelAddr + (mWinloadEnd - TransferToKernelAddr); Current += ARM64_INSTRUCTION_LENGTH) {
+-      // Verify Branch Instruction
+-      if (ARM64_INSTRUCTION (Current) != ARM64_BRANCH_LOCATION_INSTRUCTION (Current, TransferToKernelAddr)) {
++    EFI_PHYSICAL_ADDRESS TransferToKernelAddr = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
++    if (TransferToKernelAddr >= mWinloadEnd) {
++      continue;
++    }
++
++    for (EFI_PHYSICAL_ADDRESS Current = mWinloadBase;
++         Current + ARM64_TOTAL_INSTRUCTION_LENGTH (2) <= mWinloadEnd;
++         Current += ARM64_INSTRUCTION_LENGTH)
++    {
++      UINT32 ExpectedBl = 0x94000000U | ((UINT32)(((UINT64)(TransferToKernelAddr - Current)) >> 2) & 0x03FFFFFFU);
++
++      if (ARM64_INSTRUCTION (Current) != ExpectedBl) {
+         continue;
+       }
+ 
+-      // Verify Next Instruction
+       if (ARM64_INSTRUCTION (Current + ARM64_TOTAL_INSTRUCTION_LENGTH (1)) != CodebaseSemester[i].TargetInstruction) {
+         continue;
+       }
+ 
+-      // Show Detected Codebase Semester
+-      DEBUG ((EFI_D_WARN, "[WINLOAD] Detected Codebase Semester = %a\n", CodebaseSemester[i].Name));
++      InjectShellCodeAndPatchCaller (CodebaseSemester[i].Name, TransferToKernelAddr, Current, ShellCode, ShellCodeSize);
++      return;
++    }
++  }
++
++  // 2. Full-.text generic detector: mov sp, xN (N != 29,31) followed within +4..+64 B by br/braa/brab
++  for (EFI_PHYSICAL_ADDRESS Probe = mWinloadBase;
++       Probe + ARM64_INSTRUCTION_LENGTH <= mWinloadEnd;
++       Probe += ARM64_INSTRUCTION_LENGTH)
++  {
++    UINT32 W = ARM64_INSTRUCTION (Probe);
++    UINT32 Rn;
+ 
+-      // Inject Shell Code
+-      CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
++    if ((W & 0xFFFFFC1FU) != 0x9100001FU) {
++      continue;
++    }
+ 
+-      // Patch Jump Instruction
+-      ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, NewTransferToKernelAddr);
++    Rn = (W >> 5) & 0x1FU;
++    if (Rn == 29U || Rn == 31U) {
++      continue;
++    }
+ 
+-      // Flush Cache
+-      WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+-      InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+-      WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
+-      InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
++    MovSpCount++;
++    if (FirstMovSp == 0) {
++      FirstMovSp = Probe;
++    }
+ 
+-      // Show Progress
+-      DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code at 0x%p\n",        NewTransferToKernelAddr));
+-      DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
+-      return;
++    for (UINTN Off = ARM64_INSTRUCTION_LENGTH;
++         Off <= 64 && (Probe + Off + ARM64_INSTRUCTION_LENGTH <= mWinloadEnd);
++         Off += ARM64_INSTRUCTION_LENGTH)
++    {
++      UINT32 Fw = ARM64_INSTRUCTION (Probe + Off);
++      if (IsArm64BrInsn (Fw)) {
++        EFI_PHYSICAL_ADDRESS Entry  = 0;
++        EFI_PHYSICAL_ADDRESS Caller = 0;
++        if (FindEntryAndBlCaller (Probe, 64, &Entry, &Caller)) {
++          InjectShellCodeAndPatchCaller ("Generic-ARM64", Entry, Caller, ShellCode, ShellCodeSize);
++          return;
++        }
++        break;
++      }
++      if (IsArm64FuncTerminator (Fw)) {
++        break;
++      }
++    }
++  }
++
++  // 3. Full-.text fallback: mov x0, x19..x28 immediately followed by br/braa/brab
++  for (EFI_PHYSICAL_ADDRESS Probe = mWinloadBase;
++       Probe + ARM64_TOTAL_INSTRUCTION_LENGTH (2) <= mWinloadEnd;
++       Probe += ARM64_INSTRUCTION_LENGTH)
++  {
++    UINT32 W0 = ARM64_INSTRUCTION (Probe);
++    UINT32 W1 = ARM64_INSTRUCTION (Probe + ARM64_INSTRUCTION_LENGTH);
++    UINT32 Rm = (W0 >> 16) & 0x1FU;
++
++    if ((W0 & 0xFFE0FFFFU) == 0xAA0003E0U && Rm >= 19U && Rm <= 28U && IsArm64BrInsn (W1)) {
++      EFI_PHYSICAL_ADDRESS Entry  = 0;
++      EFI_PHYSICAL_ADDRESS Caller = 0;
++      if (FindEntryAndBlCaller (Probe, 64, &Entry, &Caller)) {
++        InjectShellCodeAndPatchCaller ("Generic-ARM64-Br", Entry, Caller, ShellCode, ShellCodeSize);
++        return;
++      }
+     }
+   }
+ 
+-  // Show Failure
+-  DEBUG ((EFI_D_ERROR, "[WINLOAD] Failed to Detect Codebase Semester!\n"));
++  // Show Failure with compact telemetry
++  DEBUG ((EFI_D_ERROR, "[WINLOAD] Failed to Detect Codebase Semester! (movsp=%u first=+0x%x)\n",
++    MovSpCount, (FirstMovSp != 0) ? (UINT32)(FirstMovSp - mWinloadBase) : 0U));
+ }
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/MsBootOptionsLib/MsBootOptionsLib.c b/Silicon/Silicium/SiliciumPkg/Library/MsBootOptionsLib/MsBootOptionsLib.c
+index 61490ba..9ec3bb2 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/MsBootOptionsLib/MsBootOptionsLib.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/MsBootOptionsLib/MsBootOptionsLib.c
+@@ -245,7 +245,9 @@ MsBootOptionsLibRegisterDefaultBootOptions ()
+   // Register Default Boot Options
+   RegisterFvBootOption (&gMsBootPolicyFileGuid,              L"Internal Storage",  (UINTN)-1, LOAD_OPTION_ACTIVE, (UINT8 *)"SSD", sizeof ("SSD"));
+   RegisterFvBootOption (&gMsBootPolicyFileGuid,              L"USB Storage",       (UINTN)-1, LOAD_OPTION_ACTIVE, (UINT8 *)"USB", sizeof ("USB"));
++#if !defined(ENABLE_FFU) || (ENABLE_FFU != 0)
+   RegisterFvBootOption (FixedPcdGetPtr (PcdUfpLoaderFile),   L"FFU Mode",          (UINTN)-1, LOAD_OPTION_HIDDEN, NULL, 0);
++#endif
+   RegisterFvBootOption (FixedPcdGetPtr (PcdMassStorageFile), L"Mass Storage Mode", (UINTN)-1, LOAD_OPTION_HIDDEN, NULL, 0);
+ 
+   // Get Platform Boot Options
+diff --git a/Silicon/Silicium/SiliciumPkg/Library/SecureBootHandlerLib/SecureBootHandler.c b/Silicon/Silicium/SiliciumPkg/Library/SecureBootHandlerLib/SecureBootHandler.c
+index da47836..d605645 100644
+--- a/Silicon/Silicium/SiliciumPkg/Library/SecureBootHandlerLib/SecureBootHandler.c
++++ b/Silicon/Silicium/SiliciumPkg/Library/SecureBootHandlerLib/SecureBootHandler.c
+@@ -154,18 +154,43 @@ ManageSiPolicy (
+ 
+   // Check SiPolicy Hash
+   if (ReplaceSiPolicy (FileContent, FileContentSize, CustomFileContent, CustomFileContentSize)) {
+-    // Write new SiPolicy Data
+-    Status = FsVolume->Write (File, &CustomFileContentSize, CustomFileContent);
++    // Delete existing file (also closes handle per UEFI Spec) so we never append at EOF or leave trailing stale bytes
++    Status = File->Delete (File);
++    File   = NULL;
++    if (EFI_ERROR (Status)) {
++      DEBUG ((EFI_D_ERROR, "%a: Failed to Delete stale \"SiPolicy.p7b\"! Status = %r\n", __FUNCTION__, Status));
++      goto cleanup;
++    }
++
++    // Re-create clean zero-length "SiPolicy.p7b"
++    Status = FsVolume->Open (
++                         FsVolume,
++                         &File,
++                         EFI_SIPOLICY_FILE_PATH,
++                         EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE,
++                         0
++                         );
++    if (EFI_ERROR (Status) || File == NULL) {
++      DEBUG ((EFI_D_ERROR, "%a: Failed to Re-create \"SiPolicy.p7b\"! Status = %r\n", __FUNCTION__, Status));
++      goto cleanup;
++    }
++
++    // Write new SiPolicy Data from offset 0
++    Status = File->Write (File, &CustomFileContentSize, CustomFileContent);
+     if (EFI_ERROR (Status)) {
+       DEBUG ((EFI_D_ERROR, "%a: Failed to Write new SiPolicy Data! Status = %r\n", __FUNCTION__, Status));
+       goto cleanup;
+     }
+-  }
+ 
+-  // Close SiPolicy
+-  FsVolume->Close (File);
++    (VOID)File->Flush (File);
++  }
+ 
+ cleanup:
++  // Close SiPolicy if still open
++  if (File != NULL) {
++    File->Close (File);
++  }
++
+   // Free Custom SiPolicy Content Buffer
+   if (CustomFileContent != NULL) {
+     FreePool (CustomFileContent);
+diff --git a/Silicon/Silicium/SiliciumPkg/Sec/Sec.c b/Silicon/Silicium/SiliciumPkg/Sec/Sec.c
+index 8d586b3..c4d40ee 100644
+--- a/Silicon/Silicium/SiliciumPkg/Sec/Sec.c
++++ b/Silicon/Silicium/SiliciumPkg/Sec/Sec.c
+@@ -25,13 +25,26 @@ ClearFrameBuffer (VOID)
+ {
+   EFI_MEMORY_REGION_DESCRIPTOR FrameBufferRegion;
+ 
++  ZeroMem (&FrameBufferRegion, sizeof (FrameBufferRegion));
++
+   // Locate "Display Reserved" Memory Region
+   LocateMemoryRegionByName ("Display Reserved", &FrameBufferRegion);
+   LocateMemoryRegionByName ("Display_Reserved", &FrameBufferRegion);
+ 
+-  // Clear Memory Region
++  // Clear only active frame buffer scanlines plus the 8-byte trailing cursor state
+   if (FrameBufferRegion.Address != 0 && FrameBufferRegion.Length != 0) {
+-    ZeroMem ((VOID *)FrameBufferRegion.Address, FrameBufferRegion.Length);
++    UINTN ActiveBytes = (UINTN)FixedPcdGet32 (PcdFrameBufferWidth) *
++                        (UINTN)FixedPcdGet32 (PcdFrameBufferHeight) *
++                        ((UINTN)FixedPcdGet32 (PcdFrameBufferColorDepth) / 8U);
++    if (ActiveBytes == 0 || ActiveBytes > FrameBufferRegion.Length) {
++      ActiveBytes = FrameBufferRegion.Length;
++    }
++    ZeroMem ((VOID *)FrameBufferRegion.Address, ActiveBytes);
++    WriteBackInvalidateDataCacheRange ((VOID *)FrameBufferRegion.Address, ActiveBytes);
++    if (FrameBufferRegion.Length >= 8U) {
++      ZeroMem ((VOID *)(FrameBufferRegion.Address + FrameBufferRegion.Length - 8U), 8U);
++      WriteBackInvalidateDataCacheRange ((VOID *)(FrameBufferRegion.Address + FrameBufferRegion.Length - 8U), 8U);
++    }
+   }
+ }
+ 
+@@ -58,6 +71,8 @@ InitializeMemory (VOID)
+   EFI_MEMORY_REGION_DESCRIPTOR  UefiMemoryRegion;
+   EFI_HOB_HANDOFF_INFO_TABLE   *HobList;
+ 
++  ZeroMem (&UefiMemoryRegion, sizeof (UefiMemoryRegion));
++
+   // Locate "DXE Heap" Memory Region
+   LocateMemoryRegionByName ("DXE Heap", &UefiMemoryRegion);
+   LocateMemoryRegionByName ("DXE_Heap", &UefiMemoryRegion);
+@@ -104,9 +119,6 @@ SecMain (VOID)
+     return;
+   }
+ 
+-  // Print Firmware Version
+-  PrintFirmwareVersion ();
+-
+   // Initialize Debug Agent
+   InitializeDebugAgent (DEBUG_AGENT_INIT_POSTMEM_SEC, NULL, NULL);
+   SaveAndSetDebugTimerInterrupt (TRUE);
+@@ -117,6 +129,10 @@ SecMain (VOID)
+   if (EFI_ERROR (Status)) {
+     return;
+   }
++#ifndef MDEPKG_NDEBUG
++  // Print Firmware Version after Memory/MMU/Cache Init
++  PrintFirmwareVersion ();
++#endif
+ 
+   // Build CPU HOB
+   BuildCpuHob (ArmGetPhysicalAddressBits (), PcdGet8 (PcdPrePiCpuIoSize));
+diff --git a/Silicon/Silicium/SiliciumPkg/Sec/Sec.inf b/Silicon/Silicium/SiliciumPkg/Sec/Sec.inf
+index 79afd19..ddc7ee4 100644
+--- a/Silicon/Silicium/SiliciumPkg/Sec/Sec.inf
++++ b/Silicon/Silicium/SiliciumPkg/Sec/Sec.inf
+@@ -65,5 +65,8 @@
+ 
+   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer
+   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth
+ 
+   gEmbeddedTokenSpaceGuid.PcdPrePiCpuIoSize
+diff --git a/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec b/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
+index 465be4c..edc0379 100644
+--- a/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
++++ b/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
+@@ -27,6 +27,7 @@
+ [Protocols]
+   gKeypadDeviceProtocolGuid           = { 0xA412C1AC, 0x0295, 0x4AE3, { 0xB5, 0x9F, 0x52, 0x23, 0x1F, 0x26, 0x55, 0x4D } }
+   gEfiUsbMsdProtocolGuid              = { 0xC8591FAF, 0xDBCC, 0x479E, { 0x9E, 0xF2, 0xFD, 0x08, 0x5B, 0xC3, 0x7B, 0xC7 } }
++  gSiliciumFastbootProtocolGuid       = { 0x4E503035, 0x4A46, 0x4254, { 0x46, 0x41, 0x53, 0x54, 0x42, 0x4F, 0x4F, 0x54 } }
+ 
+ [PcdsFixedAtBuild]
+   #
+diff --git a/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc b/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc
+index 12becd6..940533d 100644
+--- a/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc
++++ b/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc
+@@ -208,7 +208,7 @@
+   SortLib|MdeModulePkg/Library/UefiSortLib/UefiSortLib.inf
+   UefiRuntimeLib|MdePkg/Library/UefiRuntimeLib/UefiRuntimeLib.inf
+   UefiDecompressLib|MdePkg/Library/BaseUefiDecompressLib/BaseUefiDecompressLib.inf
+-  HwResetSystemLib|ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.inf
++  HwResetSystemLib|SiliciumPkg/Library/ArmPsciHwResetSystemLib/ArmPsciHwResetSystemLib.inf
+   ResetSystemLib|ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.inf
+ 
+   #
+@@ -506,5 +506,7 @@
+   # UEFI Applications
+   #
+   MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
++!if $(ENABLE_FFU) == 1
+   SiliciumPkg/Applications/UFPLoader/UFPLoader.inf
++!endif
+   SiliciumPkg/Applications/MassStorage/MassStorage.inf

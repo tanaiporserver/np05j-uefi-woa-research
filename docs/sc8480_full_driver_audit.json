@@ -1,0 +1,5032 @@
+{
+  "total_driver_folders": 127,
+  "total_infs": 131,
+  "total_sys_binaries": 74,
+  "drivers_with_raw_smc": [
+    [
+      "QcTrEE8480",
+      "QcTrEE8480.sys",
+      3
+    ],
+    [
+      "qcpep.wd8480_Fixabsd_WHQL",
+      "qcpep8480.sys",
+      2
+    ],
+    [
+      "qcscm8480",
+      "qcscm8480.sys",
+      3
+    ]
+  ],
+  "drivers_with_raw_hvc": [],
+  "packages": [
+    {
+      "folder": "BIOS_Update",
+      "infs": [
+        {
+          "inf": "BIOS_eFuse_Payload.inf",
+          "class": "Firmware",
+          "provider": "HP Inc.",
+          "driver_ver": "02/27/2026,15.02.0.0",
+          "hwids": []
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "ETD44.2.2.1_WHQL",
+      "infs": [
+        {
+          "inf": "ETD.inf",
+          "class": "Mouse",
+          "provider": "ELAN",
+          "driver_ver": "12/10/2025, 44.2.2.1",
+          "hwids": [
+            "ACPI\\AUI0204",
+            "ACPI\\IBM0057",
+            "ACPI\\NCT1001",
+            "HID\\*ELAN0143&COL01",
+            "HID\\*ELAN0147&COL01",
+            "HID\\*ELAN014B&COL01",
+            "HID\\FUJ02E5&COL02",
+            "HID\\FUJ02E6&COL02",
+            "HID\\IRDEVICE&COL08",
+            "HID\\IRDEVICEV2&COL08",
+            "HID\\ITEIRDEVICE&COL05",
+            "HID\\TOS_BT_MOU_0004&0005",
+            "HID\\VEN_ELAN&DEV_0143&COL01",
+            "HID\\VEN_ELAN&DEV_0147&COL01",
+            "HID\\VEN_ELAN&DEV_014B&COL01",
+            "HID\\VEN_ELAN&DEV_0183&COL01",
+            "HID\\VEN_ELAN&DEV_0189&COL01",
+            "HID\\VID_0430&PID_0002&MI_00",
+            "HID\\VID_0430&PID_0002&MI_01",
+            "HID\\VID_0430&PID_0002&REV_0100&MI_00",
+            "HID\\VID_0430&PID_0002&REV_0100&MI_01",
+            "HID\\VID_0430&PID_0501",
+            "HID\\VID_0430&PID_0501&REV_5001",
+            "HID\\VID_0430&PID_0530",
+            "HID\\VID_0430&PID_0530&REV_5001",
+            "HID\\VID_044F&PID_B304&REV_0100&COL02",
+            "HID\\VID_044F&PID_E000",
+            "HID\\VID_046D&PID_C50E&REV_2500",
+            "HID\\VID_046D&PID_C50E&REV_2510",
+            "HID\\VID_046D&PID_C705&MI_00",
+            "HID\\VID_046E&PID_6782&MI_00",
+            "HID\\VID_046E&PID_6782&MI_01&COL01",
+            "HID\\VID_046E&PID_6782&MI_01&COL02",
+            "HID\\VID_046E&PID_6782&REV_2110&MI_00",
+            "HID\\VID_046E&PID_6782&REV_2110&MI_01&COL01",
+            "HID\\VID_046E&PID_6782&REV_2110&MI_01&COL02",
+            "HID\\VID_04B8&PID_030E&REV_0100&MI_*",
+            "HID\\VID_04F2&PID_0001&MI_01",
+            "HID\\VID_04F2&PID_0001&REV_0100&MI_00",
+            "HID\\VID_04F2&PID_0001&REV_0100&MI_01",
+            "HID\\VID_05E3&PID_FFE2&REV_0001&MI_*",
+            "HID\\VID_0609&PID_031D",
+            "HID\\VID_0609&PID_032D",
+            "HID\\VID_0A5C&PID_4503&REV_0100&COL01",
+            "HID\\VID_0A5C&PID_8103",
+            "HID\\VID_0A5C&PID_8126",
+            "HID\\VID_0A5C&PID_8127",
+            "HID\\VID_0A5C&PID_8140",
+            "HID\\VID_0A5C&PID_8145",
+            "HID\\VID_0A5C&PID_8146",
+            "HID\\VID_0A5C&PID_8151",
+            "HID\\VID_0A5C&PID_8152",
+            "HID\\VID_0A5C&PID_8154",
+            "HID\\VID_0A5C&PID_8155",
+            "HID\\VID_0A5C&PID_8156",
+            "HID\\VID_0A5C&PID_8158",
+            "HID\\VID_0A5C&PID_8159",
+            "HID\\VID_0A5C&PID_8160",
+            "HID\\VID_0A5C&PID_8162",
+            "HID\\VID_0A5C&PID_8167",
+            "HID\\VID_0A5C&PID_8168",
+            "HID\\VID_0A5C&PID_8169",
+            "HID\\VID_0A81&PID_0103&MI_01&COL02",
+            "HID\\VID_0A81&PID_0103&MI_01&COL03",
+            "HID\\VID_0A81&PID_0103&REV_0110&MI_*",
+            "HID\\VID_1CB6&PID_6680&MI_00&COL02",
+            "HID\\VID_1CB6&PID_6680&MI_01",
+            "HID\\VID_1CB6&PID_6680&REV_0100&MI_00&COL02",
+            "HID\\VID_1CB6&PID_6680&REV_0100&MI_01",
+            "HID\\VID_413C&PID_8152",
+            "HID\\VID_413C&PID_8154",
+            "HID\\VID_413C&PID_8156",
+            "HID\\VID_413C&PID_8157&REV_0100",
+            "HID\\VID_413C&PID_8158&REV_0100&COL01",
+            "HID\\VID_413C&PID_8162&COL01",
+            "HID\\VID_413C&PID_8162&REV_0100&COL01",
+            "HID\\WACOMVIRTUALHID&COL03",
+            "USB\\VID_0637&PID_0001*",
+            "USB\\VID_0A81&PID_0103&MI_00*",
+            "USB\\VID_0A81&PID_0103&MI_01*"
+          ]
+        },
+        {
+          "inf": "ETDHCF.inf",
+          "class": "HIDClass",
+          "provider": "ELAN HID Device",
+          "driver_ver": "12/10/2025, 44.2.2.1",
+          "hwids": [
+            "HID\\VEN_ELAN&DEV_0143&COL02",
+            "HID\\VEN_ELAN&DEV_0147&COL02",
+            "HID\\VEN_ELAN&DEV_014B&COL02",
+            "HID\\VEN_ELAN&DEV_0183&COL02",
+            "HID\\VEN_ELAN&DEV_0189&COL02"
+          ]
+        },
+        {
+          "inf": "ElanHidConsumerControlDriver.inf",
+          "class": "HIDClass",
+          "provider": "ELAN",
+          "driver_ver": "12/10/2025, 44.2.2.1",
+          "hwids": [
+            "HID\\VEN_ELAN&DEV_0143&COL05",
+            "HID\\VEN_ELAN&DEV_0147&COL05",
+            "HID\\VEN_ELAN&DEV_014B&COL05",
+            "HID\\VEN_ELAN&DEV_0183&COL05",
+            "HID\\VEN_ELAN&DEV_0189&COL05"
+          ]
+        },
+        {
+          "inf": "PTPFilter.inf",
+          "class": "HIDClass",
+          "provider": "ELAN",
+          "driver_ver": "12/10/2025, 44.2.2.1",
+          "hwids": [
+            "HID\\VEN_ELAN&DEV_0143&COL03",
+            "HID\\VEN_ELAN&DEV_0147&COL03",
+            "HID\\VEN_ELAN&DEV_014B&COL03",
+            "HID\\VEN_ELAN&DEV_0183&COL03",
+            "HID\\VEN_ELAN&DEV_0189&COL03"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "ETD.sys",
+          "size": 684104,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        },
+        {
+          "file": "ETDHCF.sys",
+          "size": 31304,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "ExCreateCallback"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "cesta"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        },
+        {
+          "file": "ElanHidConsumerControlDriver.sys",
+          "size": 42056,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        },
+        {
+          "file": "PTPFilter.sys",
+          "size": 87624,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 4,
+      "fw_files": []
+    },
+    {
+      "folder": "HP_OBU_Camera_MEP_Ext_3.0.7.0_WHQL",
+      "infs": [
+        {
+          "inf": "CameraExtMEP.inf",
+          "class": "Extension",
+          "provider": "Huaqin",
+          "driver_ver": "12/11/2025,3.0.7.0",
+          "hwids": [
+            "USB\\VID_04F2&PID_B809&MI_00",
+            "USB\\VID_04F2&PID_B873&MI_00",
+            "USB\\VID_30C9&PID_00D9&MI_00",
+            "USB\\VID_30C9&PID_00FB&MI_00"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "HalExtQCWdogTimer8480_WHQL",
+      "infs": [
+        {
+          "inf": "HalExtQCWdogTimer8480.inf",
+          "class": "Computer",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F04"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "MEP_Extension_QC8480_v3.0.7.0_WHQL",
+      "infs": [
+        {
+          "inf": "MicrosoftEffectPack_extension.inf",
+          "class": "Extension",
+          "provider": "Microsoft Corporation",
+          "driver_ver": "11/20/2025,3.0.7.0",
+          "hwids": [
+            "ACPI\\QCOMFFF0"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 9,
+      "fw_files": []
+    },
+    {
+      "folder": "MEP_QC8480_Audio_v3.0.7.0_WHQL",
+      "infs": [
+        {
+          "inf": "mep_audio_component.inf",
+          "class": "AudioProcessingObject",
+          "provider": "Microsoft Corporation",
+          "driver_ver": "11/20/2025,3.0.7.0",
+          "hwids": [
+            "SWC\\MEP_AUD&VEN_MSFT_VOICEFOCUS_V3"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "MEP_QC8480_Camera_v3.0.7.0_WHQL",
+      "infs": [
+        {
+          "inf": "mep_camera_component.inf",
+          "class": "SoftwareComponent",
+          "provider": "Microsoft Corporation",
+          "driver_ver": "11/20/2025,3.0.7.0",
+          "hwids": [
+            "SWC\\MEP_CAM&VEN_MSFT_DEV_0FF0"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "QCDiagBridge8480_WHQL",
+      "infs": [
+        {
+          "inf": "QCDiagBridge8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFC",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_AGN00000",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CDPS8180",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CLS07180",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CLS08180",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_IDP07180",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_IDPS7180",
+            "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_MTP08180"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QCDiagBridge8480.sys",
+          "size": 384696,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QCListenSM8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "QCListenSM8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,00685.13804.00010.00002",
+          "hwids": [
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F03103C",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_01",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_02",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_03",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_04",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_01",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_02",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_03",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_04",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_CDPS8480",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_CRD08480",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_QCB08480",
+            "SWC\\VEN_QCOM&DEV_QCLISTENSOUNDMODEL&PLAT_8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QCListenSM_swc8480_WHQL",
+      "infs": [
+        {
+          "inf": "QCListenSM_swc8480.inf",
+          "class": "SoftwareComponent",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "SWC\\VEN_QCOM&DEV_QCLISTENSOUNDMODEL&PLAT_8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "QCListenSM_swc_Ext8480_WHQL",
+      "infs": [
+        {
+          "inf": "QCListenSM_swc_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "SWC\\VEN_QCOM&DEV_QCLISTENSOUNDMODEL&PLAT_8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "en-US-Alexa.bin"
+      ]
+    },
+    {
+      "folder": "QcMptfDevice8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcMptfDevice8480.inf",
+          "class": "Thermal",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "09/03/2025,11.45.41.907",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0005",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CDPS8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0005",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_CRD08480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0005",
+            "ACPI\\VEN_QCOM&DEV_104B&SUBSYS_QCB08480&REV_0006"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "MptfBlob1.bin",
+        "MptfBlob2.bin",
+        "MptfBlob3.bin",
+        "MptfBlob4.bin"
+      ]
+    },
+    {
+      "folder": "QcPmicApps8480",
+      "infs": [
+        {
+          "inf": "qcpmicapps8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F2C",
+            "ACPI\\VEN_QCOM&DEV_0F2C"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcPmicApps8480.sys",
+          "size": 293920,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcPmicGlink8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpmicglink8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/09/2025,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM0F8E"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpmicglink8480.sys",
+          "size": 272688,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm",
+            "glink",
+            "pmicglink",
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcSkExt8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcSkExt8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FA5"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcSocPartition8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcSOCPartition8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFD"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcSOCPartition8480.sys",
+          "size": 436016,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcSocServiceKMDF8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcSocServiceKMDF8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM103B"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcSocServiceKMDF8480.sys",
+          "size": 211760,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "QcTftpKmdf8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcTftpKmdf8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFE"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcTftpKmdf8480.sys",
+          "size": 295216,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "mpss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcTrEE8480",
+      "infs": [
+        {
+          "inf": "QcTrEE8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/20/2026,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM103E"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcTrEE8480.sys",
+          "size": 542280,
+          "arch": "ARM64",
+          "smc_rvas": [
+            "0x001014",
+            "0x001050",
+            "0x0010a8"
+          ],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoConnectInterruptEx",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "cesta",
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcTreeExtOem8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcTreeExtOem8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/20/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcTreeExtQcom8480_hpkey_WHQL",
+      "infs": [
+        {
+          "inf": "QcTreeExtQcom8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/20/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_103E&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "hdcp1.mbn",
+        "hdcp2p2.mbn",
+        "hdcpsrm.mbn",
+        "pr_3_wp.mbn"
+      ]
+    },
+    {
+      "folder": "QcUrsExt_WHQL",
+      "infs": [
+        {
+          "inf": "qcursext.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOMFFE1"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcUsb4Bus8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcUsb4Bus8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0C6D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcUsb4Bus8480.sys",
+          "size": 356656,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcUsb4Filter8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcUsb4Filter8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/19/2025,00685.13804.00030.00000",
+          "hwids": [
+            "USB4\\QCOM0GD10001"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcUsb4Filter8480.sys",
+          "size": 696112,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [
+            "ACPI\\QCOM0C6D",
+            "ACPI\\QCOM0F8B",
+            "ACPI\\QCOM0F8C",
+            "ACPI\\QCOM0FED"
+          ],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcUsbCUcsi8480_FixPD_WHQL",
+      "infs": [
+        {
+          "inf": "qcusbcucsi8480.inf",
+          "class": "USBDevice",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/30/2026,5154.114.0.0",
+          "hwids": [
+            "ACPI\\QCOM0F9D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcusbcucsi8480.sys",
+          "size": 333592,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm",
+            "glymur",
+            "ucsi"
+          ],
+          "qcom_acpi_refs": [
+            "ACPI\\QCOM0C6D",
+            "ACPI\\QCOM0F8B",
+            "ACPI\\QCOM0F8C",
+            "ACPI\\QCOM0FED"
+          ],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "UCS0.bin"
+      ]
+    },
+    {
+      "folder": "QcUsbFnSsFilter8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcUsbFnSsFilter8480.inf",
+          "class": "USBDevice",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": []
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcUsbFnSsFilter8480.sys",
+          "size": 392496,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "QcXhciFilter8480_WHQL",
+      "infs": [
+        {
+          "inf": "QcXhciFilter8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/19/2025,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM0F9A",
+            "ACPI\\QCOM0FEE",
+            "ACPI\\QCOM0FEF"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QcXhciFilter8480.sys",
+          "size": 585008,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm",
+            "mpss"
+          ],
+          "qcom_acpi_refs": [
+            "ACPI\\QCOM0F8B",
+            "ACPI\\QCOM0F8C",
+            "ACPI\\QCOM0FED"
+          ],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "VoiceAssistantDriver8480_WHQL",
+      "infs": [
+        {
+          "inf": "VoiceAssistantDriver8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM104A"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 9,
+      "fw_files": []
+    },
+    {
+      "folder": "ppte.wd8480",
+      "infs": [
+        {
+          "inf": "ppte.wd8480.inf",
+          "class": "SoftwareComponent",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "01/23/2026,00685.13804.00100.00000",
+          "hwids": [
+            "ACPI\\QCOM1042"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "QSTFConfigFile.bin"
+      ]
+    },
+    {
+      "folder": "qSarMgr8480_WHQL",
+      "infs": [
+        {
+          "inf": "qSarMgr8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFF"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcAlwaysOnSensing",
+      "infs": [
+        {
+          "inf": "qcAlwaysOnSensing.inf",
+          "class": "Sensor",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "01/23/2026,00685.13804.00100.00000",
+          "hwids": [
+            "ACPI\\QCOM0FEC"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcDCF8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcDCF8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FF7"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcHumanPresenceSensor8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcHumanPresenceSensor8480.inf",
+          "class": "Sensor",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FF8"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcOobWindowsService8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcOobWindowsService8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1049"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcRng8480",
+      "infs": [
+        {
+          "inf": "qcRng8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/16/2026,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM0F85"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcRng8480.sys",
+          "size": 61504,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "RNGF.bin"
+      ]
+    },
+    {
+      "folder": "qcSSGServicesUMD8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcSSGServicesUMD8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1004"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcSenD8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcSenD8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1047"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcSensors8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcSensors8480.inf",
+          "class": "Sensor",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1006",
+            "ACPI\\QCOM1048"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcSensorsConfigCrd8480_nosensor_WHQL",
+      "infs": [
+        {
+          "inf": "qcSensorsConfigCrd8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies Inc",
+          "driver_ver": "01/08/2026,5132.1216.0.0",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0693&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0694&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_CRD08480",
+            "ADSP\\READONLY\\IMX688_2.PB",
+            "ADSP\\READONLY\\OV08X_2.PB",
+            "ADSP\\READONLY\\OV08X_3.PB"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcSubsysThermalMgr8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcSubsysThermalMgr8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1005",
+            "ACPI\\QCOMFFDF"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcSubsysThermalMgr8480.sys",
+          "size": 314160,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qc_cpu_audio_processing_ext_ep8480_WHQL",
+      "infs": [
+        {
+          "inf": "qc_cpu_audio_processing_ext_ep8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1044"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcabd8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcabd8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1045"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcabd8480.sys",
+          "size": 53040,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcacsp_crd8480_fixvoice_WHQL",
+      "infs": [
+        {
+          "inf": "qcacsp_crd8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "02/05/2025,1.0.4466.1810",
+          "hwids": [
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F46103C&REV_01",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F46103C&REV_02",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F46103C&REV_03",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F46103C&REV_04",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F47103C&REV_01",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F47103C&REV_02",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F47103C&REV_03",
+            "ADSP\\VEN_QCOM&DEV_0F22&SUBSYS_8F47103C&REV_04"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "ADCMResources.bin",
+        "acdb_cal1.acdb",
+        "acdb_cal2.acdb",
+        "acdb_cal3.acdb",
+        "acdb_cal4.acdb"
+      ]
+    },
+    {
+      "folder": "qcadc8480",
+      "infs": [
+        {
+          "inf": "qcadc8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/22/2026,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\QCOM0F11"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcadc8480.sys",
+          "size": 312392,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "ADC1.bin"
+      ]
+    },
+    {
+      "folder": "qcadc_ext8480",
+      "infs": [
+        {
+          "inf": "qcadc_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/22/2026,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\QCOM0F11"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "ADC1.bin"
+      ]
+    },
+    {
+      "folder": "qcadcm8480_NoSound_WHQL",
+      "infs": [
+        {
+          "inf": "qcadcm8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/09/2026,5133.748.0.0",
+          "hwids": [
+            "ADCM\\MEMORYINFORMATION",
+            "ADCM\\SMMU",
+            "ADCM\\SPKRPROTVIINFO",
+            "ADSP\\QCOM0F22"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcadcm8480.sys",
+          "size": 835448,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:portcls.sys",
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".acdb"
+          ],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "cesta",
+            "glink",
+            "iommu",
+            "lpass",
+            "mpss",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcadsprpc8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcadsprpc8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F5C"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcadsprpc8480.sys",
+          "size": 615216,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "glink",
+            "lpass",
+            "mpss",
+            "pdc",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 3,
+      "fw_files": []
+    },
+    {
+      "folder": "qcadsprpcd8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcadsprpcd8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F82"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcadsprpcd8480.sys",
+          "size": 128816,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcadx8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcadx8480.inf",
+          "class": "MEDIA",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/07/2026,5131.74.0.0",
+          "hwids": [
+            "ADCM\\QCOM0FF4"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcadx8480.sys",
+          "size": 131160,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "glymur"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcadx_ext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcadx_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/07/2026,5131.74.0.0",
+          "hwids": [
+            "ADCM\\QCOM0FF4"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcascd8480_headsemic_WHQL",
+      "infs": [
+        {
+          "inf": "qcascd8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "01/21/2026,5145.1342.0.0",
+          "hwids": [
+            "ADCM\\QCOM0FF6"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QCASCD8480.sys",
+          "size": 517800,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "lpass"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcascd_ext_crd8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "qcascd_ext_crd8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,00685.13804.00040.00001",
+          "hwids": [
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F03103C",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F46103C&REV_01",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F46103C&REV_02",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F46103C&REV_03",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F46103C&REV_04",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F47103C&REV_01",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F47103C&REV_02",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F47103C&REV_03",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_8F47103C&REV_04",
+            "ADCM\\VEN_QCOM&DEV_0FF6&SUBSYS_CRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "ASCDResources.bin"
+      ]
+    },
+    {
+      "folder": "qcasd8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "qcasd8480.inf",
+          "class": "MEDIA",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,5118.125.0.0",
+          "hwids": [
+            "AUCD\\QCOM0FCD"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcasd8480.sys",
+          "size": 767904,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "cesta"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcasd_CRD_HWoffload_WHQL",
+      "infs": [
+        {
+          "inf": "qcasd_CRD_Extension8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/27/2026,00685.13804.00020.00010",
+          "hwids": [
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F03103C",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_01",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_02",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_03",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F46103C&REV_04",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_01",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_02",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_03",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_8F47103C&REV_04",
+            "AUCD\\VEN_QCOM&DEV_0FCD&SUBSYS_CRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcasd_apo8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "qcasd_apo8480.inf",
+          "class": "AudioProcessingObject",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,5118.125.0.0",
+          "hwids": [
+            "SWC\\VEN_QCOM&DEV_ASDAPO_8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcaucd8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcaucd8480.inf",
+          "class": "Media",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ADCM\\QCOM0FB7",
+            "AUCD\\BUSINFO",
+            "AUCD\\PARAMETERS"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcaucd8480.sys",
+          "size": 802608,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "lpass",
+            "wsa884"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcaucd_ext_crd8480_4500R_WHQL",
+      "infs": [
+        {
+          "inf": "qcaucd_ext_crd8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,00685.13804.00010.00001",
+          "hwids": [
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F03103C",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F46103C&REV_01",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F46103C&REV_02",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F46103C&REV_03",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F46103C&REV_04",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F47103C&REV_01",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F47103C&REV_02",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F47103C&REV_03",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_8F47103C&REV_04",
+            "ADCM\\VEN_QCOM&DEV_0FB7&SUBSYS_CRD08480",
+            "AUCD\\ASLRESOURCEFILE",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS\\SLAVEINFO",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS\\SLAVEINFO\\1",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS\\SLAVEINFO\\1\\DEVICEINFO",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS\\SLAVEINFO\\2",
+            "AUCD\\CODECINITIALIZATIONPARAMETERS\\SLAVEINFO\\2\\DEVICEINFO",
+            "AUCD\\GPIO",
+            "AUCD\\GPIO\\1",
+            "AUCD\\GPIO\\2",
+            "AUCD\\INTERRUPTINFO",
+            "AUCD\\INTERRUPTINFO\\1",
+            "AUCD\\INTERRUPTINFO\\2",
+            "AUCD\\INTERRUPTINFO\\3"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "ACDResources.bin"
+      ]
+    },
+    {
+      "folder": "qcaxu8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "qcaxu8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/26/2025,5118.129.0.0",
+          "hwids": [
+            "ROOT\\SDCAVCODEC",
+            "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_0711&TYPE_04&VER_01&ADR_01&LID_00&UID_00&SUBSYS",
+            "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_0714&TYPE_02&VER_01&ADR_02&LID_00&UID_00&SUBSYS",
+            "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_1316&TYPE_01&VER_01&ADR_04&LID_00&UID_00&SUBSYS"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcaxu8480.sys",
+          "size": 318048,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcbattminiclass8480",
+      "infs": [
+        {
+          "inf": "qcbattminiclass8480.inf",
+          "class": "Battery",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F2A"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcbattminiclass8480.sys",
+          "size": 231400,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:battc.sys",
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcbcryptcipherkm8480",
+      "infs": [
+        {
+          "inf": "qcbcryptcipherkm8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/16/2026,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM1032"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcbcryptcipherkm8480.sys",
+          "size": 362560,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxPowerControl",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "CRMD.bin"
+      ]
+    },
+    {
+      "folder": "qcbluetooth8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcbluetooth8480.inf",
+          "class": "Bluetooth",
+          "provider": "Qualcomm Atheros Communications Inc.",
+          "driver_ver": "12/15/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcbluetooth8480.sys",
+          "size": 681776,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".bin",
+            "clnbtfw10.tlv",
+            "clnbtfw20.tlv",
+            "clnbtnv10.bin",
+            "clnbtnv20.bin",
+            "crbtfw10.tlv",
+            "crbtfw11.tlv",
+            "crbtfw20.tlv",
+            "crbtfw21.tlv",
+            "crbtfw30.tlv",
+            "crbtfw32.tlv",
+            "crbtnv10.bin",
+            "crbtnv11.bin",
+            "crbtnv20.bin",
+            "crbtnv21.bin",
+            "crbtnv30.bin",
+            "crbtnv32.bin",
+            "crnv11.bin",
+            "crnv20.bin",
+            "crnv21.bin",
+            "crnv30.bin",
+            "crnv32.bin",
+            "hmtbtfw10.tlv",
+            "hmtbtfw20.tlv",
+            "hmtnv10.bin"
+          ],
+          "soc_keywords": [
+            "_dsm",
+            "cesta",
+            "glink",
+            "hmt",
+            "lpass",
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "BSRC_BT.bin",
+        "clnbtfw10.tlv",
+        "clnbtnv10.bin",
+        "hmtbtfw20.tlv",
+        "hmtnv20.bin"
+      ]
+    },
+    {
+      "folder": "qcbluetooth_nvm_ext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcbluetooth_nvm_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Atheros Communications Inc.",
+          "driver_ver": "12/15/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CLS08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_MTP08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_QRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcbluetooth_swiftpair_ext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcbluetooth_swiftpair_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Atheros Communications Inc.",
+          "driver_ver": "12/15/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CLS08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_MTP08480",
+            "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_QRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcbtacx_transportdriver8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcbtacx_transportdriver8480.inf",
+          "class": "Bluetooth",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FEA"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcbtacx_transportdriver8480.sys",
+          "size": 71472,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcbtaddvscregistry8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcbtaddvscregistry8480.inf",
+          "class": "Bluetooth",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/15/2025,00685.13804.00030.00000",
+          "hwids": []
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qccdi8480_WHQL",
+      "infs": [
+        {
+          "inf": "qccdi8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F2F"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qccdi8480.sys",
+          "size": 419624,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem",
+            "subsystemid"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcconnectionsecurity8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcconnectionsecurity8480.inf",
+          "class": "System",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FA1"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcdiagcsi8480",
+      "infs": [
+        {
+          "inf": "qcdiagcsi8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F12"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcdiagcsi8480.sys",
+          "size": 90984,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcdiagrouter8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcdiagrouter8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F13"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcdiagrouter8480.sys",
+          "size": 235184,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcdpps8480",
+      "infs": [
+        {
+          "inf": "qcdpps8480.inf",
+          "class": "SoftwareComponent",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "01/24/2026,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F36",
+            "ACPI\\VEN_QCOM&DEV_0FF5",
+            "SWC\\VEN_QCOM&DEV_0F36&SWC_QCDPPS8480",
+            "SWC\\VEN_QCOM&DEV_0FF5&SWC_QCDPPS8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcdx8480",
+      "infs": [
+        {
+          "inf": "qcdx8480.inf",
+          "class": "Display",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "01/27/2026,32.0.146.0",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F36",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0005",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0027",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0087",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0088",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_0089",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A0",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A3",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A4",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A5",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A7",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00A8",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00AA",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00AB",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00C1",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00C2",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00C4",
+            "ACPI\\VEN_QCOM&DEV_0F36&REV_00C5",
+            "ACPI\\VEN_QCOM&DEV_0FF5",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_0033",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_004A",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_004B",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_004C",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_004D",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_004F",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_0051",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_0095",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_0096",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_0098",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_009C",
+            "ACPI\\VEN_QCOM&DEV_0FF5&REV_009D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcdxkm8480.sys",
+          "size": 6128200,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxPowerOnCrashdumpDevice",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterCrashdumpDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            "\\Data\\Test\\bin\\sampleap.mbn",
+            "\\data\\users\\public\\documents\\QdssTrace.bin",
+            "qcav1e8380.mbn",
+            "qcav1e8480.mbn",
+            "qcdxkmsuc7180.mbn",
+            "qcdxkmsuc7280.mbn",
+            "qcdxkmsuc8180.mbn",
+            "qcdxkmsuc8280.mbn",
+            "qcdxkmsuc8380.mbn",
+            "qcdxkmsuc8480.mbn",
+            "qcdxkmsuc850.mbn",
+            "qcdxkmsucpurwa.mbn",
+            "qcvss7180.mbn",
+            "qcvss7280.mbn",
+            "qcvss8180.mbn",
+            "qcvss8280.mbn",
+            "qcvss8380.mbn",
+            "qcvss8380_pa.mbn",
+            "qcvss8480.mbn",
+            "qcvss850.mbn",
+            "sampleap.mbn"
+          ],
+          "soc_keywords": [
+            "_dsm",
+            "adreno8",
+            "cdsp",
+            "cesta",
+            "chipid",
+            "glink",
+            "glymur",
+            "hamoa",
+            "iommu",
+            "lpass",
+            "mahua",
+            "pdc",
+            "purwa",
+            "rpmh",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 39,
+      "fw_files": [
+        "qcav1e8480.mbn",
+        "qcdxkmbase8480.bin",
+        "qcdxkmbase8480_135.bin",
+        "qcdxkmbase8480_170.bin",
+        "qcdxkmbase8480_185.bin",
+        "qcdxkmbase8480_200.bin",
+        "qcdxkmbase8480_ma.bin",
+        "qcdxkmbase8480_ma_091.bin",
+        "qcdxkmbase8480_ma_096.bin",
+        "qcdxkmbase8480_ma_107.bin",
+        "qcdxkmbase8480_ma_118.bin",
+        "qcdxkmbase8480_ma_135.bin",
+        "qcdxkmbase8480_ma_170.bin",
+        "qcdxkmbase8480_ma_185.bin",
+        "qcdxkmbase8480_ma_200.bin",
+        "qcdxkmsuc8480.mbn",
+        "qcvss8480.mbn"
+      ]
+    },
+    {
+      "folder": "qcdxext_crd8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcdxext_crd8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "02/03/2026,32.0.146.1",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_8F03103C",
+            "ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_8F46103C",
+            "ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_8F47103C",
+            "ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FF5&SUBSYS_8F03103C",
+            "ACPI\\VEN_QCOM&DEV_0FF5&SUBSYS_8F46103C",
+            "ACPI\\VEN_QCOM&DEV_0FF5&SUBSYS_8F47103C",
+            "ACPI\\VEN_QCOM&DEV_0FF5&SUBSYS_CRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "qcdxkmext8480_CRD.bin"
+      ]
+    },
+    {
+      "folder": "qcdxext_qcdpps8480",
+      "infs": [
+        {
+          "inf": "qcdxext_qcdpps8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "01/24/2026,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F36",
+            "ACPI\\VEN_QCOM&DEV_0FF5",
+            "SWC\\VEN_QCOM&DEV_0F36&SWC_QCDPPS8480",
+            "SWC\\VEN_QCOM&DEV_0FF5&SWC_QCDPPS8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qceva8480",
+      "infs": [
+        {
+          "inf": "qceva8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/23/2026,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM0FD7"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qceva8480.sys",
+          "size": 229952,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxPowerControl",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxSetComponentLatency",
+            "PoFxSetComponentResidency",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            "evass.mbn"
+          ],
+          "soc_keywords": [
+            "chipid",
+            "iommu",
+            "rpmh",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "evass.mbn"
+      ]
+    },
+    {
+      "folder": "qceva_ext8480",
+      "infs": [
+        {
+          "inf": "qceva_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm",
+          "driver_ver": "01/23/2026,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_CDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_MTP08480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FD7&SUBSYS_QRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "EVMD.bin",
+        "EVPF.bin"
+      ]
+    },
+    {
+      "folder": "qcfgbcl8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcfgbcl8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F77",
+            "ACPI\\VEN_QCOM&DEV_0F77"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "Qcfgbcl8480.sys",
+          "size": 215856,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcfgbclext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcfgbclext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F77&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0F77&SUBSYS_IDP08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcflunceai_apo_effectpack8480_4500_WHQL",
+      "infs": [
+        {
+          "inf": "qcfluenceai_apo_effectpack8480.inf",
+          "class": "AudioProcessingObject",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "SWC\\VEN_QCOM&DEV_FLUENCEAPO_8480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 3,
+      "fw_files": []
+    },
+    {
+      "folder": "qcglink8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcglink8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F84"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcglink8480.sys",
+          "size": 181040,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:portcls.sys",
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "cdsp",
+            "glink",
+            "ipcc",
+            "lpass",
+            "mpss",
+            "smem",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcgpi8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcgpi8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/18/2025,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\QCOM0F88"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcgpi8480.sys",
+          "size": 84272,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcgpio8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcgpio8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F0C"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcgpio.sys",
+          "size": 81200,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qchwnled8480_WHQL",
+      "infs": [
+        {
+          "inf": "qchwnled8480.inf",
+          "class": "HIDClass",
+          "provider": "Qualcomm Technologies Inc",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F68"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qchwnled8480.sys",
+          "size": 178480,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qci2c8480_WHQL",
+      "infs": [
+        {
+          "inf": "qci2c8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/08/2025,00685.13804.00020.00000",
+          "hwids": [
+            "ACPI\\QCOM0F10"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qci2c8480.sys",
+          "size": 98096,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcice8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcice8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM103D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcice8480.sys",
+          "size": 292656,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qciommu8480_WHQL",
+      "infs": [
+        {
+          "inf": "qciommu8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FF9"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qciommu8480.sys",
+          "size": 668976,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "iommu",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qciommuext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qciommuext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FF9"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcipcc8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcipcc8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1046"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcipcc8480.sys",
+          "size": 55600,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm",
+            "ipcc"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcipcrouter8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcipcrouter8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F0D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcipcrouter8480.sys",
+          "size": 97584,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "glink"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qckmbam8480_WHQL",
+      "infs": [
+        {
+          "inf": "qckmbam8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F0A"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qckmbam8480.sys",
+          "size": 54064,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcnspmcdm8480",
+      "infs": [
+        {
+          "inf": "qcnspmcdm8480.inf",
+          "class": "ComputeAccelerator",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/27/2026,30.0.220.11010",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FF0",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0030",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0033",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0048",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0049",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004A",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004B",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004C",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004D",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004E",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_004F",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0050",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0051",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0052",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0053",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0054",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0056",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0057",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0058",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0059",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_005A",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_005C",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0061",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0080",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0085",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0086",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0087",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0088",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0089",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_008A",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_008E",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0090",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0093",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0094",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0095",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0096",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_0098",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_009C",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_009D",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B0",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B1",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B2",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B3",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B4",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B5",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B6",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B7",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00B9",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C0",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C1",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C2",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C4",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C5",
+            "ACPI\\VEN_QCOM&DEV_0FF0&REV_00C6"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcnspmcdm8480.sys",
+          "size": 1209408,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            "X.00.elf"
+          ],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "cesta",
+            "glink",
+            "iommu",
+            "lpass",
+            "mpss",
+            "pdc",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [
+            "ACPI\\QCOM065C"
+          ],
+          "error": null
+        }
+      ],
+      "dll_count": 6,
+      "fw_files": [
+        "cdsp_dtbs.elf",
+        "qccdsp8480.mbn"
+      ]
+    },
+    {
+      "folder": "qcpdsr8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpdsr8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFA"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpdsr8480.sys",
+          "size": 306472,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpep.wd8480_Fixabsd_WHQL",
+      "infs": [
+        {
+          "inf": "qcpep.wd8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "02/03/2026,5158.919.0.0",
+          "hwids": [
+            "ACPI\\QCOM0F17",
+            "ACPI\\QCOM0F37",
+            "ACPI\\QCOM0F38",
+            "ACPI\\QCOM0F39",
+            "ACPI\\QCOM0F3A",
+            "ACPI\\QCOM0F3B",
+            "ACPI\\QCOM0F3C",
+            "ACPI\\QCOM0F3D",
+            "ACPI\\QCOM0F3E",
+            "ACPI\\QCOM0F3F",
+            "ACPI\\QCOM0F40",
+            "ACPI\\QCOM0F41",
+            "ACPI\\QCOM0F42",
+            "ACPI\\QCOM0F43",
+            "ACPI\\QCOM0F44",
+            "ACPI\\QCOM0F45",
+            "ACPI\\QCOM0F46",
+            "ACPI\\QCOM0F47",
+            "ACPI\\QCOM0F48",
+            "ACPI\\QCOM0F49",
+            "ACPI\\QCOM0F4A",
+            "ACPI\\QCOM0F4B",
+            "ACPI\\QCOM0F4C",
+            "ACPI\\QCOM0F4D",
+            "ACPI\\QCOM0F4E",
+            "ACPI\\QCOM0F4F",
+            "ACPI\\QCOM0F50",
+            "ACPI\\QCOM0F51",
+            "ACPI\\QCOM0F52",
+            "ACPI\\QCOM0F53",
+            "ACPI\\QCOM0F54",
+            "ACPI\\QCOM0F55",
+            "ACPI\\QCOM0F58",
+            "ACPI\\QCOM0F59",
+            "ACPI\\QCOM0F5A",
+            "ACPI\\QCOM0F5E",
+            "ACPI\\QCOM0F5F",
+            "ACPI\\QCOM0F60",
+            "ACPI\\QCOM0F61",
+            "ACPI\\QCOM0F62",
+            "ACPI\\QCOM0F63",
+            "ACPI\\QCOM0F64",
+            "ACPI\\QCOM0F65",
+            "ACPI\\QCOM0F90",
+            "ACPI\\QCOM0F91",
+            "ACPI\\QCOM0FA7",
+            "ACPI\\QCOM0FA8",
+            "ACPI\\QCOM0FA9",
+            "ACPI\\QCOM0FAA",
+            "ACPI\\QCOM0FAB",
+            "ACPI\\QCOM0FAC",
+            "ACPI\\QCOM0FAD",
+            "ACPI\\QCOM0FAE",
+            "ACPI\\QCOM0FAF",
+            "ACPI\\QCOM0FB0",
+            "ACPI\\QCOM0FB1",
+            "ACPI\\QCOM0FB2",
+            "ACPI\\QCOM0FB3",
+            "ACPI\\QCOM0FB4",
+            "ACPI\\QCOM0FB5",
+            "ACPI\\QCOM0FB9",
+            "ACPI\\QCOM0FBB",
+            "ACPI\\QCOM0FD8",
+            "ACPI\\QCOM0FD9",
+            "ACPI\\QCOM0FDD",
+            "ACPI\\QCOM0FDD&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\QCOM0FDD&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\QCOM0FDE",
+            "ACPI\\QCOM0FDF",
+            "ACPI\\QCOM0FE1",
+            "ACPI\\QCOM0FE2",
+            "ACPI\\QCOM0FE3",
+            "ACPI\\QCOM0FE4",
+            "ACPI\\QCOM0FE5",
+            "ACPI\\QCOM0FE6",
+            "ACPI\\QCOM0FE7",
+            "ACPI\\QCOM0FE8",
+            "ACPI\\QCOM1008",
+            "ACPI\\QCOM1009",
+            "ACPI\\QCOM100A",
+            "ACPI\\QCOM100B",
+            "ACPI\\QCOM100C",
+            "ACPI\\QCOM100D",
+            "ACPI\\QCOM100E",
+            "ACPI\\QCOM100F",
+            "ACPI\\QCOM1010",
+            "ACPI\\QCOM1011",
+            "ACPI\\QCOM1012",
+            "ACPI\\QCOM1013",
+            "ACPI\\QCOM1014",
+            "ACPI\\QCOM1015",
+            "ACPI\\QCOM1016",
+            "ACPI\\QCOM1017",
+            "ACPI\\QCOM1018",
+            "ACPI\\QCOM1019",
+            "ACPI\\QCOM101A",
+            "ACPI\\QCOM101B",
+            "ACPI\\QCOM101C",
+            "ACPI\\QCOM101D",
+            "ACPI\\QCOM101E",
+            "ACPI\\QCOM101F",
+            "ACPI\\QCOM1020",
+            "ACPI\\QCOM1021",
+            "ACPI\\QCOM1022",
+            "ACPI\\QCOM1023",
+            "ACPI\\QCOM1024",
+            "ACPI\\QCOM1025",
+            "ACPI\\QCOM1026",
+            "ACPI\\QCOM1027",
+            "ACPI\\QCOM1028",
+            "ACPI\\QCOM1029",
+            "ACPI\\QCOM102A",
+            "ACPI\\QCOM102B",
+            "ACPI\\QCOM102C",
+            "ACPI\\QCOM102D",
+            "ACPI\\QCOM102E",
+            "ACPI\\QCOM102F",
+            "ACPI\\QCOM1030",
+            "ACPI\\QCOM1031",
+            "ACPI\\QCOM1033",
+            "ACPI\\QCOM1038",
+            "ACPI\\QCOM1039",
+            "ACPI\\QCOM103A",
+            "ACPI\\QCOM103F",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0005",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0008",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0009",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_000A",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_000B",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_000C",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_000D",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0015",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0016",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0017",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0018",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0019",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001A",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001B",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001C",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001D",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001E",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_001F",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0020",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0025",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0026",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0027",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0030",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0033",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0042",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0048",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0049",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004A",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004B",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004C",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004D",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004E",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_004F",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0050",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0051",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0052",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0053",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0054",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0056",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0057",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0058",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0059",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_005A",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0060",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0061",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_007E",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_007F",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0080",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0085",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0086",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0087",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0088",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0089",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_008A",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_008E",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0090",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0093",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0094",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0095",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0096",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_0098",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_009C",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_009D",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A0",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A3",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A4",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A5",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A7",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A8",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00A9",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00AA",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00AB",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B0",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B1",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B2",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B3",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B4",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B5",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B6",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B7",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00B9",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C0",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C1",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C2",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C4",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C5",
+            "ACPI\\VEN_QCOM&DEV_0F17&SUBSYS_CUST8480&REV_00C6",
+            "ACPI\\VEN_QCOM&DEV_0F5A&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0FD8&SUBSYS_CUST8480&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0FD9&SUBSYS_CUST8480&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0FDA&SUBSYS_CUST8480&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0FDB&SUBSYS_CUST8480&REV_00A2",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0006",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0007",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0081",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0082",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0083",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0084",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0091",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_0092",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_00A1",
+            "ACPI\\VEN_QCOM&DEV_0FDC&SUBSYS_CUST8480&REV_00A2"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpep8480.sys",
+          "size": 110878008,
+          "arch": "ARM64",
+          "smc_rvas": [
+            "0x001014",
+            "0x2b3028"
+          ],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxRegisterPluginEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "_dsm",
+            "adsp",
+            "cdsp",
+            "cesta",
+            "geni",
+            "glink",
+            "glymur",
+            "ipcc",
+            "lpass",
+            "mpss",
+            "pdc",
+            "pmicglink",
+            "qcpep",
+            "qupv3",
+            "rpmh",
+            "smem",
+            "smmu",
+            "socid",
+            "spss",
+            "tlmm"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpep.wd_ext8480_EEnoiseR_WHQL",
+      "infs": [
+        {
+          "inf": "qcpep.wd_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/30/2025,00685.13804.00080.00005",
+          "hwids": [
+            "ACPI\\QCOM0F17",
+            "ACPI\\QCOM0FD8",
+            "ACPI\\QCOM0FD9",
+            "ACPI\\QCOM0FDA",
+            "ACPI\\QCOM0FDB",
+            "ACPI\\QCOM0FDC",
+            "ACPI\\QCOM0FDD",
+            "ACPI\\QCOM0FDE",
+            "ACPI\\QCOM0FDF",
+            "ACPI\\QCOM0FE1",
+            "ACPI\\QCOM0FE2",
+            "ACPI\\QCOM1033"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpil8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpil8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFB"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpil8480.sys",
+          "size": 488240,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "smem",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpilEXT8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpilEXT8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/19/2025,00685.13804.00050.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpilfilterext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpilfilterext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FFB"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "QCPILFilter8480.sys",
+          "size": 47920,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpmic8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpmic8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F2B",
+            "ACPI\\QCOM0FC6"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpmic8480.sys",
+          "size": 343856,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "KeBugCheckEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpmicext8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpmicext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FC6&SUBSYS_CRD07280",
+            "ACPI\\VEN_QCOM&DEV_0FC6&SUBSYS_IDP07280"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcpmicgpio8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcpmicgpio8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F2D"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcpmicgpio8480.sys",
+          "size": 244016,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcppx8480",
+      "infs": [
+        {
+          "inf": "qcppx8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/15/2026,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\QCOM0F96",
+            "PCI\\PARAMETERS"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcppx8480.sys",
+          "size": 145352,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxRegisterPlugin",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "qcpep"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcqdss8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcqdss8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F56",
+            "ACPI\\VEN_QCOM&DEV_0F56&REV_0001",
+            "ADSP\\IMAGE_1",
+            "ADSP\\IMAGE_2",
+            "ADSP\\IMAGE_3",
+            "ADSP\\IMAGE_4"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcqdss8480.sys",
+          "size": 975024,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxPowerControl",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            "\\DriverData\\qcqdss\\QdssTrace.bin",
+            "d.bin",
+            "s.bin"
+          ],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "lpass",
+            "mpss",
+            "smem",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcqstfconfig8480",
+      "infs": [
+        {
+          "inf": "qcqstfconfig8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/23/2026,00685.13804.00100.00000",
+          "hwids": [
+            "ACPI\\QCOM1043"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "QSTFConfigFile.bin"
+      ]
+    },
+    {
+      "folder": "qcrdbg8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcrdbg8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1040"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcrdbg8480.sys",
+          "size": 280248,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcrpen8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcrpen8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1000"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcrpen8480.sys",
+          "size": 300336,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcsbod8480",
+      "infs": [
+        {
+          "inf": "qcsbod8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Incorporated.",
+          "driver_ver": "01/23/2026,00685.13804.00100.00000",
+          "hwids": [
+            "ACPI\\QCOM103C"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcsbod8480.sys",
+          "size": 75336,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcscm8480",
+      "infs": [
+        {
+          "inf": "qcscm8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "01/20/2026,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\QCOM1001"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcscm8480.sys",
+          "size": 390728,
+          "arch": "ARM64",
+          "smc_rvas": [
+            "0x001014",
+            "0x001040",
+            "0x001088"
+          ],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "qcscm",
+            "smem",
+            "smmu"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "SCMF.bin"
+      ]
+    },
+    {
+      "folder": "qcsecapp_WHQL",
+      "infs": [
+        {
+          "inf": "qcsecapp.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/20/2025,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\QCOM0FCC"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcsecapp.sys",
+          "size": 332592,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcshutdownsvc8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcshutdownsvc8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM1003"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcslimbus8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcslimbus8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ADSP\\QCOM0F0F"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcslimbus8480.sys",
+          "size": 467248,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "lpass",
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "SLM1.bin"
+      ]
+    },
+    {
+      "folder": "qcsp8480",
+      "infs": [
+        {
+          "inf": "qcsp8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies Inc.",
+          "driver_ver": "01/20/2026,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\QCOM0F87"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcsp.sys",
+          "size": 488512,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".mbn"
+          ],
+          "soc_keywords": [
+            "glink",
+            "smem",
+            "smmu",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcspi8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcspi8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F0E"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcspi8480.sys",
+          "size": 169264,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxQueryCurrentComponentPerfState",
+            "PoFxRegisterComponentPerfStates",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "smem"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "BSRC_QSPI.bin",
+        "BSRC_SPI.bin"
+      ]
+    },
+    {
+      "folder": "qcspmi8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcspmi8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F0B"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcspmi8480.sys",
+          "size": 68400,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcsubsys8480",
+      "infs": [
+        {
+          "inf": "qcsubsys8480.inf",
+          "class": "SYSTEM",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/27/2026,00685.13804.00070.00000",
+          "hwids": [
+            "ACPI\\QCOM0F1B",
+            "ACPI\\QCOM0F20",
+            "ACPI\\QCOM0F8D",
+            "ACPI\\QCOM0FA6",
+            "ACPI\\QCOM1036",
+            "ACPI\\QCOM1037"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcsubsys8480.sys",
+          "size": 1355328,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxIssueComponentPerfStateChange",
+            "PoFxRegisterComponentPerfStates",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            "\\image\\oobmss_ns.mbn",
+            "\\image\\oobmss_oem_dtb.mbn",
+            "\\image\\oobmss_qc_dtb.mbn",
+            "\\image\\oobmss_tee.mbn",
+            "\\image\\soccp.mbn",
+            "\\image\\soccp_dtb.mbn"
+          ],
+          "soc_keywords": [
+            "adsp",
+            "cdsp",
+            "smem",
+            "spss"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcsubsys_ext_adsp8480_4500R_HDCP_WHQL",
+      "infs": [
+        {
+          "inf": "qcsubsys_ext_adsp8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/04/2026,00685.13804.00050.00009",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F03103C",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F46103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F46103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F46103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F46103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F47103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F47103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F47103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_8F47103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0F1B&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F03103C",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F46103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F46103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F46103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F46103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F47103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F47103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F47103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_8F47103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F03103C",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F46103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F46103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F46103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F46103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F47103C&REV_0001",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F47103C&REV_0002",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F47103C&REV_0003",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_8F47103C&REV_0004",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CRD08480",
+            "ADSP\\AAC_DEC_MODULE.SO.1",
+            "ADSP\\AAC_ENC_ETSI_MODULE.SO.1",
+            "ADSP\\ALAC_DEC_MODULE.SO.1",
+            "ADSP\\AMRWBPLUS_DEC_MODULE.SO.1",
+            "ADSP\\ANS_MODULE.SO.1",
+            "ADSP\\APE_DEC_MODULE.SO.1",
+            "ADSP\\APTX_ADAPTIVE_ENC_MODULE.SO.1",
+            "ADSP\\APTX_ADAPTIVE_SPEECH_DEC_MODULE.1",
+            "ADSP\\APTX_ADAPTIVE_SPEECH_DEC_MODULE.SO.1",
+            "ADSP\\APTX_ADAPTIVE_SPEECH_ENC_MODULE.2",
+            "ADSP\\APTX_ADAPTIVE_SPEECH_ENC_MODULE.SO.1",
+            "ADSP\\APTX_CLASSIC_ENC_MODULE.SO.1",
+            "ADSP\\APTX_HD_ENC_MODULE.SO.1",
+            "ADSP\\ASR_MODULE.SO.1",
+            "ADSP\\AUDIOSPHEREMODULE.SO.1",
+            "ADSP\\CELT_ENC_MODULE.SO.1",
+            "ADSP\\CFCM.SO.1",
+            "ADSP\\CPS_MODULE.SO.1",
+            "ADSP\\CPS_MODULE_V7.SO.1",
+            "ADSP\\FASTRPC_SHELL_0",
+            "ADSP\\FFECNS_MODULE_VUI_IX.SO.1",
+            "ADSP\\FLAC_DEC_MODULE.SO.1",
+            "ADSP\\FLUENCE_BS_MODULE_FVXIV.SO.1",
+            "ADSP\\FLUENCE_EF_MODULE_FVXIV.SO.1",
+            "ADSP\\FLUENCE_NN_MODULE_FVXIV.SO.1",
+            "ADSP\\FLUENCE_PRO_VC_MODULE_FVXIV.SO.1",
+            "ADSP\\FLUENCE_PRO_VR_MODULE_FVXIV.SO.1",
+            "ADSP\\HAPTICS_MODULE.SO.1",
+            "ADSP\\HDR_MODULE.SO.1",
+            "ADSP\\LC3_DEC_MODULE.SO.1",
+            "ADSP\\LC3_ENC_MODULE.SO.1",
+            "ADSP\\LDAC_ENC_MODULE.SO.1",
+            "ADSP\\LIBAPTXADAPTIVEDEC4.SO",
+            "ADSP\\LIBAPTXADAPTIVEENC.SO",
+            "ADSP\\LIBAPTXADAPTIVEENC3.SO",
+            "ADSP\\LIBAPTXADAPTIVEENC4.SO",
+            "ADSP\\LIBASC_DBG_CHANNEL_SKEL.SO",
+            "ADSP\\LIBC++.SO.1",
+            "ADSP\\LIBC++ABI.SO.1",
+            "ADSP\\LIBEAI_SERVICE.SO",
+            "ADSP\\LIBLC3QDEC.SO",
+            "ADSP\\LIBQNNLPAIISLANDV79_V5.SO",
+            "ADSP\\LIBQNNLPAIV79_V5.SO",
+            "ADSP\\LIBSNS_DEVICE_MODE_SKEL.SO",
+            "ADSP\\LIBSNS_DYNAMIC_LOADER_SKEL.SO",
+            "ADSP\\LIBSNS_REMOTE_PROC_STATE_SKEL.SO",
+            "ADSP\\LIBSTABILITYDOMAIN_SKEL.SO",
+            "ADSP\\LIBSYSMONDOMAIN_SKEL.SO",
+            "ADSP\\LIBSYSMONQUERY_SKEL.SO",
+            "ADSP\\MM_FLUENCE_SB_MODULE_FVXIV.SO.1",
+            "ADSP\\MSPPV5_MODULE.SO.1",
+            "ADSP\\OPUS_DEC_MODULE.SO.1",
+            "ADSP\\RAMDUMPS\\",
+            "ADSP\\SAPLUSCMNMODULE.SO.1",
+            "ADSP\\SBC_DEC_MODULE.SO.1",
+            "ADSP\\SBC_ENC_MODULE.SO.1",
+            "ADSP\\SDD_MODULE.SO.1",
+            "ADSP\\SMECNS_V2_MODULE_FVXIV.SO.1",
+            "ADSP\\SM_FLUENCE_SB_MODULE_FVXIV.SO.1",
+            "ADSP\\SNS_TPPE.SO",
+            "ADSP\\SPF-APTX-ADAPTIVE3-BLE-ENC.SO.1",
+            "ADSP\\SPF-APTX-ADAPTIVE4-XPAN-DEC.SO.1",
+            "ADSP\\SPF-APTX-ADAPTIVE4-XPAN-ENC.SO.1",
+            "ADSP\\SPV5_MODULE.SO.1",
+            "ADSP\\SPV7_MODULE.SO.1",
+            "ADSP\\STAGE1_PDK_MODULE.SO.1",
+            "ADSP\\STAGE1_PDK_MODULE_ISLAND.SO.1",
+            "ADSP\\TSM_MODULE.SO.1",
+            "ADSP\\VOCODER_EVRC_MODULE.SO.1",
+            "ADSP\\VOCODER_FOURGV_MODULE.SO.1",
+            "ADSP\\VOCODER_V13K_MODULE.SO.1",
+            "ADSP\\VORBIS_DEC_MODULE.SO.1",
+            "ADSP\\WMAPRO_DEC_MODULE.SO.1",
+            "ADSP\\WMASTD_DEC_MODULE.SO.1"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "RADS.bin",
+        "adsp_dtbs.elf",
+        "adspr.jsn",
+        "adsps.jsn",
+        "adspua.jsn",
+        "qcadsp8480.mbn"
+      ]
+    },
+    {
+      "folder": "qcsubsys_ext_cdsp8480",
+      "infs": [
+        {
+          "inf": "qcsubsys_ext_cdsp8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/27/2026,00685.13804.00070.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FA6&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FA6&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FA6&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FB8&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FB8&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FB8&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "RCDS.bin"
+      ]
+    },
+    {
+      "folder": "qcsubsys_ext_oob8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcsubsys_ext_oob8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "12/19/2025,00685.13804.00050.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_1037&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_1037&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_1037&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "ROOB.bin",
+        "oobmssn.jsn",
+        "oobmsst.jsn"
+      ]
+    },
+    {
+      "folder": "qcsubsys_ext_soccp8480",
+      "infs": [
+        {
+          "inf": "qcsubsys_ext_soccp8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/27/2026,00685.13804.00070.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFA&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_1036&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_1036&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_1036&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "RSCP.bin",
+        "soccpr.jsn"
+      ]
+    },
+    {
+      "folder": "qcsubsys_ext_spss8480",
+      "infs": [
+        {
+          "inf": "qcsubsys_ext_spss8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/27/2026,00685.13804.00070.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0F8D&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0F8D&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0F8D&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFB&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": [
+        "RSPU.bin"
+      ]
+    },
+    {
+      "folder": "qcsyscache8480_WHQL",
+      "infs": [
+        {
+          "inf": "qcsyscache8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0F83"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcsyscache8480.sys",
+          "size": 263984,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "KeBugCheckEx",
+            "MmMapIoSpaceEx",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 1,
+      "fw_files": []
+    },
+    {
+      "folder": "qcuart8480",
+      "infs": [
+        {
+          "inf": "qcuart8480.inf",
+          "class": "System",
+          "provider": "Qualcomm Technologies, Inc.",
+          "driver_ver": "01/20/2026,00685.13804.00030.00000",
+          "hwids": [
+            "ACPI\\QCOM0F16"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcuart8480.sys",
+          "size": 125504,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "IoConnectInterruptEx",
+            "MmMapIoSpaceEx",
+            "PoFxActivateComponent",
+            "PoFxCompleteDevicePowerNotRequired",
+            "PoFxCompleteIdleCondition",
+            "PoFxCompleteIdleState",
+            "PoFxIdleComponent",
+            "PoFxPowerControl",
+            "PoFxRegisterDevice",
+            "PoFxReportDevicePoweredOn",
+            "PoFxStartDevicePowerManagement",
+            "PoFxUnregisterDevice",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "cesta",
+            "smem",
+            "tlmm"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "BSRC_UART_2Wire_1.bin",
+        "BSRC_UART_2Wire_2.bin",
+        "BSRC_UART_4Wire_1.bin",
+        "BSRC_UART_4Wire_2.bin"
+      ]
+    },
+    {
+      "folder": "qcwlancol8480_Enable_WHQL",
+      "infs": [
+        {
+          "inf": "qcwlancol8480.inf",
+          "class": "Net",
+          "provider": "Qualcomm Communications Inc.",
+          "driver_ver": "02/02/2026,00685.13804.00040.00010",
+          "hwids": [
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_111017CB&REV_01",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_8EF3103C",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14B105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14C105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14E17AA",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14F105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E159105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E15A105B"
+          ]
+        },
+        {
+          "inf": "qcwlancol8480_1.inf",
+          "class": "Net",
+          "provider": "Qualcomm Communications Inc.",
+          "driver_ver": "02/02/2026,00685.13804.00040.00010",
+          "hwids": [
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_111017CB&REV_01",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_8EF3103C",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14B105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14C105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14E17AA",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14F105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E159105B",
+            "PCI\\VEN_17CB&DEV_1112&SUBSYS_E15A105B"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcwlancol8480.sys",
+          "size": 3998128,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:ndis.sys",
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoConnectInterruptEx",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpace",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".bin",
+            ".elf",
+            "02d.bin",
+            "20.mbn",
+            "bdwlctl.bin",
+            "bdwlsar.bin",
+            "blsram.bin",
+            "caldb.bin",
+            "etr.bin",
+            "forcesram.bin",
+            "fwsram.bin",
+            "opc.bin",
+            "paging.bin",
+            "qdss_trace.bin",
+            "rddmfull.bin",
+            "remote.bin",
+            "saux_ucode.elf",
+            "saux_ucode20.elf",
+            "sphy_ucode.elf",
+            "sphy_ucode20.elf",
+            "sregdb.bin",
+            "wlanhost.bin"
+          ],
+          "soc_keywords": [
+            "_dsm",
+            "cesta",
+            "hmt",
+            "lpass",
+            "pdc",
+            "smem",
+            "socid"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        },
+        {
+          "file": "qcwlancol8480_1.sys",
+          "size": 3998128,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:ndis.sys",
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoConnectInterruptEx",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpace",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".bin",
+            ".elf",
+            "02d.bin",
+            "20.mbn",
+            "bdwlctl.bin",
+            "bdwlsar.bin",
+            "blsram.bin",
+            "caldb.bin",
+            "etr.bin",
+            "forcesram.bin",
+            "fwsram.bin",
+            "opc.bin",
+            "paging.bin",
+            "qdss_trace.bin",
+            "rddmfull.bin",
+            "remote.bin",
+            "saux_ucode.elf",
+            "saux_ucode20.elf",
+            "sphy_ucode.elf",
+            "sphy_ucode20.elf",
+            "sregdb.bin",
+            "wlanhost.bin"
+          ],
+          "soc_keywords": [
+            "_dsm",
+            "cesta",
+            "hmt",
+            "lpass",
+            "pdc",
+            "smem",
+            "socid"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "aux_ucode.elf",
+        "aux_ucode_1.elf",
+        "bdwlan.elf",
+        "bdwlan_1.elf",
+        "bdwlan_qcc2072_1p0_ncm820A.elf",
+        "bdwlan_qcc2072_1p0_ncm820A_1.elf",
+        "phy_ucode.elf",
+        "phy_ucode_1.elf",
+        "regdb.bin",
+        "regdb_1.bin",
+        "wlanfw.bin",
+        "wlanfw_1.bin"
+      ]
+    },
+    {
+      "folder": "qcwlancol_ext8480",
+      "infs": [
+        {
+          "inf": "qcwlancol_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "12/21/2025,00685.13804.00040.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_MTP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_QRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcwlanhmt8480_Enable_WHQL",
+      "infs": [
+        {
+          "inf": "qcwlanhmt8480.inf",
+          "class": "Net",
+          "provider": "Qualcomm Communications Inc.",
+          "driver_ver": "01/24/2026,00685.13804.12360.00000",
+          "hwids": [
+            "PCI\\VEN_17CB&DEV_1107",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_141400AB",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_337C17CB",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_65701A3B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_65801A3B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_65811A3B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_80011EAC",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_80041EAC",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_8D99103C",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_8E64103C",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_910A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_930A17AA",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_940A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_950A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_960A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_961814CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_970A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_980A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_9F0A14CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_9F1814CD",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E0E917AA",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E0EB105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E0EE105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E0EF105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E0F3105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E107105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E114105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E11517AA",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E122105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E125105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E129105B",
+            "PCI\\VEN_17CB&DEV_1107&SUBSYS_E13D105B"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcwlanhmt8480.sys",
+          "size": 4006824,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:ndis.sys",
+            "DLL:wdfldr.sys",
+            "ExCreateCallback",
+            "IoConnectInterruptEx",
+            "IoRegisterPlugPlayNotification",
+            "KeBugCheckEx",
+            "MmMapIoSpace",
+            "WdfVersionBind",
+            "ZwCreateFile"
+          ],
+          "fw_refs": [
+            ".bin",
+            ".elf",
+            "02d.bin",
+            "20.mbn",
+            "bdwlctl.bin",
+            "bdwlsar.bin",
+            "blsram.bin",
+            "caldb.bin",
+            "etr.bin",
+            "forcesram.bin",
+            "fwsram.bin",
+            "opc.bin",
+            "paging.bin",
+            "qdss_trace.bin",
+            "rddmfull.bin",
+            "remote.bin",
+            "sphy_ucode.elf",
+            "sphy_ucode20.elf",
+            "sregdb.bin",
+            "wlanhost.bin"
+          ],
+          "soc_keywords": [
+            "_dsm",
+            "cesta",
+            "glink",
+            "hmt",
+            "lpass",
+            "pdc",
+            "smem",
+            "socid",
+            "wcn78"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": [
+        "bdwlan.elf",
+        "bdwlan_wcn785x_2p0_ncm825.elf",
+        "bdwlan_wcn785x_2p0_ncm825_AS_S55_SA.elf",
+        "bdwlan_wcn785x_2p0_ncm825_DE01.elf",
+        "bdwlan_wcn785x_2p0_ncm825_DE02.elf",
+        "bdwlan_wcn785x_2p0_ncm825_HO_MoorO.elf",
+        "bdwlan_wcn785x_2p0_ncm825_LES790.elf",
+        "bdwlan_wcn785x_2p0_ncm825_LE_Altai.elf",
+        "bdwlan_wcn785x_2p0_ncm825_LE_C590.elf",
+        "bdwlan_wcn785x_2p0_ncm825_PZ36.elf",
+        "bdwlan_wcn785x_2p0_ncm825_QC_revB.elf",
+        "bdwlan_wcn785x_2p0_ncm825_UX3407Q.elf",
+        "bdwlan_wcn785x_2p0_ncm865a.elf",
+        "bdwlan_wcn785x_2p0_ncm865a_LE_S390.elf",
+        "bdwlan_wcn785x_2p0_ncm865a_QC_revB.elf",
+        "phy_ucode20.elf",
+        "regdb.bin",
+        "wlanfw20.mbn"
+      ]
+    },
+    {
+      "folder": "qcwlanhmt_ext8480",
+      "infs": [
+        {
+          "inf": "qcwlanhmt_ext8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Technologies, Incorporated",
+          "driver_ver": "01/23/2026,00685.13804.00060.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_IDPS8480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_MTP08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_QCB08480",
+            "ACPI\\VEN_QCOM&DEV_0FC7&SUBSYS_QRD08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qcwwanpowerdown_WHQL",
+      "infs": [
+        {
+          "inf": "qcwwanpowerdown.inf",
+          "class": "System",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\QCOM0FCA"
+          ]
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "qcwwanpowerdown.sys",
+          "size": 47408,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "qsarconfig8480_WHQL",
+      "infs": [
+        {
+          "inf": "qsarconfig8480.inf",
+          "class": "Extension",
+          "provider": "Qualcomm Inc.",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": [
+            "ACPI\\VEN_QCOM&DEV_0FFF&SUBSYS_CRD08480",
+            "ACPI\\VEN_QCOM&DEV_0FFF&SUBSYS_IDP08480",
+            "ACPI\\VEN_QCOM&DEV_0FFF&SUBSYS_QCB08480"
+          ]
+        }
+      ],
+      "sys_files": [],
+      "dll_count": 0,
+      "fw_files": []
+    },
+    {
+      "folder": "ufnserialcomposite_WHQL",
+      "infs": [
+        {
+          "inf": "ufnserialcomposite.inf",
+          "class": "Ports",
+          "provider": "Qualcomm",
+          "driver_ver": "12/23/2025,00685.13804.00010.00000",
+          "hwids": []
+        }
+      ],
+      "sys_files": [
+        {
+          "file": "ufnserialclass.sys",
+          "size": 115896,
+          "arch": "ARM64",
+          "smc_rvas": [],
+          "hvc_rvas": [],
+          "notable_imports": [
+            "DLL:wdfldr.sys",
+            "WdfVersionBind"
+          ],
+          "fw_refs": [],
+          "soc_keywords": [
+            "cesta"
+          ],
+          "qcom_acpi_refs": [],
+          "error": null
+        }
+      ],
+      "dll_count": 0,
+      "fw_files": []
+    }
+  ]
+}

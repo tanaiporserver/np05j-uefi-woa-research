@@ -1,0 +1,33 @@
+/*
+ * Np05jStubPep.rc — Windows Version Resource (VS_FIXEDFILEINFO 5.2.0.0)
+ * Compiled via llvm-rc and linked into Np05jStubPep.sys.
+ */
+#include <verrsrc.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    5,2,0,0
+ PRODUCTVERSION 5,2,0,0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0x0L
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DRV
+ FILESUBTYPE    VFT2_DRV_SYSTEM
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "NP05J-WoA Project"
+            VALUE "FileDescription",  "NP05J SM8750 EL1 Full-Parity Power Engine Plug-in (ICB/GPU/SCMI/AMU/RSCv3/BT/PCIe/USB/SPI/BCL/SleepGPIO/S0ix)"
+            VALUE "FileVersion",      "5.2.0.0"
+            VALUE "InternalName",     "Np05jStubPep.sys"
+            VALUE "OriginalFilename", "Np05jStubPep.sys"
+            VALUE "ProductName",      "NP05J-WoA SM8750 EL1 Drivers"
+            VALUE "ProductVersion",   "5.2.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END

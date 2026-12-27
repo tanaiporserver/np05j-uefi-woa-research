@@ -1,0 +1,364 @@
+
+=== pagani/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.patched.efi (2 word diffs) ===
+  .text rva=0x036b8: [mov w8, #0x102] ==> [mov w8, #0xd]
+     prev: cmp w15, #1 ; b.ne #0x36c0 | next: b #0x3614 ; strb wzr, [x21, #0x508]
+  .text rva=0x036bc: [b #0x3614] ==> [b #0x3670]
+     prev: b.ne #0x36c0 ; mov w8, #0x102 | next: strb wzr, [x21, #0x508] ; tst w19, #0xff
+
+=== pagani/QcomPkg/Drivers/ClockDxe/ClockDxe.patched.efi (1 word diffs) ===
+  .text rva=0x0c6b0: [bl #0xc494] ==> [mov w0, wzr]
+     prev: ldr x8, [x8, #0x68] ; ldr x0, [x8, x21, lsl #3] | next: cbnz w0, #0xc6d0 ; ldr x8, [x19, #8]
+     callee_strs: ['Clock_InitCESTA: Rail address Lookup failed, Rail is %s']
+
+=== pagani/QcomPkg/Drivers/PmicDxe/PmicDxeLa.patched.efi (7 word diffs) ===
+  .text rva=0x041b4: [bl #0x1b384] ==> [nop ]
+     prev: bl #0x1af78 ; mov w19, w0 | next: orr w19, w0, w19 ; bl #0x198b8
+  .text rva=0x041bc: [bl #0x198b8] ==> [nop ]
+     prev: bl #0x1b384 ; orr w19, w0, w19 | next: orr w19, w19, w0 ; bl #0x1b258
+  .text rva=0x094bc: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: str x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['%a get param  EFI_OPLUS_PARAM_SILICON_RECHECK_BOOTTHD fail %r', '%a is_need_check %d last_thd_mv %d  %r', 'EFI_SiliconCheckBootThd', '[EFI_DeadBatteryCheck]GetOplusBootMode %d']
+  .text rva=0x094c0: [str x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; adrp x8, #0x3f000
+     caller_strs: ['%a get param  EFI_OPLUS_PARAM_SILICON_RECHECK_BOOTTHD fail %r', '%a is_need_check %d last_thd_mv %d  %r', 'EFI_SiliconCheckBootThd', '[EFI_DeadBatteryCheck]GetOplusBootMode %d']
+  .text rva=0x1acfc: [sub sp, sp, #0x30] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: stp x29, x30, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+     caller_strs: ['disable charging, battery_type:%d', 'BOOT Error Code from SDAM = 0x%lx']
+  .text rva=0x1ad00: [stp x29, x30, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; sub sp, sp, #0x30 | next: stp x20, x19, [sp, #0x20] ; add x29, sp, #0x10
+     caller_strs: ['disable charging, battery_type:%d', 'BOOT Error Code from SDAM = 0x%lx']
+  .text rva=0x26410: [bl #0x10ad8] ==> [mov w0, wzr]
+     prev: add x8, x8, x21 ; ldp w1, w0, [x8, #0xc] | next: cbnz w0, #0x2632c ; ldr x8, [x19, #0x20]
+     callee_strs: ['pm_coincell_driver.c']
+
+=== pagani/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.patched.efi (6 word diffs) ===
+  .text rva=0x06bdc: [blr x9] ==> [nop ]
+     prev: ldp w4, w5, [x8, #8] ; ldr w6, [x8, #0x10] | next: ldr x8, [sp, #0x38] ; mov w7, w0
+     caller_strs: ['batt-info-array', 'Set pmic %02x %02x %04x %02x %2x rc= %d']
+  .text rva=0x0ec6c: [blr x8] ==> [nop ]
+     prev: mov w1, wzr ; mov w2, wzr | next: orr x19, x0, x19 ; adrp x20, #0x21000
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x0ec90: [blr x8] ==> [nop ]
+     prev: ldr x8, [x9, #0x278] ; cset w0, ne | next: ldr x8, [x21, #0xe20] ; orr x19, x0, x19
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x0ecb4: [blr x8] ==> [nop ]
+     prev: b #0xecb4 ; mov w0, wzr | next: orr x19, x0, x19 ; b #0xe9ec
+  .text rva=0x11a2c: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: stp x20, x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+  .text rva=0x11a30: [stp x20, x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; adrp x8, #0x21000
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+
+=== pagani/QcomPkg/Drivers/SPMIDxe/SPMIDxe.patched.efi (2 word diffs) ===
+  .text rva=0x02da8: [stp x29, x30, [sp, #-0x30]!] ==> [mov w0, wzr]
+     prev: ldp x29, x30, [sp], #0x20 ; ret  | next: stp x22, x21, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+  .text rva=0x02dac: [stp x22, x21, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x30]! | next: stp x20, x19, [sp, #0x20] ; mov x29, sp
+
+=== pagani/QcomPkg/Drivers/TzDxe/TzDxeLA.patched.efi (1 word diffs) ===
+  .data off=0x0f5b0: 0x00000000 ==> 0x00000001
+
+=== pagani/QcomPkg/Drivers/UFSDxe/UFSDxe.patched.efi (13 word diffs) ===
+  .data off=0x00e5c: 0x0003aa64 ==> 0x0004aa64
+  .data off=0x00ea8: 0x00025000 ==> 0x00026000
+  .data off=0x00fd8: 0x00000000 ==> 0x7478652e
+  .data off=0x00fdc: 0x00000000 ==> 0x00006172
+  .data off=0x00fe0: 0x00000000 ==> 0x00001000
+  .data off=0x00fe4: 0x00000000 ==> 0x00025000
+  .data off=0x00fe8: 0x00000000 ==> 0x00001000
+  .data off=0x00fec: 0x00000000 ==> 0x00025000
+  .data off=0x00ffc: 0x00000000 ==> 0x60000020
+  .text rva=0x0a998: [bl #0xbfa4] ==> [mov w1, #1]
+     prev: cmp w20, #0xd0 ; b.ne #0xaa08 | next: cbnz w0, #0xa94c ; mov x0, x19
+  .text rva=0x0a99c: [cbnz w0, #0xa94c] ==> [bl #0xc0d0]
+     prev: b.ne #0xaa08 ; bl #0xbfa4 | next: mov x0, x19 ; bl #0xd294
+  .text rva=0x106e8: [ldrb w8, [x0, #0x4a9]] ==> [mov w8, #0]
+     prev: stp x20, x19, [sp, #0x40] ; mov x29, sp | next: mov x19, x0 ; ands w9, w1, #0xff
+  .text rva=0x1191c: [bl #0x11284] ==> [b #0x25000]
+     prev: b #0x11930 ; mov x0, x19 | next: cbz w0, #0x11930 ; mov w22, w0
+
+=== pagani/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.patched.efi (1 word diffs) ===
+  .text rva=0x04bb0: [cbz w8, #0x4bd4] ==> [b #0x4bd4]
+     prev: adrp x8, #0x14000 ; ldrb w8, [x8, #0x78c] | next: ldr x8, [x20, #0x778] ; adrp x1, #0xf000
+     caller_strs: ['USB0']
+
+=== pagani/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.patched.efi (1 word diffs) ===
+  .text rva=0x0403c: [mov w8, #0x80] ==> [mov w8, #0]
+     prev: blr x8 ; adrp x2, #0xa000 | next: mov w9, #4 ; mov w10, #2
+     caller_strs: ['%a: qhsusb_fd_ms_send_request failed.', 'handle_read_format_capacity', 'QualcommMMC Storage     1.00UNKNOWN', 'MMC Storage     1.00UNKNOWN', '1.00UNKNOWN']
+
+=== onyx/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.patched.efi (2 word diffs) ===
+  .text rva=0x036d0: [mov w8, #0x102] ==> [mov w8, #0xd]
+     prev: cmp w15, #1 ; b.ne #0x36d8 | next: b #0x362c ; strb wzr, [x21, #0x4c8]
+  .text rva=0x036d4: [b #0x362c] ==> [b #0x3688]
+     prev: b.ne #0x36d8 ; mov w8, #0x102 | next: strb wzr, [x21, #0x4c8] ; tst w19, #0xff
+
+=== onyx/QcomPkg/Drivers/ClockDxe/ClockDxe.patched.efi (2 word diffs) ===
+  .text rva=0x0c9e0: [sub sp, sp, #0x50] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x40 ; ret  | next: stp x29, x30, [sp, #0x10] ; stp x24, x23, [sp, #0x20]
+  .text rva=0x0c9e4: [stp x29, x30, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; sub sp, sp, #0x50 | next: stp x24, x23, [sp, #0x20] ; stp x22, x21, [sp, #0x30]
+
+=== onyx/QcomPkg/Drivers/FeatureEnablerDxe/FeatureEnablerDxe.patched.efi (2 word diffs) ===
+  .text rva=0x0178c: [sub sp, sp, #0x30] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x50 ; ret  | next: stp x29, x30, [sp, #0x10] ; str x19, [sp, #0x20]
+     caller_strs: ['Error: FeatureEnablerSendCommandTA failed, eStatus=%d', 'Error: Invalid parameter', 'Error: FeatureEnablerSendCommandTA TA is not loaded', 'FeatureEnablerDxe: FeatureEnablerLoadTA: Cannot locate gQcomQseecomProtocolGuid!', 'DisplayFeatureEnablerInit: Get clock protocol failed!', 'DisplayFeatureEnablerInit parameter is NULL']
+  .text rva=0x01790: [stp x29, x30, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; sub sp, sp, #0x30 | next: str x19, [sp, #0x20] ; add x29, sp, #0x10
+     caller_strs: ['Error: FeatureEnablerSendCommandTA failed, eStatus=%d', 'Error: Invalid parameter', 'Error: FeatureEnablerSendCommandTA TA is not loaded', 'FeatureEnablerDxe: FeatureEnablerLoadTA: Cannot locate gQcomQseecomProtocolGuid!', 'DisplayFeatureEnablerInit: Get clock protocol failed!', 'DisplayFeatureEnablerInit parameter is NULL']
+
+=== onyx/QcomPkg/Drivers/PmicDxe/PmicDxeLa.patched.efi (12 word diffs) ===
+  .text rva=0x04184: [bl #0x16fec] ==> [nop ]
+     prev: bl #0x16c34 ; mov w19, w0 | next: orr w19, w0, w19 ; bl #0x1551c
+  .text rva=0x0418c: [bl #0x1551c] ==> [nop ]
+     prev: bl #0x16fec ; orr w19, w0, w19 | next: orr w19, w19, w0 ; bl #0x16ec0
+  .text rva=0x16b18: [sub sp, sp, #0x40] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x40 ; ret  | next: stp x29, x30, [sp, #0x10] ; stp x22, x21, [sp, #0x20]
+     caller_strs: ['fcc 0x2654 = %d', 'icl 0x2952 = %d', 'jeita config 0x287F = 0x%0x']
+  .text rva=0x16b1c: [stp x29, x30, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; sub sp, sp, #0x40 | next: stp x22, x21, [sp, #0x20] ; stp x20, x19, [sp, #0x30]
+     caller_strs: ['fcc 0x2654 = %d', 'icl 0x2952 = %d', 'jeita config 0x287F = 0x%0x']
+  .text rva=0x20714: [stp x29, x30, [sp, #-0x10]!] ==> [mov w0, wzr]
+     prev: ldp x29, x30, [sp], #0x10 ; ret  | next: mov x29, sp ; adrp x9, #0x3d000
+     caller_strs: ['SPMI protocol handle is invalid']
+  .text rva=0x20718: [mov x29, sp] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x10]! | next: adrp x9, #0x3d000 ; ldr x9, [x9, #0xa30]
+     caller_strs: ['SPMI protocol handle is invalid']
+  .text rva=0x24388: [bl #0xaf28] ==> [nop ]
+     prev: mov w2, #0xa ; mov w0, #7 | next: mov w1, #0x2952 ; mov w0, #7
+     caller_strs: ['PmicDxe:: hs_usb_get_apsd_result errFlag %d', 'PortType = EFI_PM_SCHG_CHG_PORT_INVALID errFlag = %d']
+  .text rva=0x24398: [bl #0xaf28] ==> [nop ]
+     prev: mov w0, #7 ; mov w2, w20 | next: mov w1, #0x2950 ; mov w0, #7
+     caller_strs: ['PmicDxe:: hs_usb_get_apsd_result errFlag %d', 'PortType = EFI_PM_SCHG_CHG_PORT_INVALID errFlag = %d']
+  .text rva=0x243a8: [bl #0xaf28] ==> [nop ]
+     prev: mov w0, #7 ; mov w2, w19 | next: mov w2, #0x11 ; mov w1, #0x2951
+     caller_strs: ['PmicDxe:: hs_usb_get_apsd_result errFlag %d', 'PortType = EFI_PM_SCHG_CHG_PORT_INVALID errFlag = %d']
+  .text rva=0x243bc: [bl #0xafc8] ==> [nop ]
+     prev: mov w0, #7 ; mov w3, w2 | next: mov w1, #0x2668 ; mov w0, #7
+     caller_strs: ['PortType = EFI_PM_SCHG_CHG_PORT_INVALID errFlag = %d']
+  .text rva=0x243d0: [bl #0xafc8] ==> [nop ]
+     prev: mov w2, #0x80 ; mov w3, #0x80 | next: mov w1, #0x2c54 ; mov w0, #7
+  .text rva=0x243e4: [bl #0xafc8] ==> [nop ]
+     prev: mov w2, #0x30 ; mov w3, #0x30 | next: mov x0, xzr ; ldp x20, x19, [sp, #0x70]
+
+=== onyx/QcomPkg/Drivers/RscDxe/RscDxe.patched.efi (3 word diffs) ===
+  .text rva=0x01750: [bl #0x3220] ==> [mov w0, wzr]
+     prev: tbnz x20, #0x3f, #0x1940 ; ldr x0, [x19] | next: cbz w0, #0x1814 ; adrp x8, #0x5000
+     caller_strs: ['%a: GetClockID failed %s', '%a: EnableClock failed %s', 'gcc_camera_ahb_clk', 'cam_cc_titan_top_gdsc', 'cam_cc_drv_ahb_clk', 'cam_cc_drv_xo_clk']
+     callee_strs: ['pcie']
+  .text rva=0x01818: [bl #0x3264] ==> [mov w0, wzr]
+     prev: tbnz x20, #0x3f, #0x1940 ; ldr x0, [x19] | next: cbz w0, #0x18b0 ; ldr x8, [x23, #0x448]
+     caller_strs: ['cam_cc_core_ahb_clk', '%a: GetClockID failed %s', '%a: EnableClock failed %s']
+     callee_strs: ['pcie']
+  .text rva=0x01964: [bl #0x3220] ==> [mov w0, wzr]
+     prev: ret  ; ldr x0, [x19] | next: cbz w0, #0x1a28 ; adrp x8, #0x5000
+     caller_strs: ['rsc_pcie_clock_init', 'rsc_cam_clock_init', 'rsc_disp_clock_init', 'gcc_camera_ahb_clk', 'cam_cc_titan_top_gdsc', 'cam_cc_drv_ahb_clk']
+     callee_strs: ['pcie']
+
+=== onyx/QcomPkg/Drivers/SPMIDxe/SPMIDxe.patched.efi (2 word diffs) ===
+  .text rva=0x02dc0: [stp x29, x30, [sp, #-0x30]!] ==> [mov w0, wzr]
+     prev: ldp x29, x30, [sp], #0x20 ; ret  | next: stp x22, x21, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+  .text rva=0x02dc4: [stp x22, x21, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x30]! | next: stp x20, x19, [sp, #0x20] ; mov x29, sp
+
+=== onyx/QcomPkg/Drivers/TzDxe/TzDxeLA.patched.efi (1 word diffs) ===
+  .data off=0x0f5b0: 0x00000000 ==> 0x00000001
+
+=== onyx/QcomPkg/Drivers/UFSDxe/UFSDxe.patched.efi (13 word diffs) ===
+  .data off=0x00e5c: 0x0003aa64 ==> 0x0004aa64
+  .data off=0x00ea8: 0x00026000 ==> 0x00027000
+  .data off=0x00fd8: 0x00000000 ==> 0x7478652e
+  .data off=0x00fdc: 0x00000000 ==> 0x00006172
+  .data off=0x00fe0: 0x00000000 ==> 0x00001000
+  .data off=0x00fe4: 0x00000000 ==> 0x00026000
+  .data off=0x00fe8: 0x00000000 ==> 0x00001000
+  .data off=0x00fec: 0x00000000 ==> 0x00026000
+  .data off=0x00ffc: 0x00000000 ==> 0x60000020
+  .text rva=0x0afa8: [bl #0xc678] ==> [mov w1, #1]
+     prev: cmp w20, #0xd0 ; b.ne #0xb018 | next: cbnz w0, #0xaf5c ; mov x0, x19
+  .text rva=0x0afac: [cbnz w0, #0xaf5c] ==> [bl #0xc7a4]
+     prev: b.ne #0xb018 ; bl #0xc678 | next: mov x0, x19 ; bl #0xd99c
+  .text rva=0x1118c: [ldrb w8, [x0, #0x4a9]] ==> [mov w8, wzr]
+     prev: stp x20, x19, [sp, #0x40] ; mov x29, sp | next: mov x19, x0 ; ands w9, w1, #0xff
+  .text rva=0x12474: [bl #0x11ddc] ==> [b #0x26000]
+     prev: b #0x12488 ; mov x0, x19 | next: cbz w0, #0x12488 ; mov w22, w0
+
+=== onyx/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.patched.efi (1 word diffs) ===
+  .text rva=0x04bf8: [cbz w8, #0x4c1c] ==> [b #0x4c1c]
+     prev: adrp x8, #0x15000 ; ldrb w8, [x8, #0x78c] | next: ldr x8, [x20, #0x778] ; adrp x1, #0xf000
+     caller_strs: ['USB3']
+
+=== onyx/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.patched.efi (1 word diffs) ===
+  .text rva=0x0403c: [mov w8, #0x80] ==> [mov w8, #0]
+     prev: blr x8 ; adrp x2, #0xc000 | next: mov w9, #4 ; mov w10, #2
+     caller_strs: ['%a: qhsusb_fd_ms_send_request failed.', 'handle_read_format_capacity', 'QualcommMMC Storage     1.00Prodmode HOB not found', 'MMC Storage     1.00Prodmode HOB not found', '1.00Prodmode HOB not found']
+
+=== annibale/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.patched.efi (2 word diffs) ===
+  .text rva=0x036d0: [mov w8, #0x102] ==> [mov w8, #0xd]
+     prev: cmp w15, #1 ; b.ne #0x36d8 | next: b #0x362c ; strb wzr, [x21, #0x4c8]
+  .text rva=0x036d4: [b #0x362c] ==> [b #0x3688]
+     prev: b.ne #0x36d8 ; mov w8, #0x102 | next: strb wzr, [x21, #0x4c8] ; tst w19, #0xff
+
+=== annibale/QcomPkg/Drivers/PmicDxe/PmicDxeLa.patched.efi (5 word diffs) ===
+  .text rva=0x04184: [bl #0x16238] ==> [nop ]
+     prev: bl #0x15e78 ; mov w19, w0 | next: orr w19, w0, w19 ; bl #0x14998
+  .text rva=0x0418c: [bl #0x14998] ==> [nop ]
+     prev: bl #0x16238 ; orr w19, w0, w19 | next: orr w19, w19, w0 ; bl #0x1610c
+  .text rva=0x15d9c: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x40 ; ret  | next: str x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['Trigger PMIC DUMP', 'PMIC[0x%0x]=[0x%0x]']
+  .text rva=0x15da0: [str x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; bl #0x1b9e8
+     caller_strs: ['Trigger PMIC DUMP', 'PMIC[0x%0x]=[0x%0x]']
+  .text rva=0x21258: [bl #0xbe40] ==> [mov w0, wzr]
+     prev: add x8, x8, x21 ; ldp w1, w0, [x8, #0xc] | next: cbnz w0, #0x21174 ; ldr x8, [x19, #0x20]
+     callee_strs: ['pm_coincell_driver.c']
+
+=== annibale/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.patched.efi (5 word diffs) ===
+  .text rva=0x0d0ec: [blr x8] ==> [nop ]
+     prev: mov w1, wzr ; mov w2, wzr | next: orr x19, x0, x19 ; adrp x20, #0x1f000
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x0d110: [blr x8] ==> [nop ]
+     prev: ldr x8, [x9, #0x280] ; cset w0, ne | next: ldr x8, [x21, #0xd60] ; orr x19, x0, x19
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x0d134: [blr x8] ==> [nop ]
+     prev: b #0xd134 ; mov w0, wzr | next: orr x19, x0, x19 ; b #0xce6c
+  .text rva=0x0f768: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: stp x20, x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+  .text rva=0x0f76c: [stp x20, x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; adrp x8, #0x1f000
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+
+=== annibale/QcomPkg/Drivers/SPMIDxe/SPMIDxe.patched.efi (2 word diffs) ===
+  .text rva=0x02dc0: [stp x29, x30, [sp, #-0x30]!] ==> [mov w0, wzr]
+     prev: ldp x29, x30, [sp], #0x20 ; ret  | next: stp x22, x21, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+  .text rva=0x02dc4: [stp x22, x21, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x30]! | next: stp x20, x19, [sp, #0x20] ; mov x29, sp
+
+=== annibale/QcomPkg/Drivers/TzDxe/TzDxeLA.patched.efi (1 word diffs) ===
+  .data off=0x0f5b0: 0x00000000 ==> 0x00000001
+
+=== annibale/QcomPkg/Drivers/UFSDxe/UFSDxe.patched.efi (12 word diffs) ===
+  .data off=0x00e5c: 0x0003aa64 ==> 0x0004aa64
+  .data off=0x00ea8: 0x00026000 ==> 0x00027000
+  .data off=0x00fd8: 0x00000000 ==> 0x7478652e
+  .data off=0x00fdc: 0x00000000 ==> 0x00006172
+  .data off=0x00fe0: 0x00000000 ==> 0x00001000
+  .data off=0x00fe4: 0x00000000 ==> 0x00026000
+  .data off=0x00fe8: 0x00000000 ==> 0x00001000
+  .data off=0x00fec: 0x00000000 ==> 0x00026000
+  .data off=0x00ffc: 0x00000000 ==> 0x60000020
+  .text rva=0x0afa8: [bl #0xc678] ==> [mov w1, #1]
+     prev: cmp w20, #0xd0 ; b.ne #0xb018 | next: cbnz w0, #0xaf5c ; mov x0, x19
+  .text rva=0x0afac: [cbnz w0, #0xaf5c] ==> [bl #0xc7a4]
+     prev: b.ne #0xb018 ; bl #0xc678 | next: mov x0, x19 ; bl #0xd99c
+  .text rva=0x12474: [bl #0x11ddc] ==> [b #0x26000]
+     prev: b #0x12488 ; mov x0, x19 | next: cbz w0, #0x12488 ; mov w22, w0
+
+=== annibale/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.patched.efi (1 word diffs) ===
+  .data off=0x0819c: 0x00000002 ==> 0x00000006
+
+=== dodge/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.patched.efi (2 word diffs) ===
+  .text rva=0x036b8: [mov w8, #0x102] ==> [mov w8, #0xd]
+     prev: cmp w15, #1 ; b.ne #0x36c0 | next: b #0x3614 ; strb wzr, [x21, #0x508]
+  .text rva=0x036bc: [b #0x3614] ==> [b #0x3670]
+     prev: b.ne #0x36c0 ; mov w8, #0x102 | next: strb wzr, [x21, #0x508] ; tst w19, #0xff
+
+=== dodge/QcomPkg/Drivers/PmicDxe/PmicDxeLa.patched.efi (7 word diffs) ===
+  .text rva=0x041b4: [bl #0x1b384] ==> [nop ]
+     prev: bl #0x1af78 ; mov w19, w0 | next: orr w19, w0, w19 ; bl #0x198b8
+  .text rva=0x041bc: [bl #0x198b8] ==> [nop ]
+     prev: bl #0x1b384 ; orr w19, w0, w19 | next: orr w19, w19, w0 ; bl #0x1b258
+  .text rva=0x094bc: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: str x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['%a get param  EFI_OPLUS_PARAM_SILICON_RECHECK_BOOTTHD fail %r', '%a is_need_check %d last_thd_mv %d  %r', 'EFI_SiliconCheckBootThd', '[EFI_DeadBatteryCheck]GetOplusBootMode %d']
+  .text rva=0x094c0: [str x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; adrp x8, #0x3f000
+     caller_strs: ['%a get param  EFI_OPLUS_PARAM_SILICON_RECHECK_BOOTTHD fail %r', '%a is_need_check %d last_thd_mv %d  %r', 'EFI_SiliconCheckBootThd', '[EFI_DeadBatteryCheck]GetOplusBootMode %d']
+  .text rva=0x1acfc: [sub sp, sp, #0x30] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: stp x29, x30, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+     caller_strs: ['disable charging, battery_type:%d', 'BOOT Error Code from SDAM = 0x%lx']
+  .text rva=0x1ad00: [stp x29, x30, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; sub sp, sp, #0x30 | next: stp x20, x19, [sp, #0x20] ; add x29, sp, #0x10
+     caller_strs: ['disable charging, battery_type:%d', 'BOOT Error Code from SDAM = 0x%lx']
+  .text rva=0x26410: [bl #0x10ad8] ==> [mov w0, wzr]
+     prev: add x8, x8, x21 ; ldp w1, w0, [x8, #0xc] | next: cbnz w0, #0x2632c ; ldr x8, [x19, #0x20]
+     callee_strs: ['pm_coincell_driver.c']
+
+=== dodge/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.patched.efi (5 word diffs) ===
+  .text rva=0x06c1c: [blr x9] ==> [nop ]
+     prev: ldp w4, w5, [x8, #8] ; ldr w6, [x8, #0x10] | next: ldr x8, [sp, #0x38] ; mov w7, w0
+     caller_strs: ['batt-info-array', 'Set pmic %02x %02x %04x %02x %2x rc= %d']
+  .text rva=0x0eccc: [blr x8] ==> [nop ]
+     prev: mov w1, wzr ; mov w2, wzr | next: orr x19, x0, x19 ; adrp x20, #0x21000
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x0ecf0: [blr x8] ==> [nop ]
+     prev: ldr x8, [x9, #0x278] ; cset w0, ne | next: ldr x8, [x21, #0xe28] ; orr x19, x0, x19
+     caller_strs: ['ChargerLib:: %a Writing UEFI config settings for charging limit feature', 'ChargerLibTarget_Init']
+  .text rva=0x11a8c: [stp x29, x30, [sp, #-0x20]!] ==> [mov w0, wzr]
+     prev: add sp, sp, #0x30 ; ret  | next: stp x20, x19, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+  .text rva=0x11a90: [stp x20, x19, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x20]! | next: mov x29, sp ; adrp x8, #0x21000
+     caller_strs: ['ChargerLib:: %a WDOG Bite may have happened, Toggling charging command to re-enable charging.', 'ChargerLibTarget_InitializeCharging']
+
+=== dodge/QcomPkg/Drivers/SPMIDxe/SPMIDxe.patched.efi (2 word diffs) ===
+  .text rva=0x02da8: [stp x29, x30, [sp, #-0x30]!] ==> [mov w0, wzr]
+     prev: ldp x29, x30, [sp], #0x20 ; ret  | next: stp x22, x21, [sp, #0x10] ; stp x20, x19, [sp, #0x20]
+  .text rva=0x02dac: [stp x22, x21, [sp, #0x10]] ==> [ret ]
+     prev: ret  ; stp x29, x30, [sp, #-0x30]! | next: stp x20, x19, [sp, #0x20] ; mov x29, sp
+
+=== dodge/QcomPkg/Drivers/TzDxe/TzDxeLA.patched.efi (1 word diffs) ===
+  .data off=0x0f5b0: 0x00000000 ==> 0x00000001
+
+=== dodge/QcomPkg/Drivers/UFSDxe/UFSDxe.patched.efi (12 word diffs) ===
+  .data off=0x00e5c: 0x0003aa64 ==> 0x0004aa64
+  .data off=0x00ea8: 0x00025000 ==> 0x00026000
+  .data off=0x00fd8: 0x00000000 ==> 0x7478652e
+  .data off=0x00fdc: 0x00000000 ==> 0x00006172
+  .data off=0x00fe0: 0x00000000 ==> 0x00001000
+  .data off=0x00fe4: 0x00000000 ==> 0x00025000
+  .data off=0x00fe8: 0x00000000 ==> 0x00001000
+  .data off=0x00fec: 0x00000000 ==> 0x00025000
+  .data off=0x00ffc: 0x00000000 ==> 0x60000020
+  .text rva=0x0a998: [bl #0xbfa4] ==> [mov w1, #1]
+     prev: cmp w20, #0xd0 ; b.ne #0xaa08 | next: cbnz w0, #0xa94c ; mov x0, x19
+  .text rva=0x0a99c: [cbnz w0, #0xa94c] ==> [bl #0xc0d0]
+     prev: b.ne #0xaa08 ; bl #0xbfa4 | next: mov x0, x19 ; bl #0xd294
+  .text rva=0x1191c: [bl #0x11284] ==> [b #0x25000]
+     prev: b #0x11930 ; mov x0, x19 | next: cbz w0, #0x11930 ; mov w22, w0
+
+=== dodge/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.patched.efi (1 word diffs) ===
+  .text rva=0x04bb0: [cbz w8, #0x4bd4] ==> [b #0x4bd4]
+     prev: adrp x8, #0x14000 ; ldrb w8, [x8, #0x78c] | next: ldr x8, [x20, #0x778] ; adrp x1, #0xf000
+     caller_strs: ['USB0']
+
+=== dodge/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.patched.efi (1 word diffs) ===
+  .text rva=0x0403c: [mov w8, #0x80] ==> [mov w8, #0]
+     prev: blr x8 ; adrp x2, #0xa000 | next: mov w9, #4 ; mov w10, #2
+     caller_strs: ['%a: qhsusb_fd_ms_send_request failed.', 'handle_read_format_capacity', 'QualcommMMC Storage     1.00UNKNOWN', 'MMC Storage     1.00UNKNOWN', '1.00UNKNOWN']
+
+=== aston/QcomPkg/Drivers/DisplayDxe/DisplayDxe.patched.efi (7 word diffs) ===
+  .text rva=0x0f808: [stp x29, x30, [sp, #-0x50]!] ==> [ret ]
+     prev: mov w19, #4 ; b #0xf7c4 | next: str x25, [sp, #0x10] ; mov x29, sp
+     caller_strs: ['DisplayDxe: I2CDriver_Init() failed eStatus=%d', 'DisplayDxe: Invalid DSI Device ID %d', 'DisplayDxe: MDP_OSAL_CALLOC failed', 'DisplayDxe: DSIDriver_Close(MDP_CLOCKTYPE_DSI%d) failed']
+  .text rva=0x10b68: [bl #0xb404] ==> [nop ]
+     prev: add x2, sp, #8 ; mov w1, #8 | next: cbz w0, #0x10b80 ; adrp x1, #0x3b000
+     caller_strs: ['DisplayDxe: DSIDriver_Init() failed', 'DisplayDxe: MDPPlatformConfigure(MDPPLATFORM_CONFIG_RESETPANEL) failed', 'DisplayDxe: DSIDriver_SetMode() failed']
+     callee_strs: ['Panel gamma96_120 command send failed', 'Panel gamma97_120 command send failed', 'Panel CmdGammaDisable command send failed', 'Panel PageDefaultCommand command send failed']
+  .text rva=0x10b6c: [cbz w0, #0x10b80] ==> [b #0x10b80]
+     prev: mov w1, #8 ; bl #0xb404 | next: adrp x1, #0x3b000 ; mov w0, #2
+     caller_strs: ['DisplayDxe: DSIDriver_Init() failed', 'DisplayDxe: MDPPlatformConfigure(MDPPLATFORM_CONFIG_RESETPANEL) failed', 'DisplayDxe: DSIDriver_SetMode() failed']
+  .text rva=0x11800: [bl #0x12f88] ==> [nop ]
+     prev: bl #0x15384 ; ldr w0, [x19] | next: mov w1, #0x58 ; add x0, sp, #8
+     callee_strs: ['DSIDriver: DSI%d clock source cannot be configured.', 'DSIDriver: DSI%d Failed to configure post clock config.', 'DSIDriver: DSI%d clocks cannot be disabled.']
+  .text rva=0x11838: [bl #0x132c4] ==> [nop ]
+     prev: b.ne #0x1183c ; ldr w0, [x19] | next: ldr w8, [x20, #0x5d8] ; mov w0, wzr
+  .text rva=0x126e4: [bl #0x14330] ==> [nop ]
+     prev: add x1, sp, #0x50 ; mov w0, w19 | next: ldr x25, [sp, #8] ; mov w27, #0x14
+  .text rva=0x18c78: [bl #0x1f394] ==> [mov w0, #0]
+     prev: add x8, x9, x8 ; ldr w1, [x8, #4] | next: cbz w0, #0x18c90 ; adrp x1, #0x3c000
+     caller_strs: ['MDPLib: MDPInitHwPrivateInfo() failed!', 'MDPLib: HAL_MDP_TrafficCtrl_Init() failed!', 'MDPLib: Failed to find MMU SID mask for this platform!', 'MDPLib: Failed to setup MMU SIDs!']
+     callee_strs: ['DISPLAY']

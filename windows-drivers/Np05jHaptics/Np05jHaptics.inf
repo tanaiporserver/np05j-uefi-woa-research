@@ -1,0 +1,70 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jHaptics.cat
+DriverVer   = 12/22/2026,3.8.3.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+Firmware_Dir   = 12
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jHaptics.sys = 1,,
+haptic_ram.bin   = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jHaptics_Install, ACPI\NUBI0503
+
+[Np05jHaptics_Install.NT]
+CopyFiles = Np05jHaptics_CopyFiles, Firmware_Dir
+
+[Np05jHaptics_CopyFiles]
+Np05jHaptics.sys
+
+[Firmware_Dir]
+haptic_ram.bin
+
+[Np05jHaptics_Install.NT.HW]
+AddReg = Np05jHaptics_HW_AddReg
+
+[Np05jHaptics_HW_AddReg]
+HKR,,"LowerFilters",0x00010008,"vhf"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jHaptics_Install.NT.Services]
+AddService = Np05jHaptics, 0x00000002, Np05jHaptics_Service_Inst
+
+[Np05jHaptics_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jHaptics.sys
+AddReg         = Np05jHaptics_Params_AddReg
+
+[Np05jHaptics_Params_AddReg]
+HKR,Parameters,StrengthPct,0x00010003,60
+HKR,Parameters,BstVol,0x00010003,10
+HKR,Parameters,ClickWaveId,0x00010003,4
+HKR,Parameters,MaxContDrv2,0x00010003,34
+
+[Np05jHaptics_Install.NT.Wdf]
+KmdfService = Np05jHaptics, Np05jHaptics_wdfsect
+
+[Np05jHaptics_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ManufacturerName = "NP05J WoA Project (SM8750)"
+DiskName         = "NP05J REDMAGIC Astra Dual Haptics Driver Disk"
+DeviceDesc       = "NP05J REDMAGIC Astra Dual AW86938 X-Axis Linear Haptics (VHF + 4D)"
+ServiceDesc      = "NP05J REDMAGIC Astra Dual Haptics Service"

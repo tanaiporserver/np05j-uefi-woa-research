@@ -1,0 +1,97 @@
+;
+; qccdi8750.inf — Native SM8750P EL1-Safe Crash Dump Injector Driver (KMDF 1.33)
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P "Sun"/"Pakala", EL1 Gunyah)
+;         ACPI\VEN_QCOM&DEV_0F2F&SUBSYS_NUBI8750 / ACPI\QCOM0F2F (DSDT.asl CDI0)
+;
+; Fail-closed EL1 defaults:
+;   - EnableHwDloadCookie    = 0 (ZERO writes to TZ/XPU-locked TCSR 0x01FD9000 / SDI / WDT)
+;   - EnableImemReadOnly     = 0 (ZERO unverified MMIO maps; requires validated ACPI _CRS)
+;   - EnableInjectCrash      = 0 (fail-closed against rogue crash-trigger IOCTLs)
+;   - EnableBugCheckCallback = 1 (safe non-paged secondary + triage crash context)
+;   - Demand Start (StartType = 3) — NEVER Boot Start (0).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qccdi8750.cat
+DriverVer   = 12/22/2026,700.1.0.1
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qccdi8750.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64.10.0...16299
+
+[Standard.NTARM64.10.0...16299]
+%DeviceDesc% = qccdi8750_Device, ACPI\VEN_QCOM&DEV_0F2F&SUBSYS_NUBI8750
+%DeviceDesc% = qccdi8750_Device, ACPI\QCOM0F2F
+
+[qccdi8750_Device.NT]
+CopyFiles   = Drivers_Dir
+AddProperty = WDTFSOCDeviceCategory
+
+[Drivers_Dir]
+qccdi8750.sys
+
+[WDTFSOCDeviceCategory]
+{5D078032-6378-437B-8DA5-9B32B7CA3FDD},2,7,,2
+
+[qccdi8750_Device.NT.HW]
+AddReg = qccdi8750_HW_AddReg
+
+[qccdi8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[qccdi8750_Device.NT.Interfaces]
+AddInterface = %cdiInterfaceGuid%,, QcCdi8750.I.addPath
+
+[QcCdi8750.I.addPath]
+AddReg = QcCdi8750.addPath.AddReg
+
+[QcCdi8750.addPath.AddReg]
+HKR,Parameters,"DumpStoreLocation",%REG_SZ%,""
+
+[qccdi8750_Device.NT.Services]
+AddService = qccdi8750,%SPSVCINST_ASSOCSERVICE%,qccdi8750_Service_Inst
+
+[qccdi8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qccdi8750.sys
+AddReg         = qccdi8750_Service_AddReg
+
+[qccdi8750_Service_AddReg]
+HKR,Parameters,"EnableHwDloadCookie",%REG_DWORD%,0
+HKR,Parameters,"EnableImemReadOnly",%REG_DWORD%,0
+HKR,Parameters,"EnableInjectCrash",%REG_DWORD%,0
+HKR,Parameters,"EnableBugCheckCallback",%REG_DWORD%,1
+HKR,Parameters,"ArmWDForSSDumps",%REG_DWORD%,0
+HKR,Parameters,"WDBaseAddress",%REG_DWORD%,0
+
+[qccdi8750_Device.NT.Wdf]
+KmdfService = qccdi8750, qccdi8750_wdfsect
+
+[qccdi8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+REG_SZ                 = 0x00000000
+REG_DWORD              = 0x00010001
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P Native Crash Dump Injector Driver Disk"
+DeviceDesc             = "NP05J SM8750P EL1-Safe Crash Dump Injector"
+ServiceDesc            = "NP05J SM8750P EL1-Safe Crash Dump Injector Service"
+cdiInterfaceGuid       = "{9B8EC8B5-7F1B-4971-A38D-51901FECE0B5}"

@@ -1,0 +1,28 @@
+## @file
+#  GunyahRmSerialPortLib — EDK2 SerialPortLib over Gunyah Guest RM Console (hvc0 / RPC 0x56000083)
+#  Works across SEC/PrePi (pre-MMU), DXE Core, BDS, and Post-ExitBootServices!
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = GunyahRmSerialPortLib
+  FILE_GUID                      = 6C3A8B14-7D22-4E88-9F05-3B1E4C9A8750
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = SerialPortLib
+
+[Sources]
+  GunyahRmSerialPortLib.c
+
+[Sources.AArch64]
+  GunyahGuestHcall.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jGunyahGuestPkg/np05jGunyahGuest.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib

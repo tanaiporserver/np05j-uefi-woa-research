@@ -1,0 +1,29 @@
+#include <verrsrc.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 2,1,0,0
+ PRODUCTVERSION 2,1,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "NP05J WoA Engineering"
+            VALUE "FileDescription", "NP05J Drop-In Windows Hypervisor Platform (Gunyah EL2 Translation Shim)"
+            VALUE "FileVersion", "2.1.0.0"
+            VALUE "InternalName", "WinHvPlatform.dll"
+            VALUE "OriginalFilename", "WinHvPlatform.dll"
+            VALUE "ProductName", "NP05J SM8750P Gunyah EL2 WHP Shim"
+            VALUE "ProductVersion", "2.1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

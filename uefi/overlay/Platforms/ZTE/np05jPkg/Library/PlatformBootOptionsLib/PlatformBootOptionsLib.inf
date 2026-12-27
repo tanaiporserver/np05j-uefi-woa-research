@@ -1,0 +1,23 @@
+##
+#  PlatformBootOptionsLib — Registers NP05J UEFI Fastboot (USB High-Speed) in Mu Boot Menu
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jPlatformBootOptionsLib
+  FILE_GUID                      = 4E503035-4A50-424F-4C49-424641535487
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformBootOptionsLib|DXE_DRIVER
+
+[Sources]
+  PlatformBootOptions.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  MemoryAllocationLib

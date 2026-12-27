@@ -1,0 +1,54 @@
+##
+#  GunyahRmDxe — Gunyah EL2 Telemetry Reader, NFDT Preservation into
+#  EfiReservedMemoryType, Persistent GRMH Handoff, HYPM Fallback, Deferred Scrub,
+#  and Sanctioned HVC64 MsgQ RPC Client v3.0 for SM8750 NP05J.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = GunyahRmDxe
+  FILE_GUID                      = 4E503035-4A47-554E-5941-48524D445845
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 3.0
+  ENTRY_POINT                    = GunyahRmDxeEntry
+
+[Sources]
+  GunyahRmDxe.c
+  Np05jSmmuStaticBypass.c
+
+[Sources.AARCH64]
+  GunyahHcall.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  CacheMaintenanceLib
+  IoLib
+  Np05jSmcLib
+  ArmLib
+  UefiLib
+  DebugLib
+  DxeServicesTableLib
+
+[Guids]
+  gFdtTableGuid
+  gEfiEventExitBootServicesGuid
+
+[Protocols]
+  gNp05jGunyahRmProtocolGuid
+  gEfiHalIommuProtocolGuid
+
+[Depex]
+  gEfiVariableWriteArchProtocolGuid AND gEfiHalIommuProtocolGuid

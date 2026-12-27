@@ -1,0 +1,144 @@
+;
+; qcdx8480_np05j.inf — Path A Render-Only Adreno 830v2 (0x44050001) GPU Driver INF
+; Base Driver : Official HP SC8480XP sp171771.exe qcdx8480 (v32.0.146.0, 01/27/2026)
+; Target      : nubia REDMAGIC Astra (NP05J, SM8750 EL1) — ACPI\VEN_QCOM&DEV_0F36&SUBSYS_NUBI8750
+;
+; Combines:
+;   - 8-site Patched & test-signed qcdxkm8480_np05j.sys (3x DxgkDdiStartDevice Render-Only:
+;     NumberOfVideoPresentSources=0, NumberOfChildren=0, MDP child enum bypassed +
+;     5x Adreno 830v2 0x44050001 3-slice A8x ChipID acceptance patches)
+;   - 6-site Patched qcdxkmbase8480_np05j.bin (GmemSizePerSlice=4MiB, GmemSize=12MiB,
+;     DisableVideo/DisableVideo2/DisableVideo3/DisableExternal=1)
+;   - Official sp171771 DX11/DX12/DirectML/Vulkan/OpenCL ARM64X User-Mode Drivers
+;   - Authentic NP05J signed firmware: qcdxkmsuc8480.mbn (= gen80000_zap.mbn),
+;     gen80000_sqe.fw, gen80000_aqe.fw, gen80000_gmu.bin (+ optional vpu35_4v.mbn/vpu33_4v.mbn)
+; Display remains owned by native patched UEFI DisplayDxe + Windows BasicDisplay.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Display
+ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcdx8480_np05j.cat
+DriverVer   = 01/27/2026,32.0.146.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+Drivers_SysDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcdxkm8480_np05j.sys           = 1,,
+qcdxkmbase8480_np05j.bin       = 1,,
+qcdxkmsuc8480.mbn              = 1,,
+gen80000_zap.mbn               = 1,,
+gen80000_sqe.fw                = 1,,
+gen80000_aqe.fw                = 1,,
+gen80000_gmu.bin               = 1,,
+qcdx11arm64xum.dll             = 1,,
+qcdx12arm64xum.dll             = 1,,
+qcdxdmlarm64x.dll              = 1,,
+qcdxsdarm64x.dll               = 1,,
+qcegparm64x.dll                = 1,,
+qcgpuarm64xcompilercore.dll    = 1,,
+qcclarm64xcompiler.dll         = 1,,
+qcvkarm64xum.dll               = 1,,
+qcvkarm64xcompiler.dll         = 1,,
+qcvk_icd_arm64x.json           = 1,,
+OpenCL_adreno.dll              = 1,,
+OpenCL.dll                     = 1,,
+libgsluser.dll                 = 1,,
+adreno_utils.dll               = 1,,
+CB.dll                         = 1,,
+kcl.dll                        = 1,,
+kernelmanager.dll              = 1,,
+vulkan-1.dll                   = 1,,
+
+[Manufacturer]
+%ManufacturerName% = QCOM_NP05J,NTARM64
+
+[QCOM_NP05J.NTARM64]
+%GpuDeviceDesc% = NP05J_GPU_RenderOnly, ACPI\VEN_QCOM&DEV_0F36&SUBSYS_NUBI8750
+%GpuDeviceDesc% = NP05J_GPU_RenderOnly, ACPI\QCOM0F36
+
+[NP05J_GPU_RenderOnly.NT]
+FeatureScore = D1
+CopyFiles    = Drivers_Dir, Drivers_SysDir, Umd_Dir
+AddReg       = NP05J_GPU_AddReg
+
+[Drivers_Dir]
+qcdxkm8480_np05j.sys
+qcdxkmbase8480_np05j.bin
+gen80000_zap.mbn
+gen80000_sqe.fw
+gen80000_aqe.fw
+gen80000_gmu.bin
+
+[Drivers_SysDir]
+qcdxkmsuc8480.mbn,,,0x00004000
+
+[Umd_Dir]
+qcdx11arm64xum.dll
+qcdx12arm64xum.dll
+qcdxdmlarm64x.dll
+qcdxsdarm64x.dll
+qcegparm64x.dll
+qcgpuarm64xcompilercore.dll
+qcclarm64xcompiler.dll
+qcvkarm64xum.dll
+qcvkarm64xcompiler.dll
+qcvk_icd_arm64x.json
+OpenCL_adreno.dll
+OpenCL.dll
+libgsluser.dll
+adreno_utils.dll
+CB.dll
+kcl.dll
+kernelmanager.dll
+vulkan-1.dll
+
+[NP05J_GPU_AddReg]
+; User-Mode Drivers (DX11 + DX12 ARM64X from official sp171771 qcdx8480 v32.0.146.0)
+HKR,,InstalledDisplayDrivers,0x00010000,"qcdx11arm64xum","qcdx11arm64xum","qcdx11arm64xum","qcdx12arm64xum"
+HKR,,UserModeDriverName,0x00010000,"qcdx11arm64xum.dll","qcdx11arm64xum.dll","qcdx11arm64xum.dll","qcdx12arm64xum.dll"
+HKR,,HwQueuedRenderPacketGroupLimitPerNode,0x00000001,00,00,00,04
+HKR,,AcpiBaseBootCount,0x00010001,0
+HKR,,AcpiBaseFile,0x00000000,"qcdxkmbase8480_np05j.bin"
+; Vulkan ICD registration
+HKLM,"SOFTWARE\Khronos\Vulkan\Drivers","%13%\qcvk_icd_arm64x.json",0x00010001,0
+; Path A Render-Only + Adreno 830v2 (0x44050001, 3 slices, 12 MiB GMEM, 1200 MHz)
+HKR,,RenderOnlyDevice,0x00010001,1
+HKR,,DisableDisplayEngine,0x00010001,1
+HKR,,DisableVideo,0x00010001,1
+HKR,,DisableVideo2,0x00010001,1
+HKR,,DisableMDPBLT,0x00010001,1
+HKR,,DisableRotator,0x00010001,1
+HKR,,AdrenoChipIdOverride,0x00010001,0x44050001
+HKR,,AdrenoSliceCount,0x00010001,3
+HKR,,AdrenoGmemSizeMB,0x00010001,12
+HKR,,ZapShaderFile,0x00000000,"qcdxkmsuc8480.mbn"
+HKR,,SqeFirmwareFile,0x00000000,"gen80000_sqe.fw"
+HKR,,GmuFirmwareFile,0x00000000,"gen80000_gmu.bin"
+; 64-bit WDDM shared VRAM commit ceiling (75% of 24 GB ~ 17.6 GB) & 15s TDR
+HKLM,"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MemoryManager","SystemPartitionCommitLimitPercentage",0x00010001,75
+HKLM,"SYSTEM\CurrentControlSet\Control\GraphicsDrivers","TdrDelay",0x00010001,15
+
+[NP05J_GPU_RenderOnly.NT.Services]
+AddService = qcdxkm8480_np05j,0x00000002,NP05J_GPU_Service_Inst
+
+[NP05J_GPU_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 0
+ServiceBinary  = %13%\qcdxkm8480_np05j.sys
+
+[Strings]
+ManufacturerName = "NP05J-WoA Project (Qualcomm Adreno X2/830v2 Path A)"
+DiskName         = "NP05J Adreno 830v2 Render-Only Driver Disk (sp171771 Base)"
+GpuDeviceDesc    = "Qualcomm Adreno 830v2 GPU (NP05J Render-Only Path A / sp171771)"
+ServiceDesc      = "NP05J Adreno 830v2 WDDM 3.2 Render-Only Service"

@@ -1,0 +1,49 @@
+##
+#  Np05jCpuPerfDxe — Unlock Snapdragon 8 Elite (SM8750) Oryon Gen 2 CPU Clocks,
+#  2x DDR/LLCC Bandwidth (DDRInfoDxe ReadyToBoot), Oryon AMU Safe EL1 Probe,
+#  and Dynamic ACPI _CPC v3 / _PSD SSDT Installer (Phase 2 + Phase 7C).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jCpuPerfDxe
+  FILE_GUID                      = 4E503035-4A07-4350-5550-455246538750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 3.0
+  ENTRY_POINT                    = Np05jCpuPerfEntry
+
+[Sources]
+  Np05jCpuPerfDxe.c
+  AmuProbeAsm.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  DxeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  IoLib
+  DebugLib
+
+[Guids]
+  gEfiEventReadyToBootGuid
+  gEfiGlobalVariableGuid
+
+[Protocols]
+  gEfiClockProtocolGuid
+  gEfiDDRGetInfoProtocolGuid
+  gEfiCpuArchProtocolGuid
+  gEfiAcpiTableProtocolGuid
+  gEfiVariableWriteArchProtocolGuid
+
+[Depex]
+  gEfiClockProtocolGuid AND gEfiVariableWriteArchProtocolGuid

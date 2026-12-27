@@ -1,0 +1,30 @@
+## @file
+#  Append-only component FV. Do not flash as a firmware device.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[FV.SC8]
+  FvAlignment = 8
+  BlockSize = 0x1000
+  NumBlocks = 0
+  ERASE_POLARITY = 1
+  MEMORY_MAPPED = TRUE
+  READ_ENABLED_CAP = TRUE
+  READ_STATUS = TRUE
+  WRITE_ENABLED_CAP = TRUE
+  WRITE_STATUS = TRUE
+
+  INF np05jPkg/Sc8750xV5Dma/Np05jScCmdDbDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScPilProxyDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScPilDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScGpiDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScI2cDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScSpiDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScWinAcpiUpdateDxe.inf
+  INF np05jPkg/Sc8750xV5Dma/Np05jScAcpiPlatformDxe.inf
+
+[Rule.Common.DXE_DRIVER]
+  FILE DRIVER = $(NAMED_GUID) {
+    DXE_DEPEX DXE_DEPEX $(INF_OUTPUT)/$(MODULE_NAME).depex
+    PE32 PE32 $(INF_OUTPUT)/$(MODULE_NAME).efi
+    UI STRING="$(MODULE_NAME)"
+  }

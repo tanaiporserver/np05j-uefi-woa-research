@@ -1,0 +1,5 @@
+LIBRARY Np05jSmmuv2.sys
+EXPORTS
+    IoGetIommuInterface = Np05jIoGetIommuInterface
+    DllInitialize PRIVATE
+    DllUnload PRIVATE

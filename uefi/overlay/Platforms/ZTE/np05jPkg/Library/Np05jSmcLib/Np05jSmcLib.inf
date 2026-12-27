@@ -1,0 +1,32 @@
+##
+#  Np05jSmcLib — Unified SMCCC v1.2 / Qualcomm SCM Guarded Helper Library
+#  (Glymur ScmDxe pattern: x7=0, bounded w0>0 retry, cache barriers, deny-list)
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jSmcLib
+  FILE_GUID                      = 4E503035-4A53-4D43-4C49-420000008750
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = Np05jSmcLib|DXE_DRIVER DXE_RUNTIME_DRIVER UEFI_APPLICATION UEFI_DRIVER
+
+[Sources]
+  Np05jSmcCore.c
+  Np05jScmProtocol.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  ArmLib
+  ArmSmcLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib

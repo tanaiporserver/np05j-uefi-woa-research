@@ -1,0 +1,111 @@
+;
+; qcsmmu8750.inf — nubia REDMAGIC Astra (NP05J, SM8750P EL1) Native ARM MMU-500 SMMU Driver v1.0.0.0
+; Phase 1 (Zero-UEFI Drop-In): Dual-GUID (ATCU + MMU), Dual-HWID (ACPI\QCOM0FF9 & ACPI\QCOM0F09),
+; PoFx 2-Component Runtime PM + SMMC.bin (AeoB), Full Live XBL SMR Auto-Discovery,
+; OFFI/CTXI/S2CB Registry Overlay under Immutable 177-Row hyp.img VMID 0x03 Firewall,
+; and Zero-Flush EnableIOCoherentPTW=1 (dsb ishst) fast-path.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcsmmu8750.cat
+DriverVer   = 12/26/2026,2.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+Resources_Dir  = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcsmmu8750.sys = 1,,
+SMMC.bin       = 1,,
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc%       = QcSmmu8750_Device, ACPI\QCOM0FF9
+%DeviceDescNative% = QcSmmu8750_Device, ACPI\QCOM0F09
+
+[QcSmmu8750_Device.NT]
+CopyFiles   = Drivers_Dir,Resources_Dir
+AddProperty = WDTFSOCDeviceCategory
+AddReg      = QcSmmu8750_Resource_AddReg
+
+[Drivers_Dir]
+qcsmmu8750.sys
+
+[Resources_Dir]
+SMMC.bin
+
+[QcSmmu8750_Resource_AddReg]
+HKR,Resources,"SMMU",%REG_SZ%,%13%\SMMC.bin
+
+[WDTFSOCDeviceCategory]
+{5D078032-6378-437B-8DA5-9B32B7CA3FDD},2,7,,2
+
+[QcSmmu8750_Device.NT.HW]
+AddReg = QcSmmu8750_HW_AddReg
+
+[QcSmmu8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+HKR,Resources,"SMMU",%REG_SZ%,%13%\SMMC.bin
+
+[QcSmmu8750_Device.NT.Services]
+AddService = qcsmmu8750,%SPSVCINST_ASSOCSERVICE%,QcSmmu8750_Service_Inst
+
+[QcSmmu8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcsmmu8750.sys
+AddReg         = QcSmmu8750_Params_AddReg
+
+[QcSmmu8750_Params_AddReg]
+; Default EnableMask 0x08DF = KGSL|DISPLAY|AUDIO|ADSP|CDSP|SENSORS|VIDEO|EVA
+HKR,Parameters,EnableMask,%REG_DWORD%,0x000008DF
+HKR,Parameters,EnableIOCoherentPTW,%REG_DWORD%,1
+HKR,Parameters,EnableSMMUStallOnFault,%REG_DWORD%,0
+HKR,Parameters,DynamicCBAssignment,%REG_DWORD%,1
+HKR,Parameters,EnablePtCaching,%REG_DWORD%,1
+HKR,Parameters,EnableGuardPages,%REG_DWORD%,1
+HKR,Parameters,EnableFastResume,%REG_DWORD%,1
+HKR,Parameters,PowerManaged,%REG_DWORD%,1
+HKR,Parameters,MdpAridFromIORTData,%REG_DWORD%,0x00030000
+
+; APPS_SMMU (0x15000000, 1 MiB, 4 KiB page): GR0=0, GR1=1, IMP0=2, PMU=3, SSD=4, IMP1=N/A, CB0=+0x80000
+HKR,Parameters\0,"Guid",%REG_SZ%,"{36079AE4-78E8-452D-AF50-0CFF78B2F1CA}"
+HKR,Parameters\0\OFFI,"OFFSETS",%REG_BINARY%,0x00,0x01,0x02,0x03,0x04,0xFF,0x80
+HKR,Parameters\0\EnableSMMUStallOnFault,"Enabled",%REG_DWORD%,0
+
+; KGSL_SMMU (0x03DA0000, 256 KiB, 4 KiB page): GR0=0, GR1=1, IMP0=2, PMU=3, SSD=N/A, IMP1=6, CB0=+0x20000
+HKR,Parameters\1,"Guid",%REG_SZ%,"{9833C712-3292-4FFB-B0F4-2BD20E1F7F66}"
+HKR,Parameters\1\OFFI,"OFFSETS",%REG_BINARY%,0x00,0x01,0x02,0x03,0xFF,0x06,0x20
+HKR,Parameters\1\EnableSMMUStallOnFault,"Enabled",%REG_DWORD%,0
+
+[QcSmmu8750_Device.NT.Wdf]
+KmdfService = qcsmmu8750, QcSmmu8750_wdfsect
+
+[QcSmmu8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+REG_SZ                 = 0x00000000
+REG_BINARY             = 0x00000001
+REG_DWORD              = 0x00010001
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P Native SMMU Driver Disk"
+DeviceDesc             = "NP05J SM8750P EL1 Native ARM MMU-500 SMMU Driver (qcsmmu8750)"
+DeviceDescNative       = "NP05J SM8750P EL1 Native ARM MMU-500 Dual-Node SMMU Driver (qcsmmu8750)"
+ServiceDesc            = "NP05J SM8750P Native SMMU Service"

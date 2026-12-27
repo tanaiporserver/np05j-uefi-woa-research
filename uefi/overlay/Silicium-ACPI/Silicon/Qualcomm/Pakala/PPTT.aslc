@@ -1,0 +1,239 @@
+/** @file
+  PPTT.aslc — Qualcomm SM8750 (Pakala / Sun) Processor Properties Topology Table (PPTT)
+  ACPI 6.6 compliant Oryon Gen 2 Topology (8 cores = 6x Perf + 2x Prime):
+    - 1 Physical Package (SM8750)
+    - Cluster 0 (CLU0, _UID=0x10, Cores 0..5, Perf):  shared 12 MiB L2; private per-core 48 KiB L1D + 128 KiB L1I
+    - Cluster 1 (CLU1, _UID=0x11, Cores 6..7, Prime): shared 12 MiB L2; private per-core 96 KiB L1D + 192 KiB L1I
+  Cluster0/Cluster1 bind explicitly to DSDT ACPI0010 Processor Containers CLU0 (_UID 0x10)
+  and CLU1 (_UID 0x11) via AcpiProcessorIdValid=1 without colliding with CPU0..7 (_UID 0..7).
+  Every core has its own distinct private L1D/L1I cache node (unique CacheId) terminating
+  with NextLevelOfCache = 0 per ACPI 6.5/6.6 Section 5.2.30.1 (NextLevelOfCache must only
+  chain caches owned by the same hierarchy node). Shared 12 MiB cluster L2 nodes
+  (Cluster0L2 @ 0x24 / Cluster1L2 @ 0x40, NextLevelOfCache = 0) are referenced exclusively
+  via Cluster0/Cluster1 PrivateResources so Windows HalpAcpiProcessPptt reports true shared
+  cluster L2 (mask 0x3F / 0xC0) without fabricating per-core L2 + phantom L3 caches.
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+
+#define PAKALA_CACHE_FLAGS_VALID  \
+  {                               \
+    .SizePropertyValid   = 1,     \
+    .NumberOfSetsValid   = 1,     \
+    .AssociativityValid  = 1,     \
+    .AllocationTypeValid = 1,     \
+    .CacheTypeValid      = 1,     \
+    .WritePolicyValid    = 1,     \
+    .LineSizeValid       = 1,     \
+    .CacheIdValid        = 1      \
+  }
+
+#define PAKALA_ICACHE_FLAGS_VALID \
+  {                               \
+    .SizePropertyValid   = 1,     \
+    .NumberOfSetsValid   = 1,     \
+    .AssociativityValid  = 1,     \
+    .AllocationTypeValid = 1,     \
+    .CacheTypeValid      = 1,     \
+    .WritePolicyValid    = 0,     \
+    .LineSizeValid       = 1,     \
+    .CacheIdValid        = 1      \
+  }
+
+#define PAKALA_CACHE_L2_NODE(Id)                                           \
+  {                                                                        \
+    .Type             = EFI_ACPI_6_6_PPTT_TYPE_CACHE,                      \
+    .Length           = sizeof (EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE),        \
+    .Flags            = PAKALA_CACHE_FLAGS_VALID,                          \
+    .NextLevelOfCache = 0,                                                 \
+    .Size             = 0x00C00000U, /* 12 MiB = 16384 * 12 * 64 */        \
+    .NumberOfSets     = 16384U,                                            \
+    .Associativity    = 12U,                                               \
+    .Attributes       = {                                                  \
+      .AllocationType = EFI_ACPI_6_6_CACHE_ATTRIBUTES_ALLOCATION_READ_WRITE, \
+      .CacheType      = EFI_ACPI_6_6_CACHE_ATTRIBUTES_CACHE_TYPE_UNIFIED,  \
+      .WritePolicy    = EFI_ACPI_6_6_CACHE_ATTRIBUTES_WRITE_POLICY_WRITE_BACK \
+    },                                                                     \
+    .LineSize         = 64U,                                               \
+    .CacheId          = (Id)                                               \
+  }
+
+#define PAKALA_CORE_CACHE_PAIR(L1dBytes, L1dSets, L1dWays, L1iBytes, L1iSets, L1iWays, NextL2Off, BaseId) \
+  {                                                                                                       \
+    .L1D = {                                                                                              \
+      .Type             = EFI_ACPI_6_6_PPTT_TYPE_CACHE,                                                   \
+      .Length           = sizeof (EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE),                                     \
+      .Flags            = PAKALA_CACHE_FLAGS_VALID,                                                       \
+      .NextLevelOfCache = (NextL2Off),                                                                    \
+      .Size             = (L1dBytes),                                                                     \
+      .NumberOfSets     = (L1dSets),                                                                      \
+      .Associativity    = (L1dWays),                                                                      \
+      .Attributes       = {                                                                               \
+        .AllocationType = EFI_ACPI_6_6_CACHE_ATTRIBUTES_ALLOCATION_READ_WRITE,                            \
+        .CacheType      = EFI_ACPI_6_6_CACHE_ATTRIBUTES_CACHE_TYPE_DATA,                                  \
+        .WritePolicy    = EFI_ACPI_6_6_CACHE_ATTRIBUTES_WRITE_POLICY_WRITE_BACK                           \
+      },                                                                                                  \
+      .LineSize         = 64U,                                                                            \
+      .CacheId          = (BaseId)                                                                        \
+    },                                                                                                    \
+    .L1I = {                                                                                              \
+      .Type             = EFI_ACPI_6_6_PPTT_TYPE_CACHE,                                                   \
+      .Length           = sizeof (EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE),                                     \
+      .Flags            = PAKALA_ICACHE_FLAGS_VALID,                                                      \
+      .NextLevelOfCache = (NextL2Off),                                                                    \
+      .Size             = (L1iBytes),                                                                     \
+      .NumberOfSets     = (L1iSets),                                                                      \
+      .Associativity    = (L1iWays),                                                                      \
+      .Attributes       = {                                                                               \
+        .AllocationType = EFI_ACPI_6_6_CACHE_ATTRIBUTES_ALLOCATION_READ,                                  \
+        .CacheType      = EFI_ACPI_6_6_CACHE_ATTRIBUTES_CACHE_TYPE_INSTRUCTION,                           \
+        .WritePolicy    = 0                                                                               \
+      },                                                                                                  \
+      .LineSize         = 64U,                                                                            \
+      .CacheId          = (BaseId) + 1U                                                                   \
+    }                                                                                                     \
+  }
+
+#define PAKALA_CORE_PROC_ENTRY(Uid, ParentOff, CacheIdx)                                   \
+  {                                                                                        \
+    .Node = {                                                                              \
+      .Type                     = EFI_ACPI_6_6_PPTT_TYPE_PROCESSOR,                        \
+      .Length                   = sizeof (PAKALA_PPTT_CORE_NODE),                          \
+      .Flags                    = {                                                        \
+        .PhysicalPackage         = 0,                                                      \
+        .AcpiProcessorIdValid    = 1,                                                      \
+        .ProcessorIsAThread      = 0,                                                      \
+        .NodeIsALeaf             = 1,                                                      \
+        .IdenticalImplementation = 0                                                       \
+      },                                                                                   \
+      .Parent                   = (ParentOff),                                             \
+      .AcpiProcessorId          = (Uid),                                                   \
+      .NumberOfPrivateResources = 2                                                        \
+    },                                                                                     \
+    .PrivateResources = {                                                                  \
+      OFFSET_OF (PAKALA_PPTT_TABLE, CoreCaches[(CacheIdx)].L1D),                           \
+      OFFSET_OF (PAKALA_PPTT_TABLE, CoreCaches[(CacheIdx)].L1I)                            \
+    }                                                                                      \
+  }
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_6_6_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                 PrivateResources[1];
+} PAKALA_PPTT_CLUSTER_NODE;
+
+typedef struct {
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE  L1D;
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE  L1I;
+} PAKALA_PPTT_CORE_CACHES;
+
+typedef struct {
+  EFI_ACPI_6_6_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                 PrivateResources[2];
+} PAKALA_PPTT_CORE_NODE;
+
+typedef struct {
+  EFI_ACPI_DESCRIPTION_HEADER            Header;
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE      Cluster0L2;
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE      Cluster1L2;
+  EFI_ACPI_6_6_PPTT_STRUCTURE_PROCESSOR  Package;
+  PAKALA_PPTT_CLUSTER_NODE               Cluster0;
+  PAKALA_PPTT_CLUSTER_NODE               Cluster1;
+  PAKALA_PPTT_CORE_CACHES                CoreCaches[8];
+  PAKALA_PPTT_CORE_NODE                  Cores[8];
+} PAKALA_PPTT_TABLE;
+#pragma pack()
+
+PAKALA_PPTT_TABLE PpttTable = {
+  .Header = {
+    .Signature       = EFI_ACPI_6_6_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_STRUCTURE_SIGNATURE,
+    .Length          = sizeof (PAKALA_PPTT_TABLE),
+    .Revision        = EFI_ACPI_6_6_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_REVISION,
+    .OemId           = {'Q', 'C', 'O', 'M', ' ', ' '},
+    .OemTableId      = FixedPcdGet64 (PcdAcpiDefaultOemTableId),
+    .OemRevision     = FixedPcdGet32 (PcdAcpiDefaultOemRevision),
+    .CreatorId       = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+    .CreatorRevision = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+  },
+
+  .Cluster0L2 = PAKALA_CACHE_L2_NODE (0x00000100U),
+  .Cluster1L2 = PAKALA_CACHE_L2_NODE (0x00000200U),
+
+  .Package = {
+    .Type                     = EFI_ACPI_6_6_PPTT_TYPE_PROCESSOR,
+    .Length                   = sizeof (EFI_ACPI_6_6_PPTT_STRUCTURE_PROCESSOR),
+    .Flags                    = {
+      .PhysicalPackage         = 1,
+      .AcpiProcessorIdValid    = 0,
+      .ProcessorIsAThread      = 0,
+      .NodeIsALeaf             = 0,
+      .IdenticalImplementation = 0
+    },
+    .Parent                   = 0,
+    .AcpiProcessorId          = 0,
+    .NumberOfPrivateResources = 0
+  },
+
+  .Cluster0 = {
+    .Node = {
+      .Type                     = EFI_ACPI_6_6_PPTT_TYPE_PROCESSOR,
+      .Length                   = sizeof (PAKALA_PPTT_CLUSTER_NODE),
+      .Flags                    = {
+        .PhysicalPackage         = 0,
+        .AcpiProcessorIdValid    = 1,
+        .ProcessorIsAThread      = 0,
+        .NodeIsALeaf             = 0,
+        .IdenticalImplementation = 1
+      },
+      .Parent                   = OFFSET_OF (PAKALA_PPTT_TABLE, Package),
+      .AcpiProcessorId          = 0x10U,
+      .NumberOfPrivateResources = 1
+    },
+    .PrivateResources = { OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0L2) }
+  },
+
+  .Cluster1 = {
+    .Node = {
+      .Type                     = EFI_ACPI_6_6_PPTT_TYPE_PROCESSOR,
+      .Length                   = sizeof (PAKALA_PPTT_CLUSTER_NODE),
+      .Flags                    = {
+        .PhysicalPackage         = 0,
+        .AcpiProcessorIdValid    = 1,
+        .ProcessorIsAThread      = 0,
+        .NodeIsALeaf             = 0,
+        .IdenticalImplementation = 1
+      },
+      .Parent                   = OFFSET_OF (PAKALA_PPTT_TABLE, Package),
+      .AcpiProcessorId          = 0x11U,
+      .NumberOfPrivateResources = 1
+    },
+    .PrivateResources = { OFFSET_OF (PAKALA_PPTT_TABLE, Cluster1L2) }
+  },
+
+  .CoreCaches = {
+    /* 6x Performance Cores (private 48 KiB L1D + 128 KiB L1I, NextLevel=0; shared 12 MiB L2 via Cluster0) */
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x10U),
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x12U),
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x14U),
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x16U),
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x18U),
+    PAKALA_CORE_CACHE_PAIR (0x0000C000U, 128U, 6U, 0x00020000U, 256U, 8U, 0U, 0x1AU),
+    /* 2x Prime Cores (private 96 KiB L1D + 192 KiB L1I, NextLevel=0; shared 12 MiB L2 via Cluster1) */
+    PAKALA_CORE_CACHE_PAIR (0x00018000U, 256U, 6U, 0x00030000U, 512U, 6U, 0U, 0x20U),
+    PAKALA_CORE_CACHE_PAIR (0x00018000U, 256U, 6U, 0x00030000U, 512U, 6U, 0U, 0x22U)
+  },
+
+  .Cores = {
+    PAKALA_CORE_PROC_ENTRY (0, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 0),
+    PAKALA_CORE_PROC_ENTRY (1, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 1),
+    PAKALA_CORE_PROC_ENTRY (2, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 2),
+    PAKALA_CORE_PROC_ENTRY (3, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 3),
+    PAKALA_CORE_PROC_ENTRY (4, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 4),
+    PAKALA_CORE_PROC_ENTRY (5, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster0), 5),
+    PAKALA_CORE_PROC_ENTRY (6, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster1), 6),
+    PAKALA_CORE_PROC_ENTRY (7, OFFSET_OF (PAKALA_PPTT_TABLE, Cluster1), 7)
+  }
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&PpttTable;

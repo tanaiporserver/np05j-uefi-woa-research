@@ -1,0 +1,108 @@
+;
+; SynapticsTcmSpi.inf — nubia REDMAGIC Astra (NP05J, SM8750)
+; Native KMDF 1.33 HID Miniport (WOA-Project/SynapticsTouch mshidkmdf architecture)
+; + Native Synaptics TouchComm v2 (TCM v2) SPI4 + ZTE NP05J 10-Field Tuning
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ManufacturerName%
+CatalogFile = SynapticsTcmSpi.cat
+DriverVer   = 12/25/2026,4.4.4.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+SynapticsTcmSpi.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = SynapticsTcmSpi_Device, ACPI\SYNA8874
+
+[SynapticsTcmSpi_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+SynapticsTcmSpi.sys
+
+[SynapticsTcmSpi_Device.NT.HW]
+DelReg = SynapticsTcmSpi_HW_DelReg
+AddReg = SynapticsTcmSpi_HW_AddReg
+
+; Cleanly remove legacy VHF LowerFilter when upgrading from v3.x
+[SynapticsTcmSpi_HW_DelReg]
+HKR,,"LowerFilters"
+
+; Attach native Windows HIDClass KMDF miniport filter (WOA-Project/SynapticsTouch stack)
+[SynapticsTcmSpi_HW_AddReg]
+HKR,,"UpperFilters",0x00010000,"mshidkmdf"
+HKR,,"MultiportDevice",0x00010001,0
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[SynapticsTcmSpi_Device.NT.Services]
+AddService = SynapticsTcmSpi,%SPSVCINST_ASSOCSERVICE%,SynapticsTcmSpi_Service_Inst
+
+[SynapticsTcmSpi_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\SynapticsTcmSpi.sys
+AddReg         = SynapticsTcmSpi_Params_AddReg
+
+; Official ZTE NP05J (REDMAGIC Astra) vendor touch tuning defaults (v4.4.3.0 zero-lag tuned)
+; ReportRateMode: 2=240Hz, 1=180Hz (DC 0xE6) | Sensibility=4, FollowHand=4, Stability=0 (DC 0xFA=0x0044)
+; EdgeSuppressionEnable: 0 (DC 0xCA) | CornerSuppressionLevel: 0 (0..3, DC 0xC9) | DisplayRotation: 1=Landscape (DC 0xC8)
+; GameMode: 1=REDMAGIC Gaming (DC 0xEF & 0xF8) | NoDoze: 1 (DC 0x01, zero wake lag when Screen ON)
+; JitterDeadbandPx: 0 | JitterTimerMs: 0 (zero software drag lag)
+; EnableHwOffload: 1 (QUPv3_1 SE4 + gpi_dma1 GPII 0 HW DMA offload) | GsiSpiClockMhz: 10 (dtbo_35 spi-max-frequency=10MHz)
+; TouchAxisMode: 0=Auto (from AppInfo max_x/max_y), 1=Direct, 2=90CW, 3=90CCW, 4=180
+; GpioSpiHalfTicks: 3 (fallback) | TurnaroundUs: 20 (auto steps up on BUSY & decays back) | EnableAttnIrq: 1 | EnableSplitRw: 0
+; Increment ConfigGeneration to trigger live hot-reload within 5 s (no reboot required)
+[SynapticsTcmSpi_Params_AddReg]
+HKR,Parameters,"ReportRateMode",0x00010001,2
+HKR,Parameters,"SensibilityLevel",0x00010001,4
+HKR,Parameters,"FollowHandLevel",0x00010001,4
+HKR,Parameters,"StabilityLevel",0x00010001,0
+HKR,Parameters,"EdgeSuppressionEnable",0x00010001,0
+HKR,Parameters,"CornerSuppressionLevel",0x00010001,0
+HKR,Parameters,"DisplayRotation",0x00010001,1
+HKR,Parameters,"GameMode",0x00010001,1
+HKR,Parameters,"NoDoze",0x00010001,1
+HKR,Parameters,"JitterDeadbandPx",0x00010001,0
+HKR,Parameters,"JitterTimerMs",0x00010001,0
+HKR,Parameters,"TouchAxisMode",0x00010001,0
+HKR,Parameters,"EnableHwOffload",0x00010001,1
+HKR,Parameters,"GsiStrictBarriers",0x00010001,0
+HKR,Parameters,"GsiRingCacheMode",0x00010001,1
+HKR,Parameters,"GsiSpiClockMhz",0x00010001,10
+HKR,Parameters,"GpioSpiHalfTicks",0x00010001,3
+HKR,Parameters,"TurnaroundUs",0x00010001,20
+HKR,Parameters,"EnableAttnIrq",0x00010001,1
+HKR,Parameters,"EnableSplitRw",0x00010001,0
+HKR,Parameters,"EnableWakeGestureInSleep",0x00010001,0
+HKR,Parameters,"ResetOnResume",0x00010001,1
+HKR,Parameters,"TriggerRezero",0x00010001,0
+HKR,Parameters,"ConfigGeneration",0x00010001,1
+
+[SynapticsTcmSpi_Device.NT.Wdf]
+KmdfService = SynapticsTcmSpi, SynapticsTcmSpi_wdfsect
+
+[SynapticsTcmSpi_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Synaptics TCM v2 Touch Driver Disk"
+DeviceDesc             = "NP05J Synaptics TCM v2 SPI4 Multi-Touch Digitizer"
+ServiceDesc            = "NP05J Synaptics TCM v2 SPI4 Touch Service"

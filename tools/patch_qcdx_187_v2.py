@@ -1,0 +1,3040 @@
+#!/usr/bin/env python3
+"""
+patch_qcdx_187_v2.py — Fail-Closed Clean-Rebase Production Builder & Verifier
+for NP05J SM8750P Adreno v2026.12.1 (32.0.187.1 -> 32.0.187.102).
+
+Builds /home/antigravity/np05j-woa/out/qcdx8480_prod_187_v2/ directly from pristine
+STOCK 32.0.187.1 (scratch/qcom_downloads/adreno_2026_12_1_extracted/qcdx8480/),
+incorporating ALL verified blueprint items plus 8 forensic blueprint catches verified
+byte-for-byte on disk:
+  1. GW-WR-EF3D (0x7c2698): true mov w19,#1; b #0x1407c27b8 (epilogue)
+  2. GW-QTIMER-B (0x74f214): true b #0x14074f294 (+0x80 skip)
+  3. GW-PA36-CAP (0x7646b4): true mov x8,#0xfffffffff (0xb2408fe8)
+  4. Dropped GW-NF-21..27 (0x7a0400..0x7a0420): proven compiler .rdata layout false positives
+  5. GW-FOTHK-15 (0x1ace2c -> bl 0x2cb618) & GW-FOTHK-55 (0x14cf94 -> bl 0x2cb3f0)
+  6. Recovered 3 missing v137/GW sites: GW-FOTHK-56 (0x7c084c -> b 0x2cb44c),
+     IDLE-GATE (0x134ba4 -> b 0x134f38, NO idle-drop flicker), gVpuTable (0x5b38a8: 0x40)
+  7. Zero-collision .CRT RW layout (gXlatSlot 0x71b100, gDpXlatSlot 0x71b140..0x71b1bf,
+     gErrTracePtr 0x71b1c0, gGwFothkScratch 0x71b1d0..0x71b1df)
+  8. Explicit recomputation of all cross-section Group D hooks, fothk external branches/ADRPs,
+     P2-IORT ([x26,#0xbbc/#0xbbd]), and fothk struct shifts (+0x6f8, +0xd84, gDispFlagGlobal 0x662270).
+
+EXPLICITLY PRESERVES STOCK DYNAMIC MPO UNTOUCHED at 0x753cd4..0x753ce4 (NO 1-plane hardcode!).
+
+NEVER modifies extracted/, out/qcdx8480_prod_v125/, out/qcdx8480_prod_v130/,
+out/qcdx8480_prod_v137/, out/iris_vpu35_pilot/, tools/patch_qcdx_v137.py, or
+scratch/qcom_downloads/Qualcomm_Adreno_Driver-v2026.12.1.zip.
+"""
+from __future__ import annotations
+
+import copy
+import difflib
+import hashlib
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pefile
+from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
+
+ROOT = Path("/home/antigravity/np05j-woa")
+S187_DIR = ROOT / "scratch" / "qcom_downloads" / "adreno_2026_12_1_extracted" / "qcdx8480"
+BP_JSON = ROOT / "scratch" / "qcom_downloads" / "adreno_2026_12_1_extracted" / "rebase_187_1_blueprint.json"
+GW_SYS = ROOT / "extracted" / "gpu_work_32_0_181_34" / "qcdx8480" / "qcdxkm8480.sys"
+FW_DIR = ROOT / "extracted" / "firmware" / "np05j_vendor_fw"
+V137_DIR = ROOT / "out" / "qcdx8480_prod_v137"
+V137_SYS = V137_DIR / "qcdxkm8480.sys"
+V137_MA107 = V137_DIR / "qcdxkmbase8480_ma_107.bin"
+V137_CRD_DIR = V137_DIR / "qcdxext_crd8480"
+XLAT_DIR = ROOT / "tools" / "vpu_c2_xlat"
+XLAT_LD = XLAT_DIR / "vpu_dp_xlat_187_1.ld"
+
+WORK_DIR = ROOT / "scratch" / "qcdx_187_v2_work"
+BUILD_DIR = WORK_DIR / "xlat_build"
+OUT_DIR = ROOT / "out" / "qcdx8480_prod_187_v2"
+OUT_SYS = OUT_DIR / "qcdxkm8480.sys"
+OUT_MA107 = OUT_DIR / "qcdxkmbase8480_ma_107.bin"
+OUT_CRD_DIR = OUT_DIR / "qcdxext_crd8480"
+AUDIT_JSON = WORK_DIR / "187_v2_preflight_audit.json"
+SHA256SUMS_PATH = WORK_DIR / "SHA256SUMS.txt"
+SUMMARY_MD = WORK_DIR / "verification_summary.md"
+INF_DIFF_PATH = WORK_DIR / "qcdx8480_inf_187_1_to_187_102.diff"
+CRD_INF_DIFF_PATH = WORK_DIR / "qcdxext_crd8480_inf_v137_to_187_102.diff"
+
+CERT_DIR = ROOT / "out" / "testsign_certs"
+CA_CRT = CERT_DIR / "np05j_testsign.crt"
+LEAF_CRT = CERT_DIR / "np05j_leaf.crt"
+LEAF_KEY = CERT_DIR / "np05j_leaf.key"
+
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "qcdx8480_analyzer"))
+sys.path.insert(0, str(ROOT / "tools" / "patchkit"))
+sys.path.insert(0, "/home/antigravity/.gemini/config/plugins/np05j-woa-re-kit/mcp_server")
+
+import np05j_re_mcp as re_mcp  # noqa: E402
+from adapt_gpu_work_np05j import (  # noqa: E402
+    enc_adrp,
+    enc_b,
+    enc_bcond,
+    enc_bl,
+    enc_cbz,
+    parse_pe_protected_ranges,
+    ranges_overlap,
+    sign_pe_with_np05j_ca,
+    strip_pe_signature,
+)
+from build_cat_v2 import build_signed_cat_v2, flat_sha1, flat_sha256  # noqa: E402
+from patch_np05j_v2_fixes import (  # noqa: E402
+    extract_inf_hwids,
+    read_inf_raw,
+    run_cmd,
+    write_inf_raw,
+)
+from patch_qcdx_v100 import (  # noqa: E402
+    ARM64_NOP,
+    IMAGE_BASE,
+    PACIBSP,
+    XLAT_MAGIC_V2,
+    XLAT_VERSION_V2,
+)
+from patch_qcdx_v111 import XLAT_MAX_SIZE_O2  # noqa: E402
+from patch_qcdx_v118 import DP_XLAT_MAGIC  # noqa: E402
+from patch_qcdx_v120 import (  # noqa: E402
+    DP3NM_V120_ALL_SYMS,
+    DP_XLAT_FEATURES_V120,
+    DP_XLAT_VERSION_V120,
+)
+from patch_qcdx_v123 import enc_tbz, run_ossl, sha256_file  # noqa: E402
+from patch_qcdx_v130 import (  # noqa: E402
+    LIVE_SM8750P_GFX_LVL,
+    parse_aeob_exact,
+    parse_consolidated_container,
+    serialize_aeob_exact,
+)
+
+# ============================================================================
+# Target Version & Pristine Input SHA-256 Invariants
+# ============================================================================
+DRIVER_DATE = "12/22/2026"
+DRIVER_VER_STR = "32.0.187.102"
+VER_MS_EXPECTED = 0x00200000
+VER_LS_OLD = 0x00BB0001  # 187.1
+VER_LS_NEW = 0x00BB0066  # 187.102
+
+EXPECTED_PRISTINE_SHA256 = {
+    S187_DIR / "qcdxkm8480.sys": "4251dc6ead05790c6d510df8507b18bcc02acb49c51f1b22c8c319dbca65c8c9",
+    S187_DIR / "qcdxkmbase8480_ma_107.bin": "23123ad0668b70a8b21a57e6d88c15b0caf0f555ae411709d952f4f3a1d95185",
+    S187_DIR / "qcdx8480.inf": "f2b9c84f7403fbe4c1f8b83f07c49629c62c31b51881f94f763d7cd7820e60b3",
+    S187_DIR / "libgsluser.dll": "18a86b339cfe877a0a71799e9a6d9a9bdfac07f1e86b0599440cbffc7cfda45b",
+    S187_DIR / "libqcdx12arm64wslum.so": "e7ed28e269409bcf12559486a136e057f70fa840cc5012fc542fed3e2b097537",
+    S187_DIR / "qcdx11arm64xum.dll": "b22a00b63bbf29da2dbbd824bf704f10051ab2ad8782df46f3ae584eb1fa495e",
+    S187_DIR / "qcdx11chpeum.dll": "0127f7b4655eb2ed5c4bcfc68e61b9dfc6164170349762e9175c8a0c9899691b",
+    S187_DIR / "qcdx11x86um.dll": "65f3574121f52f82a2853b59ee6d54012e27c5cb5e12c70ca12c0d66c0ce0dbe",
+    S187_DIR / "qcdx12arm64xum.dll": "eca39e936a52cc34ee94b9c1587c5cb51d07ff799c38a83fab960d12b2869472",
+    S187_DIR / "qcdx12chpeum.dll": "33071c3b0714df76f6f92d9349378bd9bb1065f494ea2083e8799dabbe0c0f92",
+    S187_DIR / "qcdx12x86um.dll": "1c03ec2a1e532081017831c696d9011a11c13d204c1567369231f82d83ed363d",
+    S187_DIR / "qcdxsdarm64x.dll": "a86c02d717bca4d97793c8b5dd4bb8d8c92f605ce55326485a32df4ac7843a49",
+    S187_DIR / "qcdxsdchpe.dll": "38ac4db968ef3f7ea346dbe0eadf03dc9418b2d8b62038eff08d93686cb9bf1e",
+    S187_DIR / "qcdxsdx86.dll": "d46fdd7d1a568434a4d84c050991a349e04fa57808fba866561b4fb905fe3d34",
+    FW_DIR / "gen80000_zap.mbn": "8a46a335ad78ab666687bd0f62a5653287e1d8c1a574ad5a155b0db508dd65fd",
+    FW_DIR / "vpu35_4v.mbn": "e0a1508322bcd7ab8eb3b84821aed027827b60922580b1b724c8cb5646536f1d",
+    FW_DIR / "gen80000_gmu.bin": "1ad8175e6cd01ea76c64d20b83600038c52dd29844b48d57b11b769b038863a5",
+    V137_CRD_DIR / "qcdxkmext8480_CRD.bin": "9ac45b7127bee1636899917dca3ff1a4ac2230a77a5edda12cf371a81a3362b4",
+    GW_SYS: "b63931c68550004f39ada22f1f5297e46dd27c4d6739215bc7e7e3b658a8379e",
+}
+
+# ============================================================================
+# 32.0.187.1 KMD Layout Constants (100% Binary-Verified)
+# ============================================================================
+RVA_XLAT_BASE = 0x988000
+VA_XLAT_BASE = IMAGE_BASE + RVA_XLAT_BASE
+TARGET_SIZE_OF_IMAGE = 0x9A8000
+S187_DVRT_SEC = 12
+S187_DVRT_OFF = 0x3340
+
+# Zero-collision .CRT RW slots (VSize 0x8 -> 0x1F0, Char 0x48000040 -> 0xC8000040)
+RVA_CRT_XLAT_SLOT = 0x71B100       # 64 B  (0x71b100..0x71b13f)
+RVA_CRT_DP_SLOT = 0x71B140         # 128 B (0x71b140..0x71b1bf, +0x7C = DP_XLAT_FEATURES_V120)
+RVA_CRT_ERR_TRACE_PTR = 0x71B1C0   # 8 B   (0x71b1c0..0x71b1c7)
+RVA_CRT_GW_SCRATCH = 0x71B1D0      # 16 B  (0x71b1d0..0x71b1df: +0=vsync, +4=cur_hz, +8=br, +c=tgt_hz)
+
+# DxKmdAto caves (VSize 0xe0 -> 0x1f0, RawSize 0x200)
+RVA_CAVE_ERR_RING = 0x0010E0       # 72 B  (0x10e0..0x1128)
+RVA_TRAMP_WRITE = 0x001144         # 8 B
+RVA_TRAMP_READ = 0x001164          # 8 B
+RVA_TRAMP_VED_DEC = 0x001184       # 8 B
+RVA_CAVE_CMD_NO_INTF = 0x001190    # 24 B  (0x1190..0x11a8)
+RVA_CAVE_TEAR_UPD = 0x0011B0       # 56 B  (0x11b0..0x11e8)
+
+# .text slack caves (VSize 0x2c88f8 -> 0x2c89fc, RawSize 0x2c8a00)
+RVA_CAVE_P8D1 = 0x2CA900           # 76 B  (0x2ca900..0x2ca94c)
+RVA_CAVE_P5_NULL = 0x2CA950        # 20 B  (0x2ca950..0x2ca964)
+RVA_CAVE_P7_SOCID = 0x2CA964       # 40 B  (0x2ca964..0x2ca98c)
+RVA_CAVE_P9Z = 0x2CA98C            # 36 B  (0x2ca98c..0x2ca9b0)
+RVA_CAVE_SEAMLESS_P2 = 0x2CA9B0    # 44 B  (0x2ca9b0..0x2ca9dc; +0x1c = 0x2ca9cc fallback)
+RVA_CAVE_SEAMLESS_P2_FALLBACK = RVA_CAVE_SEAMLESS_P2 + 0x1C
+
+# Relocated fothk (0x2cb000..0x2cc000 = v137 fothk + 0x3000)
+RVA_FOTHK_START = 0x2CB080
+RVA_FOTHK_END = 0x2CC000
+RVA_EDID_EXT1 = 0x2CBE80
+EDID_EXT1_LEN = 128
+RVA_SWITCH_FPS = 0x2CB97C
+RVA_FOTHK_AR_FAIL_TRAMP = 0x2CBDEC
+RVA_CAVE_PANELCFG = 0x2CBDB0
+RVA_CAVE_SEAMLESS_P1 = 0x2CBE20
+RVA_CAVE_DRR_ACT = 0x2CBE68
+RVA_CAVE_VPU_V78 = 0x2CBF30
+
+# PAGEDATA ErrTrace registry value name (VSize 0x1414 -> 0x1440)
+RVA_PAGEDATA_ERRNAME = 0x980420
+
+# Key Verified S187 Globals & Functions
+RVA_IAT_EXALLOCATEPOOL2 = 0x2CC390
+RVA_IAT_EXFREEPOOLWITHTAG = 0x2CC678
+RVA_G_MDSS_BASE_PTR = 0x5C3C08
+RVA_G_DISP_HANDLE_ARR = 0x5FCCD0
+RVA_G_DISP_PWR_GLOBAL = 0x658648
+RVA_G_DISP_FLAG_GLOBAL = 0x662270
+RVA_G_QDI_DISP1_POWERED_OFF = 0x663090
+RVA_REG_WRITE_FN = 0x74ADD0
+RVA_DRR_ALLOWLIST = 0x4A3430
+RVA_SMOOTH_BRIGHTNESS = 0x1435D8
+RVA_STOCK_MPO_CAPS = 0x753CD4
+
+# Verified .data Patches in S187
+RVA_DATA_DPTX0_LINK_DPIN = 0x5A889C   # 0x0000838C -> 0x00008200
+RVA_DATA_DP_PHY_RES = 0x5AAB38        # (0x00FD0000, 0x00020000) -> (0x088E8000, 0x00004000)
+RVA_DATA_LUTDMA_MASK = 0x5AE868       # 0x000001CB -> 0x00000000
+RVA_DATA_VPU_TABLE = 0x5B38A8         # 0x04030020 -> 0x04030040
+
+# Verified Embedded SQE v0x81 & AQE v0x22 Blobs
+GW_SQE_RVA, GW_SQE_LEN = 0x559270, 0x6D44 * 4     # 0x1B510 B
+S187_SQE_RVA, S187_SQE_SLOT = 0x585290, 0x783C * 4  # 0x1E0F0 B
+GW_AQE_RVA, GW_AQE_LEN = 0x54AD00, 0x18BE * 4     # 0x62F8 B
+S187_AQE_RVA, S187_AQE_SLOT = 0x576D20, 0x2071 * 4  # 0x81C4 B
+
+# Allowed exact-entry CFG hooks in S187 KMD (10 verified function entries)
+KMD_GFIDS_WHITELIST = {
+    0x0717A0,  # VPU-ISR-2 VedDecodeAndClearInterrupts
+    0x1B80F0,  # P8c2-DSIULPS DSIDriver_ULPS
+    0x20A9D0,  # DP-HAL-0
+    0x20AA10,  # DP-HAL-1
+    0x20ABD0,  # DP-HAL-2
+    0x20AE10,  # DP-HAL-3
+    0x20B490,  # DP-HAL-4
+    0x20B590,  # DP-HAL-5
+    0x20B6E0,  # DP-HAL-6
+    0x20B980,  # DP-HAL-7
+}
+
+# Dropped compiler false positives from Group B (S187 already loads exact same .rdata tables)
+DROPPED_GROUP_B_IDS = {f"GW-NF-{i}" for i in range(21, 28)}
+
+# Complete verified external branch target map for relocating v137 fothk (0x2c8080..0x2c9000) -> S187 (0x2cb080..0x2cc000)
+FOTHK_EXT_TARGET_MAP: dict[int, int] = {
+    0x0011B0: RVA_CAVE_TEAR_UPD,
+    0x003B98: 0x003B98,
+    0x003D58: 0x003D58,
+    0x003EF8: 0x003EF8,
+    0x003FD8: 0x003FD8,
+    0x004378: 0x004378,
+    0x004668: 0x004668,
+    0x0098D0: 0x0098D0,
+    0x009914: 0x009914,
+    0x0628D8: 0x062D48,
+    0x10C838: 0x10CC88,
+    0x12A51C: 0x12A96C,
+    0x12A61C: 0x12AA6C,
+    0x12BF10: 0x12C360,
+    0x12C0F0: 0x12C540,
+    0x12E780: 0x12EBD0,
+    0x133BE0: 0x134030,
+    0x14E198: 0x14E838,
+    0x17A740: 0x17B680,
+    0x17A744: 0x17B684,
+    0x17A754: 0x17B694,
+    0x17AE7C: 0x17BDBC,
+    0x17B214: 0x17C154,
+    0x17B314: 0x17C254,
+    0x17FE6C: 0x180DAC,
+    0x184B70: 0x185AB0,
+    0x19A818: 0x1AB538,
+    0x19A88C: 0x1AB5AC,
+    0x19A95C: 0x1AB67C,
+    0x19C5B0: 0x1AD2D0,
+    0x19C738: 0x1AD458,
+    0x1A1FC4: 0x19F7D4,
+    0x1A8438: 0x1A5CA8,
+    0x1A8470: 0x1A5CE0,
+    0x1B3280: 0x1B47A0,
+    0x1B3678: 0x1B4B98,
+    0x1B36D0: 0x1B4BF0,
+    0x1B3AA4: 0x1B4FC4,
+    0x1B3B08: 0x1B5028,
+    0x1B4160: 0x1B5680,
+    0x1B4534: 0x1B5A54,
+    0x1B6F40: 0x1B8460,
+    0x1B7618: 0x1B8B38,
+    0x1B7664: 0x1B8B84,
+    0x1CDBE8: 0x1CF118,
+    0x20D164: 0x20F334,
+    0x227880: 0x229A50,
+    0x2C7FD0: RVA_CAVE_SEAMLESS_P2,
+    0x2C7FEC: RVA_CAVE_SEAMLESS_P2_FALLBACK,
+    0x6F9A80: 0x726A80,
+    0x6F9B80: 0x726B80,
+    0x6F9BB8: 0x726BB8,
+    0x6F9C24: 0x726C24,
+    0x6F9C2C: 0x726C2C,
+    0x6F9C68: 0x726C68,
+    0x6F9E08: 0x726E08,
+    0x6FA0A4: 0x7270A4,
+    0x6FA0F8: 0x7270F8,
+    0x6FA338: 0x727338,
+    0x6FA350: 0x727350,
+    0x6FA3A8: 0x7273A8,
+    0x6FA5E8: 0x7275E8,
+    0x6FAC48: 0x727C48,
+    0x6FAE88: 0x727E88,
+    0x6FB0B8: 0x7280B8,
+    0x6FB248: 0x728248,
+    0x6FB478: 0x728478,
+    0x6FB6E8: 0x7286E8,
+    0x6FB848: 0x728848,
+    0x6FBAB8: 0x728AB8,
+    0x6FBC98: 0x728C98,
+    0x6FBEC8: 0x728EC8,
+    0x6FC128: 0x729128,
+    0x6FC838: 0x729838,
+    0x6FC938: 0x729938,
+    0x7060D0: 0x7330D0,
+    0x71C188: 0x749188,
+    0x784A00: 0x7B2248,
+    0x784A40: 0x7B2288,
+    0x792E60: 0x7C0850,
+    0x7A40B8: 0x7D1C18,
+    0x7A40C8: 0x7D1C28,
+    0x7A40D4: 0x7D1C34,
+    0x7A5724: 0x7D3284,
+    0x7A59CC: 0x7D352C,
+    0x7D362C: 0x80118C,
+    0x7D3718: 0x801278,
+    0x7D4100: 0x801C60,
+}
+
+# ============================================================================
+# ARM64 Encoders
+# ============================================================================
+def enc_add_imm64(rd: int, rn: int, imm12: int) -> int:
+    assert 0 <= imm12 < 0x1000
+    return 0x91000000 | (imm12 << 10) | (rn << 5) | rd
+
+
+def enc_ldr_uimm64(rt: int, rn: int, off: int) -> int:
+    assert (off & 7) == 0 and 0 <= (off >> 3) < 0x1000
+    return 0xF9400000 | ((off >> 3) << 10) | (rn << 5) | rt
+
+
+def enc_str_uimm64(rt: int, rn: int, off: int) -> int:
+    assert (off & 7) == 0 and 0 <= (off >> 3) < 0x1000
+    return 0xF9000000 | ((off >> 3) << 10) | (rn << 5) | rt
+
+
+def enc_ldr_uimm32(rt: int, rn: int, off: int) -> int:
+    assert (off & 3) == 0 and 0 <= (off >> 2) < 0x1000
+    return 0xB9400000 | ((off >> 2) << 10) | (rn << 5) | rt
+
+
+def enc_str_uimm32(rt: int, rn: int, off: int) -> int:
+    assert (off & 3) == 0 and 0 <= (off >> 2) < 0x1000
+    return 0xB9000000 | ((off >> 2) << 10) | (rn << 5) | rt
+
+
+def enc_strb_uimm(rt: int, rn: int, off: int) -> int:
+    assert 0 <= off < 0x1000
+    return 0x39000000 | (off << 10) | (rn << 5) | rt
+
+
+# ============================================================================
+# Step 1: Compile & Audit .xlat + Append All 8 Compact RX Tail Caves
+# ============================================================================
+def compile_and_audit_xlat_187() -> tuple[bytes, dict[str, tuple[int, int]]]:
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    obj_vpu = BUILD_DIR / "vpu_c2_xlat_187.o"
+    obj_dp = BUILD_DIR / "dp_phy_3nm_xlat_187.o"
+    elf = BUILD_DIR / "xlat_187_v1.elf"
+    flat = BUILD_DIR / "xlat_187_v1.bin"
+
+    base_cflags = [
+        "clang",
+        "--target=aarch64-none-elf",
+        "-march=armv8.2-a+lse",
+        "-mgeneral-regs-only",
+        "-ffreestanding",
+        "-ffixed-x18",
+        "-fno-builtin",
+        "-fno-stack-protector",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-fno-jump-tables",
+        "-fno-plt",
+        "-fno-pie",
+        "-mno-outline-atomics",
+        "-mcmodel=small",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wframe-larger-than=1024",
+    ]
+    subprocess.run(
+        base_cflags
+        + [
+            "-DQCDX_187_1=1",
+            "-DXLAT_ENABLE_HEVC=1",
+            "-DXLAT_ENABLE_AV1=1",
+            "-c",
+            str(XLAT_DIR / "vpu_c2_xlat.c"),
+            "-o",
+            str(obj_vpu),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        base_cflags
+        + [
+            "-DDP3NM_V120_HOOK_INIT_PANEL_PARSER=1",
+            "-c",
+            str(XLAT_DIR / "dp_phy_3nm_xlat.c"),
+            "-o",
+            str(obj_dp),
+        ],
+        check=True,
+    )
+
+    lld_cmd = [
+        "ld.lld",
+        "-T",
+        str(XLAT_LD),
+        "--gc-sections",
+        "--no-dynamic-linker",
+        "-static",
+        "-u", "XlatOnWrite",
+        "-u", "XlatOnRead",
+        "-u", "XlatCallVcmMap",
+        "-u", "XlatCallVcmUnmap",
+        "-u", "XlatDecodeDisplayIntrGuard",
+        "-u", "XlatVedPilUnload",
+        "-u", "XlatVedInitVideoCore",
+        "-u", "XlatVedProcessInterrupts",
+        "-u", "XlatVidlibDecodeAndClearInterrupts",
+        "-u", "XlatVedDecodeAndClearInterrupts",
+        "-u", "XlatVedFaultDumpGuard",
+        "-u", "XlatVedDeInitVideoCore",
+    ]
+    for s in DP3NM_V120_ALL_SYMS:
+        lld_cmd += ["-u", s]
+    lld_cmd += [str(obj_vpu), str(obj_dp), "-o", str(elf)]
+    subprocess.run(lld_cmd, check=True)
+    subprocess.run(["llvm-objcopy", "-O", "binary", str(elf), str(flat)], check=True)
+
+    rel_out = subprocess.check_output(["llvm-readelf", "-r", str(elf)], text=True)
+    if "no relocations" not in rel_out.lower():
+        raise RuntimeError(f"FAIL-CLOSED: relocations found in xlat_187_v1.elf!\n{rel_out}")
+
+    nm_out = subprocess.check_output(["llvm-nm", "-S", "-n", str(elf)], text=True)
+    syms: dict[str, tuple[int, int]] = {}
+    for line in nm_out.splitlines():
+        parts = line.split()
+        if len(parts) >= 4:
+            syms[parts[3]] = (int(parts[0], 16), int(parts[1], 16))
+        elif len(parts) >= 3:
+            syms[parts[2]] = (int(parts[0], 16), 0)
+
+    assert syms.get("XlatOnWrite", (None, 0))[0] == VA_XLAT_BASE
+    for req in (
+        "XlatOnRead",
+        "XlatCallVcmMap",
+        "XlatCallVcmUnmap",
+        "XlatDecodeDisplayIntrGuard",
+        "XlatVedPilUnload",
+        "XlatVedInitVideoCore",
+        "XlatVedProcessInterrupts",
+        "XlatVidlibDecodeAndClearInterrupts",
+        "XlatVedDecodeAndClearInterrupts",
+        "XlatVedFaultDumpGuard",
+        "XlatVedDeInitVideoCore",
+        *DP3NM_V120_ALL_SYMS,
+    ):
+        va, sz = syms.get(req, (None, 0))
+        assert va is not None and va > VA_XLAT_BASE and sz > 0, f"Missing/invalid symbol {req}: {va}, {sz}"
+
+    dis_out = subprocess.check_output(["llvm-objdump", "-d", str(elf)], text=True)
+    x18_hits, fp_hits = [], []
+    for line in dis_out.splitlines():
+        if "\t" not in line:
+            continue
+        asm = line.split("\t", 2)[-1]
+        if re.search(r"\b[xw]18\b", asm):
+            x18_hits.append(line)
+        if re.search(r"\b[qvdsbh]([0-9]|[12][0-9]|3[01])\b", asm):
+            fp_hits.append(line)
+    if x18_hits:
+        raise RuntimeError("FAIL-CLOSED: x18 KPCR register touched!\n" + "\n".join(x18_hits[:10]))
+    if fp_hits:
+        raise RuntimeError("FAIL-CLOSED: FP/SIMD register touched!\n" + "\n".join(fp_hits[:10]))
+
+    # Verify -DQCDX_187_1=1 (+0x10 pSub shift) actually took effect in XlatNotifyDirectFence
+    assert "#0xf48]" in dis_out and "#0xf78]" in dis_out, (
+        "FAIL-CLOSED: -DQCDX_187_1=1 pSub +0x10 offsets (#0xf48/#0xf78) not observed in xlat_187_v1.elf!"
+    )
+
+    blob = flat.read_bytes()
+    print(
+        f"  [BUILD] xlat_187_v1.bin (-O2, -DQCDX_187_1=1) = {len(blob):,} B "
+        f"(0x{len(blob):x}), 0 relocs, 0 x18, 0 FP/SIMD, pSub +0x10 verified"
+    )
+    return blob, syms
+
+
+def append_187_caves_to_xlat(xlat_blob: bytes) -> tuple[bytes, dict[str, int]]:
+    """Append all 8 compact RX tail caves into .xlat headroom (<= 0x20000)."""
+    pad_len = (-len(xlat_blob)) & 0xF
+    base_rva = RVA_XLAT_BASE + len(xlat_blob) + pad_len
+    cur = base_rva
+    words: list[int] = []
+    rvas: dict[str, int] = {}
+
+    def add_cave(name: str, insns: list[int]) -> int:
+        nonlocal cur
+        rvas[name] = cur
+        words.extend(insns)
+        cur += len(insns) * 4
+        return rvas[name]
+
+    # 1. CAVE_IDLE_DRR_GATE (20 B)
+    r = cur
+    add_cave("CAVE_IDLE_DRR_GATE", [
+        0x7100067F,                                    # cmp  w19, #1
+        enc_bcond(r + 0x04, r + 0x0C, 1),              # b.ne bail
+        enc_cbz(r + 0x08, r + 0x10, 8, is64=False),    # cbz  w8, ok
+        enc_b(r + 0x0C, 0x134F38),                     # b    #0x140134f38
+        enc_b(r + 0x10, 0x134BA8),                     # b    #0x140134ba8
+    ])
+
+    # 2. CAVE_IDLE_NO_ULPS (24 B)
+    r = cur
+    add_cave("CAVE_IDLE_NO_ULPS", [
+        0x7100067F,                                    # cmp  w19, #1
+        enc_bcond(r + 0x04, r + 0x10, 1),              # b.ne stock
+        0x52800015,                                    # mov  w21, #0
+        enc_b(r + 0x0C, 0x134D88),                     # b    #0x140134d88
+        0x9B397E77,                                    # smull x23, w19, w25
+        enc_b(r + 0x14, 0x134D58),                     # b    #0x140134d58
+    ])
+
+    # 3. CAVE_IDLE_NO_ULPS_RST (28 B)
+    r = cur
+    add_cave("CAVE_IDLE_NO_ULPS_RST", [
+        0x7100067F,                                    # cmp  w19, #1
+        enc_bcond(r + 0x04, r + 0x14, 1),              # b.ne stock
+        0x52800015,                                    # mov  w21, #0
+        0xB93AF69F,                                    # str  wzr, [x20, #0x3af4]
+        enc_b(r + 0x10, 0x134A44),                     # b    #0x140134a44
+        0xD2803408,                                    # mov  x8, #0x1a0
+        enc_b(r + 0x18, 0x134A08),                     # b    #0x140134a08
+    ])
+
+    # 4. CAVE_AUTOREF_CLR (96 B = 24 insns)
+    pa = cur
+    pa_poll = pa + 0x38
+    pa_done = pa + 0x5C
+    add_cave("CAVE_AUTOREF_CLR", [
+        0x531F7D2F,                                    # lsr  w15, w9, #31
+        enc_tbz(pa + 0x04, pa + 0x10, 9, 31, nz=False),
+        0x12007929,                                    # and  w9, w9, #0x7fffffff
+        0xB902B509,                                    # str  w9, [x8, #0x2b4]
+        0xB952B509,                                    # ldr  w9, [x8, #0x12b4]
+        enc_tbz(pa + 0x14, pa + 0x24, 9, 31, nz=False),
+        0x321F01EF,                                    # orr  w15, w15, #2
+        0x12007929,                                    # and  w9, w9, #0x7fffffff
+        0xB912B509,                                    # str  w9, [x8, #0x12b4]
+        0xB9003FEF,                                    # str  w15, [sp, #0x3c]
+        0xD5033F9F,                                    # dsb  sy
+        0x9141790A,                                    # add  x10, x8, #0x5e, lsl #12
+        0xD53BE04B,                                    # mrs  x11, cntvct_el0
+        0xD2A0006E,                                    # movz x14, #3, lsl #16 (0x30000 = 10.24 ms)
+        0xB940094C,                                    # ldr  w12, [x10, #8]
+        0xB960094D,                                    # ldr  w13, [x10, #0x2008]
+        0x2A0D018C,                                    # orr  w12, w12, w13
+        0x7200059F,                                    # tst  w12, #3
+        enc_bcond(pa + 0x48, pa_done, 0),              # b.eq done
+        0xD53BE04D,                                    # mrs  x13, cntvct_el0
+        0xCB0B01AD,                                    # sub  x13, x13, x11
+        0xEB0E01BF,                                    # cmp  x13, x14
+        enc_bcond(pa + 0x58, pa_poll, 3),              # b.lo poll
+        enc_b(pa + 0x5C, 0x2CBA3C),                    # b    #0x1402cba3c (SwitchHx8874Fps DCS Pkt 1)
+    ])
+
+    # 5. CAVE_AUTOREF_RST_FAIL (20 B) + CAVE_AUTOREF_RST_CORE (52 B) = 72 B
+    pf = cur
+    pc = pf + 20
+    rvas["CAVE_AUTOREF_RST_FAIL"] = pf
+    rvas["CAVE_AUTOREF_RST_CORE"] = pc
+    ar_rst = [
+        enc_adrp(pf + 0x00, RVA_G_MDSS_BASE_PTR & ~0xFFF, 8),
+        enc_ldr_uimm64(8, 8, RVA_G_MDSS_BASE_PTR & 0xFFF),
+        enc_cbz(pf + 0x08, pc + 0x2C, 8, is64=True),
+        0x9140D909,                                    # add  x9, x8, #0x36, lsl #12
+        0x5280002C,                                    # mov  w12, #1 (error path)
+        # Core restore:
+        0xB9403FEB,                                    # ldr  w11, [sp, #0x3c]
+        enc_tbz(pc + 0x04, pc + 0x14, 11, 0, nz=False),
+        0xB942B52A,                                    # ldr  w10, [x9, #0x2b4]
+        0x3201014A,                                    # orr  w10, w10, #0x80000000
+        0xB902B52A,                                    # str  w10, [x9, #0x2b4]
+        enc_tbz(pc + 0x14, pc + 0x24, 11, 1, nz=False),
+        0xB952B52A,                                    # ldr  w10, [x9, #0x12b4]
+        0x3201014A,                                    # orr  w10, w10, #0x80000000
+        0xB912B52A,                                    # str  w10, [x9, #0x12b4]
+        0xD5033F9F,                                    # dsb  sy
+        enc_cbz(pc + 0x28, pc + 0x30, 12, is64=False),
+        enc_b(pc + 0x2C, 0x2CBAE4),                    # b    #0x1402cbae4 (epilogue w0!=0)
+        enc_b(pc + 0x30, 0x2CBAE0),                    # b    #0x1402cbae0 (ret_ok w0=0)
+    ]
+    words.extend(ar_rst)
+    cur += len(ar_rst) * 4
+
+    # 6. CAVE_PANELCFG_EXT (28 B = 7 insns, DisplayPowerSavingOverride=0 like v137!)
+    add_cave("CAVE_PANELCFG_EXT", [
+        0x52A00788,                                    # mov  w8, #0x3c0000 (60 << 16)
+        0xB90E8EC8,                                    # str  w8, [x22, #0xe8c]
+        0xB90E92C8,                                    # str  w8, [x22, #0xe90]
+        0x52800008,                                    # mov  w8, #0 (NO autonomous idle-drop!)
+        0xB90E8AC8,                                    # str  w8, [x22, #0xe88]
+        0xA8C17BFD,                                    # ldp  x29, x30, [sp], #0x10
+        0xD65F03C0,                                    # ret
+    ])
+
+    # 7. ErrTrace Caves relocated out of shrunk PAGE slack (180 B = 45 insns)
+    e_init = cur
+    e_h2 = e_init + 88
+    e_h3 = e_h2 + 28
+    e_regwr = e_h3 + 28
+    rvas["CAVE_ERR_TRACE_INIT"] = e_init
+    rvas["CAVE_ERR_TRACE_H2"] = e_h2
+    rvas["CAVE_ERR_TRACE_H3"] = e_h3
+    rvas["CAVE_ERR_TRACE_REGWR"] = e_regwr
+    err_page = RVA_CRT_ERR_TRACE_PTR & ~0xFFF
+    err_off = RVA_CRT_ERR_TRACE_PTR & 0xFFF
+    iat_page = RVA_IAT_EXALLOCATEPOOL2 & ~0xFFF
+    iat_off = RVA_IAT_EXALLOCATEPOOL2 & 0xFFF
+    err_insns = [
+        # CAVE_ERR_TRACE_INIT (88 B = 22 insns, hooked from 0x75a828 -> returns 0x75a82c)
+        0xAA0003F5,                                              # +00: mov  x21, x0
+        0xAA0103F4,                                              # +04: mov  x20, x1
+        enc_adrp(e_init + 0x08, err_page, 8),                    # +08: adrp x8, .CRT
+        enc_ldr_uimm64(9, 8, err_off),                           # +0c: ldr  x9, [x8, #0x1c0]
+        enc_cbz(e_init + 0x10, e_init + 0x48, 9, is64=True, nz=True),  # +10: cbnz x9, done
+        0xD2800800,                                              # +14: mov  x0, #0x40 (POOL_FLAG_NON_PAGED)
+        0xD2808201,                                              # +18: mov  x1, #0x410
+        0x528A09C2,                                              # +1c: mov  w2, #0x504e
+        0x72A6A602,                                              # +20: movk w2, #0x3530, lsl #16 ('NP05')
+        enc_adrp(e_init + 0x24, iat_page, 8),                    # +24: adrp x8, .rdata IAT
+        enc_ldr_uimm64(8, 8, iat_off),                           # +28: ldr  x8, [x8, #0x390] (ExAllocatePool2)
+        0xD63F0100,                                              # +2c: blr  x8
+        enc_cbz(e_init + 0x30, e_init + 0x48, 0, is64=True),     # +30: cbz  x0, done
+        0x528A09C9,                                              # +34: mov  w9, #0x504e
+        0x72A6A609,                                              # +38: movk w9, #0x3530, lsl #16
+        0xB9000009,                                              # +3c: str  w9, [x0]
+        enc_adrp(e_init + 0x40, err_page, 8),                    # +40: adrp x8, .CRT
+        enc_str_uimm64(0, 8, err_off),                           # +44: str  x0, [x8, #0x1c0]
+        0xAA1503E0,                                              # +48: mov  x0, x21
+        0xAA1403E1,                                              # +4c: mov  x1, x20
+        0x4F00E410,                                              # +50: movi v16.16b, #0 (displaced 0x75a828)
+        enc_b(e_init + 0x54, 0x75A82C),                          # +54: b    #0x14075a82c
+        # CAVE_ERR_TRACE_H2 (28 B = 7 insns, hooked from 0x75b6f8 -> returns 0x75b6fc)
+        enc_adrp(e_h2 + 0x00, err_page, 5),                      # +00: adrp x5, .CRT
+        enc_ldr_uimm64(5, 5, err_off),                           # +04: ldr  x5, [x5, #0x1c0]
+        enc_cbz(e_h2 + 0x08, e_h2 + 0x14, 5, is64=True),         # +08: cbz  x5, skip
+        0xB9000CB6,                                              # +0c: str  w22, [x5, #0xc]
+        enc_bl(e_h2 + 0x10, e_regwr),                            # +10: bl   CAVE_ERR_TRACE_REGWR
+        0x2A1603E0,                                              # +14: mov  w0, w22
+        enc_b(e_h2 + 0x18, 0x75B6FC),                            # +18: b    #0x14075b6fc
+        # CAVE_ERR_TRACE_H3 (28 B = 7 insns, hooked from 0x761744 -> returns 0x761748)
+        enc_adrp(e_h3 + 0x00, err_page, 5),                      # +00: adrp x5, .CRT
+        enc_ldr_uimm64(5, 5, err_off),                           # +04: ldr  x5, [x5, #0x1c0]
+        enc_cbz(e_h3 + 0x08, e_h3 + 0x14, 5, is64=True),         # +08: cbz  x5, skip
+        0xB90008B5,                                              # +0c: str  w21, [x5, #8]
+        enc_bl(e_h3 + 0x10, e_regwr),                            # +10: bl   CAVE_ERR_TRACE_REGWR
+        0x2A1503E0,                                              # +14: mov  w0, w21
+        enc_b(e_h3 + 0x18, 0x761748),                            # +18: b    #0x140761748
+        # CAVE_ERR_TRACE_REGWR (36 B = 9 insns)
+        0xAA0503E0,                                              # +00: mov  x0, x5
+        0xD2800001,                                              # +04: mov  x1, #0
+        0x52800002,                                              # +08: mov  w2, #0
+        enc_adrp(e_regwr + 0x0C, RVA_PAGEDATA_ERRNAME & ~0xFFF, 3),  # +0c: adrp x3, PAGEDATA
+        enc_add_imm64(3, 3, RVA_PAGEDATA_ERRNAME & 0xFFF),       # +10: add  x3, x3, #0x420 ("Np05jErrTrace")
+        0x52800004,                                              # +14: mov  w4, #0
+        0x52800066,                                              # +18: mov  w6, #3 (REG_BINARY)
+        0x52808207,                                              # +1c: mov  w7, #0x410
+        enc_b(e_regwr + 0x20, RVA_REG_WRITE_FN),                 # +20: b    #0x14074add0
+    ]
+    assert len(err_insns) * 4 == 180
+    words.extend(err_insns)
+    cur += len(err_insns) * 4
+
+    # 8. CAVE_VPU_V77_F40 (16 B = 4 insns, hooked from 0x809ff4 -> returns 0x809ff8)
+    r = cur
+    add_cave("CAVE_VPU_V77_F40", [
+        0x913D0339,                                    # add  x25, x25, #0xf40
+        0x113D016B,                                    # add  w11, w11, #0xf40
+        0xF900CEB9,                                    # str  x25, [x21, #0x198]
+        enc_b(r + 0x0C, 0x809FF8),                     # b    #0x140809ff8
+    ])
+
+    # 9. CAVE_DPU12_REMAP_1 (24 B = 6 insns, hooked at 0x17414C in MDPInitHwCatalog 0x1740F8)
+    # Remaps SM8750P DPU 12.0 (w8=12, w11=0) -> 12.2 (w11=2) before indexing table[12]@0x4B0830;
+    # leaves authentic 12.0 stored at [x20, #0x0C/#0x10].
+    r = cur
+    add_cave("CAVE_DPU12_REMAP_1", [
+        0x7100311F,                                    # +00: cmp  w8, #12
+        enc_bcond(r + 0x04, r + 0x10, 1),              # +04: b.ne +0x10
+        enc_cbz(r + 0x08, r + 0x10, 11, is64=False, nz=True),  # +08: cbnz w11, +0x10
+        0x5280004B,                                    # +0c: mov  w11, #2
+        0x7100297F,                                    # +10: cmp  w11, #0xa (displaced 0x17414C)
+        enc_b(r + 0x14, 0x174150),                     # +14: b    #0x140174150
+    ])
+
+    # 10. CAVE_DPU12_REMAP_2A (24 B = 6 insns, hooked at 0x1439E4 in fn_0x1439B0 validation)
+    r = cur
+    add_cave("CAVE_DPU12_REMAP_2A", [
+        0x7100317F,                                    # +00: cmp  w11, #12
+        enc_bcond(r + 0x04, r + 0x10, 1),              # +04: b.ne +0x10
+        enc_cbz(r + 0x08, r + 0x10, 10, is64=False, nz=True),  # +08: cbnz w10, +0x10
+        0x5280004A,                                    # +0c: mov  w10, #2
+        0x7100295F,                                    # +10: cmp  w10, #0xa (displaced 0x1439E4)
+        enc_b(r + 0x14, 0x1439E8),                     # +14: b    #0x1401439e8
+    ])
+
+    # 11. CAVE_DPU12_REMAP_2B (28 B = 7 insns, hooked at 0x143A9C in fn_0x1439B0 post-reload fetch)
+    r = cur
+    add_cave("CAVE_DPU12_REMAP_2B", [
+        enc_cbz(r + 0x00, r + 0x14, 9, is64=False, nz=True),   # +00: cbnz w9, +0x14
+        0xB9400EA8,                                    # +04: ldr  w8, [x21, #0xc] (Major)
+        0x7100311F,                                    # +08: cmp  w8, #12
+        enc_bcond(r + 0x0C, r + 0x14, 1),              # +0c: b.ne +0x14
+        0x52800049,                                    # +10: mov  w9, #2
+        0xF9434A88,                                    # +14: ldr  x8, [x20, #0x690] (displaced 0x143A9C)
+        enc_b(r + 0x18, 0x143AA0),                     # +18: b    #0x140143aa0
+    ])
+
+    tail_bytes = b"".join(struct.pack("<I", w) for w in words)
+    combined = xlat_blob + (b"\x00" * pad_len) + tail_bytes
+    assert len(combined) <= XLAT_MAX_SIZE_O2, (
+        f"FAIL-CLOSED: Combined .xlat+caves {len(combined)} (0x{len(combined):x}) > 0x{XLAT_MAX_SIZE_O2:x}"
+    )
+    print(
+        f"  [CAVES] Appended 8 RX caves ({len(tail_bytes)} B) to .xlat tail -> total {len(combined):,} B "
+        f"(headroom={XLAT_MAX_SIZE_O2 - len(combined):,} B inside 0x{XLAT_MAX_SIZE_O2:x})"
+    )
+    return combined, rvas
+
+
+# ============================================================================
+# Step 2: Build Standalone Caves (DxKmdAto, .text Slack) & Relocate fothk
+# ============================================================================
+def build_dxkmdato_and_text_caves(xlat_caves: dict[str, int]) -> dict[str, tuple[int, bytes]]:
+    caves: dict[str, tuple[int, bytes]] = {}
+
+    # DxKmdAto: CAVE_ERR_TRACE_RING (72 B @ 0x0010e0..0x001128)
+    pe_r = RVA_CAVE_ERR_RING
+    err_page = RVA_CRT_ERR_TRACE_PTR & ~0xFFF
+    err_off = RVA_CRT_ERR_TRACE_PTR & 0xFFF
+    c_ring = [
+        0x7100041F,                                    # +00: cmp  w0, #1
+        enc_bcond(pe_r + 0x04, pe_r + 0x40, 8),        # +04: b.hi ret_path
+        enc_adrp(pe_r + 0x08, err_page, 8),            # +08: adrp x8, .CRT
+        enc_ldr_uimm64(8, 8, err_off),                 # +0c: ldr  x8, [x8, #0x1c0]
+        enc_cbz(pe_r + 0x10, pe_r + 0x40, 8, is64=True),
+        0xB9400509,                                    # +14: ldr  w9, [x8, #4]
+        0x1100052A,                                    # +18: add  w10, w9, #1
+        0xB900050A,                                    # +1c: str  w10, [x8, #4]
+        0x1200152A,                                    # +20: and  w10, w9, #0x3f
+        0x9100410B,                                    # +24: add  x11, x8, #0x10
+        0x8B0A116B,                                    # +28: add  x11, x11, x10, lsl #4
+        enc_adrp(pe_r + 0x2C, 0x000000, 12),           # +2c: adrp x12, #0x140000000 (ImageBase)
+        0xCB0C002C,                                    # +30: sub  x12, x1, x12
+        0x29006D6C,                                    # +34: stp  w12, w27, [x11]
+        0x2A00712D,                                    # +38: orr  w13, w9, w0, lsl #28
+        0x2901357A,                                    # +3c: stp  w26, w13, [x11, #8]
+        enc_cbz(pe_r + 0x40, 0x012678, 0, is64=False), # +40: cbz  w0, #0x140012678
+        enc_b(pe_r + 0x44, 0x012620),                  # +44: b    #0x140012620
+    ]
+    assert len(c_ring) * 4 == 72
+    caves["CAVE_ERR_TRACE_RING"] = (pe_r, b"".join(struct.pack("<I", w) for w in c_ring))
+
+    # DxKmdAto: 3 Orig Entry Trampolines
+    caves["OrigWriteTramp"] = (RVA_TRAMP_WRITE, struct.pack("<II", PACIBSP, enc_b(RVA_TRAMP_WRITE + 4, 0x09ABA4)))
+    caves["OrigReadTramp"] = (RVA_TRAMP_READ, struct.pack("<II", PACIBSP, enc_b(RVA_TRAMP_READ + 4, 0x099B2C)))
+    caves["OrigVedDecodeTramp"] = (RVA_TRAMP_VED_DEC, struct.pack("<II", PACIBSP, enc_b(RVA_TRAMP_VED_DEC + 4, 0x0717A4)))
+
+    # DxKmdAto: CAVE_CMD_NO_INTF (24 B @ 0x001190..0x0011a8)
+    pm = RVA_CAVE_CMD_NO_INTF
+    c_cmd = [
+        enc_tbz(pm + 0x00, pm + 0x14, 8, 16, nz=False),
+        0xB94046C8,                                    # ldr  w8, [x22, #0x44]
+        0x7100091F,                                    # cmp  w8, #2
+        enc_bcond(pm + 0x0C, pm + 0x14, 0),            # b.eq skip
+        enc_b(pm + 0x10, 0x12EFA0),                    # b    #0x14012efa0
+        enc_b(pm + 0x14, 0x12EFE4),                    # b    #0x14012efe4
+    ]
+    assert len(c_cmd) * 4 == 24
+    caves["CAVE_CMD_NO_INTF"] = (pm, b"".join(struct.pack("<I", w) for w in c_cmd))
+
+    # DxKmdAto: CAVE_TEAR_UPDATE (56 B @ 0x0011b0..0x0011e8, mov w10,#9 BIT3|BIT0!)
+    pt = RVA_CAVE_TEAR_UPD
+    c_tear = [
+        0x72A00316,                                    # movk w22, #0x18, lsl #16
+        0x5280012A,                                    # mov  w10, #9 (BIT3|BIT0)
+        0x9140D909,                                    # add  x9, x8, #0x36, lsl #12
+        0xB902853F,                                    # str  wzr, [x9, #0x284]
+        0xB912853F,                                    # str  wzr, [x9, #0x1284]
+        0xD5033F9F,                                    # dsb  sy
+        0xB9028936,                                    # str  w22, [x9, #0x288]
+        0xB9128936,                                    # str  w22, [x9, #0x1288]
+        0xD5033F9F,                                    # dsb  sy
+        0xB902852A,                                    # str  w10, [x9, #0x284]
+        0xB912852A,                                    # str  w10, [x9, #0x1284]
+        0xD5033F9F,                                    # dsb  sy
+        0x5280000C,                                    # mov  w12, #0 (success -> ret_ok)
+        enc_b(pt + 0x34, xlat_caves["CAVE_AUTOREF_RST_CORE"]),
+    ]
+    assert len(c_tear) * 4 == 56
+    caves["CAVE_TEAR_UPDATE"] = (pt, b"".join(struct.pack("<I", w) for w in c_tear))
+
+    # .text slack: CAVE_P8D1_PWRCHG (76 B @ 0x2ca900..0x2ca94c)
+    p8 = RVA_CAVE_P8D1
+    dh1 = RVA_G_DISP_HANDLE_ARR + 8  # gDispHandleArr[1] = 0x5fccd8
+    c_p8d1 = [
+        0x7100075F,                                    # +00: cmp  w26, #1
+        enc_bcond(p8 + 0x04, p8 + 0x40, 1),            # +04: b.ne fallback
+        0xB8756AC8,                                    # +08: ldr  w8, [x22, x21]
+        enc_cbz(p8 + 0x0C, p8 + 0x40, 8, is64=False),  # +0c: cbz  w8, fallback
+        enc_adrp(p8 + 0x10, dh1 & ~0xFFF, 8),          # +10: adrp x8, gDispHandleArr
+        enc_ldr_uimm64(8, 8, dh1 & 0xFFF),             # +14: ldr  x8, [x8, #0xcd8]
+        enc_cbz(p8 + 0x18, p8 + 0x40, 8, is64=True),   # +18: cbz  x8, fallback
+        0xF9400509,                                    # +1c: ldr  x9, [x8, #8]
+        enc_cbz(p8 + 0x20, p8 + 0x40, 9, is64=True),   # +20: cbz  x9, fallback
+        0xF9400D09,                                    # +24: ldr  x9, [x8, #0x18]
+        enc_cbz(p8 + 0x28, p8 + 0x40, 9, is64=True),   # +28: cbz  x9, fallback
+        0x2A1903E1,                                    # +2c: mov  w1, w25
+        0x2A1A03E0,                                    # +30: mov  w0, w26
+        enc_bl(p8 + 0x34, 0x12C228),                   # +34: bl   #0x14012c228
+        enc_b(p8 + 0x38, 0x2CBE00),                    # +38: b    #0x1402cbe00
+        ARM64_NOP,                                     # +3c: nop
+        enc_cbz(p8 + 0x40, p8 + 0x48, 25, is64=False), # +40: cbz  w25, off_path
+        enc_b(p8 + 0x44, 0x12C4BC),                    # +44: b    #0x14012c4bc
+        enc_b(p8 + 0x48, 0x12C42C),                    # +48: b    #0x14012c42c
+    ]
+    assert len(c_p8d1) * 4 == 76
+    caves["CAVE_P8D1_PWRCHG"] = (p8, b"".join(struct.pack("<I", w) for w in c_p8d1))
+
+    # .text slack: CAVE_P5_NULL (20 B @ 0x2ca950..0x2ca964)
+    p5 = RVA_CAVE_P5_NULL
+    c_p5 = [
+        enc_cbz(p5 + 0x00, p5 + 0x0C, 25, is64=True),
+        0xF9401728,                                    # ldr  x8, [x25, #0x28]
+        enc_b(p5 + 0x08, 0x00B1F4),
+        0xD2800008,                                    # mov  x8, #0
+        enc_b(p5 + 0x10, 0x00B1F4),
+    ]
+    assert len(c_p5) * 4 == 20
+    caves["CAVE_P5_NULL"] = (p5, b"".join(struct.pack("<I", w) for w in c_p5))
+
+    # .text slack: CAVE_P7_SOCID (40 B @ 0x2ca964..0x2ca98c)
+    p7 = RVA_CAVE_P7_SOCID
+    c_p7 = [
+        0xB9406E68,                                    # +00: ldr  w8, [x19, #0x6c]
+        0xB9400A89,                                    # +04: ldr  w9, [x20, #8]
+        0x7109FD3F,                                    # +08: cmp  w9, #0x27f (SM8750)
+        enc_bcond(p7 + 0x0C, p7 + 0x20, 0),            # +0c: b.eq force_a8
+        0x7109A93F,                                    # +10: cmp  w9, #0x26a (SM8750P)
+        enc_bcond(p7 + 0x14, p7 + 0x20, 0),            # +14: b.eq force_a8
+        0x7100891F,                                    # +18: cmp  w8, #0x22
+        enc_bcond(p7 + 0x1C, p7 + 0x24, 8),            # +1c: b.hi ret
+        0x52801508,                                    # +20: mov  w8, #0xa8
+        enc_b(p7 + 0x24, 0x10CC88),                    # +24: b    #0x14010cc88
+    ]
+    assert len(c_p7) * 4 == 40
+    caves["CAVE_P7_SOCID"] = (p7, b"".join(struct.pack("<I", w) for w in c_p7))
+
+    # .text slack: CAVE_P9Z (36 B @ 0x2ca98c..0x2ca9b0)
+    p9 = RVA_CAVE_P9Z
+    c_p9 = [
+        0x3200035A,                                    # +00: orr  w26, w26, #1
+        enc_tbz(p9 + 0x04, p9 + 0x0C, 0, 31, nz=False),
+        enc_b(p9 + 0x08, 0x804ABC),                    # +08: b    #0x140804abc
+        0xF9401BE0,                                    # +0c: ldr  x0, [sp, #0x30]
+        0xF94017E1,                                    # +10: ldr  x1, [sp, #0x28]
+        enc_bl(p9 + 0x14, 0x800D60),                   # +14: bl   #0x140800d60
+        enc_tbz(p9 + 0x18, p9 + 0x20, 0, 31, nz=True), # +18: tbnz w0, #0x1f, ret
+        0x321F035A,                                    # +1c: orr  w26, w26, #2
+        enc_b(p9 + 0x20, 0x804ABC),                    # +20: b    #0x140804abc
+    ]
+    assert len(c_p9) * 4 == 36
+    caves["CAVE_P9Z"] = (p9, b"".join(struct.pack("<I", w) for w in c_p9))
+
+    # .text slack: CAVE_SEAMLESS_P2 (44 B @ 0x2ca9b0..0x2ca9dc)
+    ps = RVA_CAVE_SEAMLESS_P2
+    c_s2 = [
+        enc_bl(ps + 0x00, RVA_SWITCH_FPS),             # +00: bl   SwitchHx8874Fps (0x2cb97c)
+        enc_cbz(ps + 0x04, ps + 0x14, 0, is64=False, nz=True),  # +04: cbnz w0, err
+        0xB9000BFF,                                    # +08: str  wzr, [sp, #8]
+        0x52800014,                                    # +0c: mov  w20, #0
+        enc_b(ps + 0x10, 0x12ACC8),                    # +10: b    #0x14012acc8
+        0x2A0003F4,                                    # +14: mov  w20, w0
+        enc_b(ps + 0x18, 0x12ABA0),                    # +18: b    #0x14012aba0
+        # +1c (RVA_CAVE_SEAMLESS_P2_FALLBACK = 0x2ca9cc):
+        0x6B09011F,                                    # +1c: cmp  w8, w9
+        enc_bcond(ps + 0x20, ps + 0x28, 1),            # +20: b.ne ne_path
+        enc_b(ps + 0x24, 0x12AB10),                    # +24: b    #0x14012ab10
+        enc_b(ps + 0x28, 0x12AB4C),                    # +28: b    #0x14012ab4c
+    ]
+    assert len(c_s2) * 4 == 44
+    caves["CAVE_SEAMLESS_P2"] = (ps, b"".join(struct.pack("<I", w) for w in c_s2))
+
+    return caves
+
+
+def relocate_fothk_v137_to_s187(xlat_caves: dict[str, int]) -> bytes:
+    """Relocate v137 fothk (0x2c8080..0x2c9000) -> S187 (0x2cb080..0x2cc000) cleanly with
+    full PC-relative branch/ADRP verification and all S187 struct/global updates."""
+    pe_v = pefile.PE(str(V137_SYS), fast_load=True)
+    try:
+        fo = pe_v.get_offset_from_rva(0x2C8080)
+        src = bytes(pe_v.__data__[fo : fo + 0xF80])
+    finally:
+        pe_v.close()
+
+    words = list(struct.unpack("<992I", src))
+    data_ranges = ((0x2C8E80, 0x2C8F30), (0x2C8F68, 0x2C9000))
+
+    ext_map = dict(FOTHK_EXT_TARGET_MAP)
+    ext_map[0x2C7F70] = xlat_caves["CAVE_AUTOREF_CLR"]
+    ext_map[0x979DB8] = xlat_caves["CAVE_AUTOREF_RST_FAIL"]
+    ext_map[0x979E00] = xlat_caves["CAVE_PANELCFG_EXT"]
+
+    # Explicit ADRP + paired offset rewrites keyed by v137 RVA (each entry: list of (v137_rva, new_word))
+    sc_page = RVA_CRT_GW_SCRATCH & ~0xFFF  # 0x71b000
+    sc_off = RVA_CRT_GW_SCRATCH & 0xFFF    # 0x1d0
+    adrp_rewrites: dict[int, int] = {
+        # 1. IAT ExFreePoolWithTag (0x2cc000 + 0x678)
+        0x2C80DC: enc_adrp(0x2CB0DC, 0x2CC000, 8),
+        0x2C8134: enc_adrp(0x2CB134, 0x2CC000, 8),
+        # 2. gDispPwrGlobal (0x658648) & gDispFlagGlobal (0x662270)
+        0x2C83F0: enc_adrp(0x2CB3F0, RVA_G_DISP_PWR_GLOBAL & ~0xFFF, 8),
+        0x2C83F4: enc_ldr_uimm64(9, 8, RVA_G_DISP_PWR_GLOBAL & 0xFFF),
+        0x2C8418: enc_adrp(0x2CB418, RVA_G_DISP_FLAG_GLOBAL & ~0xFFF, 9),
+        0x2C841C: enc_ldr_uimm32(10, 9, RVA_G_DISP_FLAG_GLOBAL & 0xFFF),
+        0x2C8424: enc_str_uimm32(10, 9, RVA_G_DISP_FLAG_GLOBAL & 0xFFF),
+        # 3. gGwFothkScratch (0x71b1d0..0x71b1dc replacing 0x5c0050..0x5c005c)
+        0x2C856C: enc_adrp(0x2CB56C, sc_page, 9),
+        0x2C8570: enc_ldr_uimm32(9, 9, sc_off + 0x0),
+        0x2C8604: enc_adrp(0x2CB604, sc_page, 8),
+        0x2C8608: enc_ldr_uimm32(8, 8, sc_off + 0x0),
+        0x2C88FC: enc_adrp(0x2CB8FC, sc_page, 9),
+        0x2C8900: enc_str_uimm32(8, 9, sc_off + 0x8),
+        0x2C89E8: enc_adrp(0x2CB9E8, sc_page, 8),
+        0x2C89EC: enc_str_uimm32(22, 8, sc_off + 0x0),
+        0x2C89F0: enc_str_uimm32(21, 8, sc_off + 0xC),
+        0x2C89F4: enc_ldr_uimm32(9, 8, sc_off + 0x4),
+        0x2C8AC8: enc_adrp(0x2CBAC8, sc_page, 8),
+        0x2C8ACC: enc_str_uimm32(21, 8, sc_off + 0x4),
+        0x2C8B54: enc_adrp(0x2CBB54, sc_page, 8),
+        0x2C8B58: enc_ldr_uimm32(9, 8, sc_off + 0x4),
+        0x2C8B60: enc_ldr_uimm32(1, 8, sc_off + 0xC),
+        0x2C8D60: enc_adrp(0x2CBD60, sc_page, 8),
+        0x2C8D64: enc_ldr_uimm32(8, 8, sc_off + 0x8),
+        # 4. gDispHandleArr (0x5fccd0) & gDispHandleArr[1] (0x5fccd8)
+        0x2C8A00: enc_adrp(0x2CBA00, RVA_G_DISP_HANDLE_ARR & ~0xFFF, 9),
+        0x2C8A04: enc_add_imm64(9, 9, RVA_G_DISP_HANDLE_ARR & 0xFFF),
+        0x2C8D08: enc_adrp(0x2CBD08, (RVA_G_DISP_HANDLE_ARR + 8) & ~0xFFF, 8),
+        0x2C8D0C: enc_ldr_uimm64(8, 8, (RVA_G_DISP_HANDLE_ARR + 8) & 0xFFF),
+        # 5. gMdssBasePtr (0x5c3c08)
+        0x2C8A24: enc_adrp(0x2CBA24, RVA_G_MDSS_BASE_PTR & ~0xFFF, 8),
+        0x2C8A28: enc_ldr_uimm64(8, 8, RVA_G_MDSS_BASE_PTR & 0xFFF),
+        0x2C8AD0: enc_adrp(0x2CBAD0, RVA_G_MDSS_BASE_PTR & ~0xFFF, 8),
+        0x2C8AD4: enc_ldr_uimm64(8, 8, RVA_G_MDSS_BASE_PTR & 0xFFF),
+        # 6. CRITICAL S187 struct-offset updates inside fothk!
+        0x2C83C0: 0xF9437E88,  # ldr x8, [x20, #0x6f8] (was #0x6f0)
+        0x2C8BD0: 0xB94D8548,  # ldr w8, [x10, #0xd84] (was #0xc44, Adapter +0x140!)
+    }
+
+    reloc_br_cnt = 0
+    reloc_adrp_cnt = 0
+    for idx, w in enumerate(words):
+        v_rva = 0x2C8080 + idx * 4
+        s_rva = 0x2CB080 + idx * 4
+        if any(a <= v_rva < b for a, b in data_ranges) or w == 0:
+            continue
+
+        if v_rva in adrp_rewrites:
+            if (w & 0x9F000000) == 0x90000000:
+                reloc_adrp_cnt += 1
+            words[idx] = adrp_rewrites[v_rva]
+            continue
+
+        # Fail-closed check: no unmapped ADRP may survive!
+        if (w & 0x9F000000) == 0x90000000:
+            raise RuntimeError(f"FAIL-CLOSED: Unmapped ADRP in fothk at v137 0x{v_rva:06x} (0x{w:08x})")
+
+        # Decode B / BL
+        op6 = w >> 26
+        if op6 in (0x05, 0x25):
+            imm = w & 0x3FFFFFF
+            if imm & 0x2000000:
+                imm -= 0x4000000
+            v_tgt = v_rva + imm * 4
+            if 0x2C8080 <= v_tgt < 0x2C9000:
+                continue  # internal fothk branch preserves exact relative delta (+0x3000 -> +0x3000)
+            if v_tgt not in ext_map:
+                raise RuntimeError(f"FAIL-CLOSED: Unmapped external B/BL in fothk at 0x{v_rva:06x} -> 0x{v_tgt:06x}")
+            s_tgt = ext_map[v_tgt]
+            words[idx] = enc_bl(s_rva, s_tgt) if op6 == 0x25 else enc_b(s_rva, s_tgt)
+            reloc_br_cnt += 1
+            continue
+
+        # Decode B.cond / CBZ / CBNZ
+        if (w & 0xFF000010) == 0x54000000:  # B.cond
+            imm = (w >> 5) & 0x7FFFF
+            if imm & 0x40000:
+                imm -= 0x80000
+            v_tgt = v_rva + imm * 4
+            if not (0x2C8080 <= v_tgt < 0x2C9000):
+                assert v_tgt in ext_map, f"Unmapped external B.cond at 0x{v_rva:06x} -> 0x{v_tgt:06x}"
+                words[idx] = enc_bcond(s_rva, ext_map[v_tgt], w & 0xF)
+                reloc_br_cnt += 1
+            continue
+
+        if (w & 0x7E000000) == 0x34000000:  # CBZ/CBNZ
+            imm = (w >> 5) & 0x7FFFF
+            if imm & 0x40000:
+                imm -= 0x80000
+            v_tgt = v_rva + imm * 4
+            if not (0x2C8080 <= v_tgt < 0x2C9000):
+                assert v_tgt in ext_map, f"Unmapped external CBZ/CBNZ at 0x{v_rva:06x} -> 0x{v_tgt:06x}"
+                words[idx] = enc_cbz(s_rva, ext_map[v_tgt], w & 0x1F, is64=bool(w >> 31), nz=bool((w >> 24) & 1))
+                reloc_br_cnt += 1
+            continue
+
+        if (w & 0x7E000000) == 0x36000000:  # TBZ/TBNZ
+            imm = (w >> 5) & 0x3FFF
+            if imm & 0x2000:
+                imm -= 0x4000
+            v_tgt = v_rva + imm * 4
+            if not (0x2C8080 <= v_tgt < 0x2C9000):
+                raise RuntimeError(f"FAIL-CLOSED: Unexpected external TBZ/TBNZ at 0x{v_rva:06x} -> 0x{v_tgt:06x}")
+
+    assert reloc_adrp_cnt == 15, f"Expected 15 relocated ADRPs in fothk, got {reloc_adrp_cnt}"
+    # Verify EDID_EXT1 byte-identical & checksum == 0
+    out_bytes = b"".join(struct.pack("<I", x) for x in words)
+    edid_off = RVA_EDID_EXT1 - RVA_FOTHK_START
+    edid_bytes = out_bytes[edid_off : edid_off + EDID_EXT1_LEN]
+    assert edid_bytes == src[edid_off : edid_off + EDID_EXT1_LEN] and (sum(edid_bytes) & 0xFF) == 0x00
+    print(f"  [FOTHK] Relocated 0x2cb080..0x2cc000 ({len(out_bytes)} B): {reloc_br_cnt} ext branches, {reloc_adrp_cnt} ADRPs, +0x6f8/+0xd84 applied, EDID_EXT1 intact")
+    return out_bytes
+
+
+# ============================================================================
+# Step 3: PE Header Helpers (VS_FIXEDFILEINFO Bump & Section #13 Append)
+# ============================================================================
+def bump_pe_file_version_187(buf: bytearray, old_ls: int, new_ls: int) -> None:
+    sig = struct.pack("<I", 0xFEEF04BD)
+    pos = buf.find(sig)
+    assert pos != -1 and buf.find(sig, pos + 4) == -1, "VS_FIXEDFILEINFO signature not unique!"
+    file_ms, file_ls = struct.unpack_from("<II", buf, pos + 8)
+    assert (file_ms, file_ls) == (VER_MS_EXPECTED, old_ls), (
+        f"Unexpected VS_FIXEDFILEINFO: FileMS=0x{file_ms:08x}, FileLS=0x{file_ls:08x}"
+    )
+    struct.pack_into("<I", buf, pos + 12, new_ls)
+
+
+def append_xlat_section_187(buf: bytearray, xlat_blob: bytes) -> None:
+    """Shift PE headers from e_lfanew=0x118 -> 0x80 (zero raw-data shift!) and append section #13 .xlat."""
+    e_lfanew = struct.unpack_from("<I", buf, 0x3C)[0]
+    assert e_lfanew == 0x118, f"Expected S187 e_lfanew=0x118, got 0x{e_lfanew:x}"
+    num_sec = struct.unpack_from("<H", buf, e_lfanew + 6)[0]
+    opt_sz = struct.unpack_from("<H", buf, e_lfanew + 20)[0]
+    assert num_sec == 12
+    sec_tbl_off = e_lfanew + 24 + opt_sz
+    hdr_total = (sec_tbl_off + num_sec * 40) - e_lfanew
+
+    size_of_headers = struct.unpack_from("<I", buf, e_lfanew + 24 + 60)[0]
+    new_lfanew = 0x80
+    assert new_lfanew + hdr_total + 40 <= size_of_headers, "Insufficient header slack for section #13!"
+
+    # Move PE header + 12 section headers to 0x80, zero old tail
+    hdr_blob = bytes(buf[e_lfanew : e_lfanew + hdr_total])
+    buf[new_lfanew : new_lfanew + hdr_total] = hdr_blob
+    buf[new_lfanew + hdr_total : size_of_headers] = b"\x00" * (size_of_headers - (new_lfanew + hdr_total))
+    struct.pack_into("<I", buf, 0x3C, new_lfanew)
+
+    # Align file end to FileAlignment (0x200)
+    file_align = struct.unpack_from("<I", buf, new_lfanew + 24 + 36)[0]
+    sec_align = struct.unpack_from("<I", buf, new_lfanew + 24 + 32)[0]
+    assert file_align == 0x200 and sec_align == 0x1000
+    if len(buf) % file_align:
+        buf.extend(b"\x00" * (file_align - (len(buf) % file_align)))
+
+    raw_ptr = len(buf)
+    raw_sz = (len(xlat_blob) + file_align - 1) & ~(file_align - 1)
+    v_sz = len(xlat_blob)
+    new_soi = (RVA_XLAT_BASE + max(v_sz, raw_sz) + sec_align - 1) & ~(sec_align - 1)
+    assert new_soi == TARGET_SIZE_OF_IMAGE, f"Expected SizeOfImage 0x{TARGET_SIZE_OF_IMAGE:x}, got 0x{new_soi:x}"
+
+    # Write section #13 header (.xlat, non-paged RX 0x68000020)
+    new_sec_off = new_lfanew + 24 + opt_sz + num_sec * 40
+    sec_hdr = struct.pack(
+        "<8sIIIIIIHHI",
+        b".xlat\x00\x00\x00",
+        v_sz,
+        RVA_XLAT_BASE,
+        raw_sz,
+        raw_ptr,
+        0,
+        0,
+        0,
+        0,
+        0x68000020,
+    )
+    buf[new_sec_off : new_sec_off + 40] = sec_hdr
+    struct.pack_into("<H", buf, new_lfanew + 6, num_sec + 1)
+    struct.pack_into("<I", buf, new_lfanew + 24 + 56, new_soi)
+
+    # Append padded .xlat data
+    buf.extend(xlat_blob)
+    buf.extend(b"\x00" * (raw_sz - len(xlat_blob)))
+
+
+# ============================================================================
+# Step 4: Build Lossless SM8750 Low-OPP qcdxkmbase8480_ma_107.bin from 187.1
+# ============================================================================
+def build_ma107_187(src_187_ma107: Path, ref_v137_ma107: Path, out_ma107: Path) -> dict[str, Any]:
+    """Lossless AeoB AST transform of STOCK 32.0.187.1 ma_107.bin -> SM8750 NP05J Low-OPP."""
+    raw187 = src_187_ma107.read_bytes()
+    hdr187, secs187 = parse_consolidated_container(raw187)
+    _, secs137 = parse_consolidated_container(ref_v137_ma107.read_bytes())
+
+    trees187: dict[str, list[tuple[str, Any]]] = {}
+    for tag, _off, _sz, body in secs187:
+        ast = parse_aeob_exact(body)
+        assert serialize_aeob_exact(ast) == body, f"187.1 AeoB round-trip failed on {tag}"
+        trees187[tag] = ast
+    trees137 = {tag: parse_aeob_exact(body) for tag, _off, _sz, body in secs137}
+
+    # 1. ENGS: NP05J Adreno 830 3-slice 12 MiB GMEM & PwrBdgtCapIdx=8
+    engs_ast = copy.deepcopy(trees187["ENGS"])
+    engs_updates = {
+        b"PwrBdgtCapIdx\x00": (6, 8),
+        b"GmemSize\x00": (16515072, 12582912),
+        b"GmemSizePerSlice\x00": (5505024, 4194304),
+    }
+    engs_hit: set[str] = set()
+
+    def walk_engs(nodes: list[tuple[str, Any]]) -> None:
+        for kind, val in nodes:
+            if kind == "PKG":
+                if len(val) == 2 and val[0][0] == "STR" and val[0][1] in engs_updates:
+                    exp_old, new_v = engs_updates[val[0][1]]
+                    assert val[1] == ("INT64", exp_old), f"Unexpected ENGS {val[0][1]!r}: {val[1]}"
+                    val[1] = ("INT64", new_v)
+                    engs_hit.add(val[0][1].rstrip(b"\x00").decode("ascii"))
+                else:
+                    walk_engs(val)
+
+    walk_engs(engs_ast)
+    assert len(engs_hit) == len(engs_updates), f"Missing ENGS keys: {engs_hit}"
+    new_engs_body = serialize_aeob_exact(engs_ast)
+
+    # 2. PMCL: transplant verified SM8750 GFX/GMU/BW P-state tables (incl. P7=222MHz@0x34, P8=160MHz@0x32)
+    pmcl187_ast = copy.deepcopy(trees187["PMCL"])
+    pmcl137_sets: dict[str, list[tuple[str, Any]]] = {}
+    for kind, comp in trees137["PMCL"]:
+        if kind == "PKG" and len(comp) >= 4 and comp[0] == ("STR", b"COMPONENT\x00") and comp[3] == ("STR", b"GRAPHICS_POWER_STATES\x00"):
+            for ek, ev in comp:
+                if ek == "PKG" and len(ev) >= 6 and ev[0] == ("STR", b"ENGINE_PSTATE_SET\x00"):
+                    ename = ev[2][1].rstrip(b"\x00").decode("ascii")
+                    pmcl137_sets[ename] = copy.deepcopy(ev)
+
+    transplanted: list[str] = []
+    gfx_levels: list[tuple[int, int, int]] = []
+    for kind, comp in pmcl187_ast:
+        if kind == "PKG" and len(comp) >= 4 and comp[0] == ("STR", b"COMPONENT\x00") and comp[3] == ("STR", b"GRAPHICS_POWER_STATES\x00"):
+            for i, (ek, ev) in enumerate(comp):
+                if ek == "PKG" and len(ev) >= 6 and ev[0] == ("STR", b"ENGINE_PSTATE_SET\x00"):
+                    ename = ev[2][1].rstrip(b"\x00").decode("ascii")
+                    if ename in ("GMU_FREQ_CONTROL", "GRAPHICS_BW_CONTROL", "GRAPHICS_FREQ_CONTROL"):
+                        comp[i] = ("PKG", pmcl137_sets[ename])
+                        transplanted.append(ename)
+                        if ename == "GRAPHICS_FREQ_CONTROL":
+                            for item in comp[i][1]:
+                                if item[0] == "PKG" and item[1] and item[1][0] == ("STR", b"PSTATE\x00"):
+                                    ps = item[1]
+                                    idx_p, freq_p = ps[1][1], ps[2][1]
+                                    vlvl_p = ps[5][1][0][1]
+                                    assert vlvl_p in LIVE_SM8750P_GFX_LVL, f"Invalid SM8750P vlvl: {hex(vlvl_p)}"
+                                    gfx_levels.append((idx_p, freq_p, vlvl_p))
+
+    assert set(transplanted) == {"GMU_FREQ_CONTROL", "GRAPHICS_BW_CONTROL", "GRAPHICS_FREQ_CONTROL"}
+    assert len(gfx_levels) == 10, f"Expected 10 GFX P-states, got {len(gfx_levels)}"
+    assert (7, 222_000_000, 0x34) in gfx_levels, f"Missing P7 222MHz@0x34: {gfx_levels}"
+    assert (8, 160_000_000, 0x32) in gfx_levels, f"Missing P8 160MHz@0x32: {gfx_levels}"
+    new_pmcl_body = serialize_aeob_exact(pmcl187_ast)
+
+    # 3. REGR: apply all 21 verified NP05J SM8750 overrides on existing 187.1 REGR keys
+    regr_ast = copy.deepcopy(trees187["REGR"])
+    regr_updates = {
+        "DISPLAY\\EnableSystemCache": 0,
+        "GRAPHICS\\A8x\\DisableCPCrashDump": 1,
+        "GRAPHICS\\A8x\\Preemption": 16,
+        "GRAPHICS\\DCVS\\BusResetValue": 3000,
+        "GRAPHICS\\DCVS\\DecreaseFilterBw": 65536,
+        "GRAPHICS\\DCVS\\GpuResetValue": 222000000,
+        "GRAPHICS\\DCVS\\IncreaseFilterBw": 655360,
+        "GRAPHICS\\DCVS\\SampleRate": 120,
+        "GRAPHICS\\DCVS\\SampleRateOffscreen": 60,
+        "GRAPHICS\\DCVS\\TargetBusyPct": 48,
+        "GRAPHICS\\DCVS\\TargetBusyPctOffscreen": 45,
+        "GRAPHICS\\DisableAqe": 1,
+        "GRAPHICS\\DisableLpac": 1,
+        "GRAPHICS\\EnableSysCacheForGpuhtw": 0,
+        "GRAPHICS\\EnableSystemCache": 0,
+        "SupportsCacheCoherency": 0,
+        "SupportsSecureInAperture": 0,
+        "VIDEO2\\DisableVideo2": 1,
+        "VIDEO\\EnableSystemCache": 0,
+        "ZeroFlagSupportInPTE": 0,
+        "ZeroPageLowAddr": 0,
+    }
+    regr_hit: set[str] = set()
+
+    def walk_regr(nodes: list[tuple[str, Any]], pfx: str = "") -> None:
+        for kind, val in nodes:
+            if kind == "PKG" and val and val[0][0] == "STR":
+                nm = val[0][1].rstrip(b"\x00").decode("ascii", "replace")
+                full = pfx + nm
+                if len(val) == 2 and val[1][0] != "PKG":
+                    if full in regr_updates:
+                        val[1] = ("INT64", regr_updates[full])
+                        regr_hit.add(full)
+                else:
+                    walk_regr(val[1:], full + "\\")
+
+    walk_regr(regr_ast)
+    assert regr_hit == set(regr_updates.keys()), f"Missing REGR keys: {set(regr_updates) - regr_hit}"
+    new_regr_body = serialize_aeob_exact(regr_ast)
+
+    # 4. Reassemble consolidated 0x80807070 container cleanly
+    repl_map = {"ENGS": new_engs_body, "PMCL": new_pmcl_body, "REGR": new_regr_body}
+    dir_buf = bytearray()
+    payload_buf = bytearray()
+    cur_off = len(hdr187) + len(secs187) * 12
+    for tag, _off, _sz, body in secs187:
+        nb = repl_map.get(tag, body)
+        dir_buf += tag.encode("ascii") + struct.pack("<II", cur_off, len(nb))
+        payload_buf += nb
+        cur_off += len(nb)
+
+    out_bytes = hdr187 + bytes(dir_buf) + bytes(payload_buf)
+    out_ma107.write_bytes(out_bytes)
+
+    # 5. Strict round-trip re-parse verification from disk
+    _, rt_secs = parse_consolidated_container(out_ma107.read_bytes())
+    assert len(rt_secs) == 12
+    for tag, _o, _s, b in rt_secs:
+        assert serialize_aeob_exact(parse_aeob_exact(b)) == b, f"Round-trip check failed on {tag}"
+
+    info = {
+        "size": len(out_bytes),
+        "sha256": sha256_file(out_ma107),
+        "sections": len(rt_secs),
+        "engs_updated": sorted(engs_hit),
+        "pmcl_transplanted": sorted(transplanted),
+        "gfx_p_states": len(gfx_levels),
+        "regr_updated": len(regr_hit),
+    }
+    print(
+        f"  [MA107] Built SM8750 Low-OPP qcdxkmbase8480_ma_107.bin ({len(out_bytes):,} B, "
+        f"{len(gfx_levels)} GFX P-states incl. P7=222MHz@0x34/P8=160MHz@0x32, {len(regr_hit)} REGR overrides)"
+    )
+    return info
+
+
+# ============================================================================
+# Step 5: Transform STOCK 32.0.187.1 qcdx8480.inf & Sync qcdxext_crd8480.inf
+# ============================================================================
+def transform_187_inf(inf_187_txt: str) -> str:
+    txt = inf_187_txt.replace("\r\n", "\n")
+
+    # 1. Bump DriverVer
+    old_ver = "DriverVer = 12/10/2026,32.0.187.1"
+    new_ver = f"DriverVer = {DRIVER_DATE},{DRIVER_VER_STR}"
+    assert txt.count(old_ver) == 1, "DriverVer line not unique in stock 187.1 INF!"
+    txt = txt.replace(old_ver, new_ver, 1)
+
+    # 2. Strip qcav1e8480.mbn & AV1E MFT DLLs / reg blocks / string
+    exact_removals = [
+        "qcav1e8480.mbn                   = 0,,\n",
+        "qcvidencarm64xmftAV18480.DLL     = 0,,\n",
+        "qcvidencx86mftAV18480.DLL        = 0,,\n",
+        "qcvidencarm64xmftAV18480.DLL\n",
+        "qcvidencx86mftAV18480.DLL\n",
+        "qcav1e8480.mbn\n",
+        'QC_ENCODE_AV1   = "QCOM Hardware Encoder - AV1"\n',
+    ]
+    for s in exact_removals:
+        assert txt.count(s) == 1, f"Expected 1 occurrence of {s!r} in stock 187.1 INF, got {txt.count(s)}"
+        txt = txt.replace(s, "", 1)
+
+    # Remove the two AV1 MFT registration blocks cleanly
+    lines = txt.splitlines(keepends=True)
+    filtered = []
+    skip_av1 = False
+    removed_av1_lines = 0
+    for ln in lines:
+        if ln.strip() in ("; qcvidencarm64xmftAV18480.dll", "; qcvidencx86mftAV18480.dll"):
+            skip_av1 = True
+            removed_av1_lines += 1
+            continue
+        if skip_av1:
+            if "0705ab91-0ec9-4d51-90e2-00c3360f41c4" in ln.lower():
+                removed_av1_lines += 1
+                continue
+            skip_av1 = False
+        filtered.append(ln)
+    assert removed_av1_lines == 28, f"Expected 28 AV1 MFT lines removed, got {removed_av1_lines}"
+    txt = "".join(filtered)
+
+    # 3. Add NP05J HWIDs under [QC.NTARM64.10.0...16299]
+    hwid_anchor = "%QC_Device_4%        = QCDX_Inst_Base_185_8480, ACPI\\VEN_QCOM&DEV_0F36\n"
+    hwid_repl = (
+        "%QC_Device_NP05J%    = QCDX_Inst_Base_8480_ma_107, ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_NUBI8750&REV_00A8\n"
+        "%QC_Device_NP05J%    = QCDX_Inst_Base_8480_ma_107, ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_NUBI8750\n"
+        "%QC_Device_3%        = QCDX_Inst_Base_8480_ma_107, ACPI\\VEN_QCOM&DEV_0F36&SUBSYS_CRD08480&REV_00A8\n"
+        + hwid_anchor
+        + "%QC_Device_3%        = QCDX_Inst_Base_8480_ma_107, ACPI\\VEN_QCOM&DEV_0E15\n"
+        + "%QC_Device_3%        = QCDX_Inst_Base_8480_ma_107, ACPI\\QCOM0E15\n"
+    )
+    assert txt.count(hwid_anchor) == 1
+    txt = txt.replace(hwid_anchor, hwid_repl, 1)
+
+    # 4. Uncomment ma_107 install sections (preserving QDCMLibrary in Components!) + add DelReg = QCDX_MftDelReg
+    uncomment_pairs = [
+        (
+            ";[QCDX_Inst_Base_8480_ma_107.NT]\n"
+            ";FeatureScore = D1\n"
+            ";CopyFiles    = QCDX.Files.NTarm_13,QCDX.Files.NTarm_11,QCDX.Files.NTarm_10,QCDX.Files.NTarm_10_2,QCDX.Files.NTarm_10_3, QCDX.Files.NTarm_13_ma_107\n"
+            ";AddReg       = QCDX_SoftwareDeviceSettings, QCDX_MftRegistration, QCDX_AcpiConfig_ma_107\n"
+            ";AddProperty  = WDTFSOCDeviceCategory\n",
+            "[QCDX_Inst_Base_8480_ma_107.NT]\n"
+            "FeatureScore = D1\n"
+            "CopyFiles    = QCDX.Files.NTarm_13,QCDX.Files.NTarm_11,QCDX.Files.NTarm_10,QCDX.Files.NTarm_10_2,QCDX.Files.NTarm_10_3, QCDX.Files.NTarm_13_ma_107\n"
+            "DelReg       = QCDX_MftDelReg\n"
+            "AddReg       = QCDX_SoftwareDeviceSettings, QCDX_MftRegistration, QCDX_AcpiConfig_ma_107\n"
+            "AddProperty  = WDTFSOCDeviceCategory\n",
+        ),
+        (
+            ";[QCDX_Inst_Base_8480_ma_107.NT.Services]\n"
+            ";AddService = QCDX,0x00000002,QCDX_Service_8480_ma,\n",
+            "[QCDX_Inst_Base_8480_ma_107.NT.Services]\n"
+            "AddService = QCDX,0x00000002,QCDX_Service_8480_ma,\n",
+        ),
+        (
+            ";[QCDX_Inst_Base_8480_ma_107.NT.Components]\n"
+            ";AddComponent = QDCMLibrary,, QDCMlib_Inst_ma\n",
+            "[QCDX_Inst_Base_8480_ma_107.NT.Components]\n"
+            "AddComponent = QDCMLibrary,, QDCMlib_Inst_ma\n",
+        ),
+        (
+            ";[QCDX_AcpiConfig_ma_107]\n"
+            ";HKR, , AcpiBaseFile, %REG_SZ%, qcdxkmbase8480_ma_107.bin\n",
+            "[QCDX_AcpiConfig_ma_107]\n"
+            "HKR, , AcpiBaseFile, %REG_SZ%, qcdxkmbase8480_ma_107.bin\n",
+        ),
+        (
+            ";[QCDX.Files.NTarm_13_ma_107]\n"
+            ";qcdxkmbase8480_ma_107.bin\n",
+            "[QCDX.Files.NTarm_13_ma_107]\n"
+            "qcdxkmbase8480_ma_107.bin\n",
+        ),
+    ]
+    for old_b, new_b in uncomment_pairs:
+        assert txt.count(old_b) == 1, f"Expected 1 occurrence of block:\n{old_b}"
+        txt = txt.replace(old_b, new_b, 1)
+
+    # 5. Add [QCDX_MftDelReg] right before [WDTFSOCDeviceCategory]
+    delreg_anchor = "[WDTFSOCDeviceCategory]\n"
+    delreg_block = (
+        "[QCDX_MftDelReg]\n"
+        "; Clean stale AV1 HW encoder MFT registrations (SM8750 Iris 3.5 has NO AV1E / VIDEO2 hardware)\n"
+        "HKLM, SOFTWARE\\Classes\\CLSID\\{0705AB91-0EC9-4D51-90E2-00C3360F41C4}\n"
+        "HKLM, SOFTWARE\\Classes\\MediaFoundation\\Transforms\\0705ab91-0ec9-4d51-90e2-00C3360f41c4\n"
+        "HKLM, SOFTWARE\\Classes\\MediaFoundation\\Transforms\\Categories\\f79eac7d-e545-4387-bdee-d647d7bde42a\\0705ab91-0ec9-4d51-90e2-00C3360f41c4\n"
+        "HKLM, SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{0705AB91-0EC9-4D51-90E2-00C3360F41C4}\n"
+        "HKLM, SOFTWARE\\Classes\\Wow6432Node\\MediaFoundation\\Transforms\\0705ab91-0ec9-4d51-90e2-00C3360f41c4\n"
+        "HKLM, SOFTWARE\\Classes\\Wow6432Node\\MediaFoundation\\Transforms\\Categories\\f79eac7d-e545-4387-bdee-d647d7bde42a\\0705ab91-0ec9-4d51-90e2-00C3360f41c4\n\n"
+    )
+    assert txt.count(delreg_anchor) == 1
+    txt = txt.replace(delreg_anchor, delreg_block + delreg_anchor, 1)
+
+    # 6. Insert all 25 NP05J SM8750 safety/perf regkeys right after AcpiBaseBootCount
+    reg_anchor = "HKR,, AcpiBaseBootCount,           %REG_DWORD%, 0\n"
+    np05j_regkeys = (
+        "HKR, Miniport\\GRAPHICS\\A8x, PwrBdgtMode,       %REG_DWORD%, 0\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableBcl,        %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableGmuClx,     %REG_DWORD%, 0\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableGmuPclxIff, %REG_DWORD%, 0\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, SleepMode,                         %REG_DWORD%, 3\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableICG,                        %REG_DWORD%, 0\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableGmuACD,                     %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableCPCrashDump,                %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, ConcurrentResolveUnresolveEnabled, %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableGpuPerfMode,                %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, Preemption,                        %REG_DWORD%, 0x10\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, DisableGmemPreemptPool,            %REG_DWORD%, 0\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, GmemPreemptPoolSize,               %REG_DWORD%, 6\n"
+        "HKR, Miniport\\GRAPHICS\\A8x, disablePreemptionTelemetry,        %REG_DWORD%, 1\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, IncreaseFilterBw,                 %REG_DWORD%, 655360\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, DecreaseFilterBw,                 %REG_DWORD%, 65536\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, TargetBusyPct,                    %REG_DWORD%, 48\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, SampleRate,                       %REG_DWORD%, 120\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, GpuResetValue,                    %REG_DWORD%, 222000000\n"
+        "HKR, Miniport\\GRAPHICS\\DCVS, BusResetValue,                    %REG_DWORD%, 3000\n"
+        "HKR, Miniport\\DISPLAY, PreventPowerCollapse,                    %REG_DWORD%, 1\n"
+        "HKLM, SOFTWARE\\QCOM\\Drivers\\DxKMD\\VIDEO, PreventPowerCollapse, %REG_DWORD%, 1\n"
+        "HKLM, SOFTWARE\\QCOM\\Drivers\\DxKMD\\VIDEO2, DisableVideo2, %REG_DWORD%, 1\n"
+        "HKLM, SOFTWARE\\QCOM\\MFTs\\VideoEncoder, VEncDisableEncoding, %REG_DWORD%, 0\n"
+        "HKLM, SOFTWARE\\QCOM\\MFTs\\VideoEncoder, VEncDisableUbwc, %REG_DWORD%, 1\n"
+    )
+    assert txt.count(reg_anchor) == 1
+    txt = txt.replace(reg_anchor, reg_anchor + np05j_regkeys, 1)
+
+    # 7. Add QC_Device_NP05J string
+    str_anchor = 'QC_Device_3        = "Qualcomm(R) Adreno(TM) X2-85 GPU"\n'
+    str_add = 'QC_Device_NP05J    = "Qualcomm(R) Adreno(TM) 830 GPU (SM8750 NP05J HDR10 OLED)"\n'
+    assert txt.count(str_anchor) == 1
+    txt = txt.replace(str_anchor, str_anchor + str_add, 1)
+
+    # Final fail-closed assertions
+    assert "qcav1e8480" not in txt.lower()
+    assert "mftav18480" not in txt.lower()
+    assert "qcclarm64xcompiler.dll" in txt.lower()
+    assert "qcclarm64xcompilercore.dll" not in txt.lower()  # 187.1 is monolithic!
+    assert "qdcmlibrary" in txt.lower()
+    assert "cabcoption" not in txt.lower()
+    return txt.replace("\n", "\r\n")
+
+
+def transform_crd_inf_187(v137_crd_txt: str) -> str:
+    old_ver = "DriverVer = 12/22/2026,32.0.181.137"
+    new_ver = f"DriverVer = {DRIVER_DATE},{DRIVER_VER_STR}"
+    assert v137_crd_txt.count(old_ver) == 1
+    return v137_crd_txt.replace(old_ver, new_ver, 1)
+
+
+# ============================================================================
+# Step 6: Full Capstone & PE Invariants Verification
+# ============================================================================
+def verify_capstone_and_invariants_187(
+    sys_path: Path, syms: dict[str, tuple[int, int]], xlat_caves: dict[str, int]
+) -> int:
+    pe_v = pefile.PE(str(sys_path), fast_load=False)
+    md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    try:
+        assert pe_v.verify_checksum(), "Signed KMD PE CheckSum verification failed!"
+        assert pe_v.FILE_HEADER.NumberOfSections == 13
+        assert pe_v.DOS_HEADER.e_lfanew == 0x80
+        assert pe_v.OPTIONAL_HEADER.SizeOfImage == TARGET_SIZE_OF_IMAGE
+        xlat_sec = pe_v.sections[12]
+        assert xlat_sec.Name.rstrip(b"\x00") == b".xlat"
+        assert xlat_sec.VirtualAddress == RVA_XLAT_BASE and xlat_sec.Characteristics == 0x68000020
+        lc = pe_v.DIRECTORY_ENTRY_LOAD_CONFIG.struct
+        assert lc.DynamicValueRelocTableSection == S187_DVRT_SEC and lc.DynamicValueRelocTableOffset == S187_DVRT_OFF
+        ffi = pe_v.VS_FIXEDFILEINFO[0]
+        assert (ffi.FileVersionMS, ffi.FileVersionLS) == (VER_MS_EXPECTED, VER_LS_NEW)
+
+        def dis_range(rva: int, nbytes: int) -> list[tuple[int, str, str]]:
+            fo = pe_v.get_offset_from_rva(rva)
+            insns = list(md.disasm(pe_v.__data__[fo : fo + nbytes], IMAGE_BASE + rva))
+            assert len(insns) * 4 == nbytes, f"Undecoded insn in 0x{rva:x}..0x{rva+nbytes:x}"
+            return [(i.address, i.mnemonic, i.op_str) for i in insns]
+
+        # 1. Stock Dynamic MPO UNTOUCHED!
+        mpo_d = [x[1:] for x in dis_range(RVA_STOCK_MPO_CAPS, 20)]
+        assert mpo_d == [
+            ("ldr", "w9, [x9, x8]"),
+            ("ldr", "w8, [sp, #0x30]"),
+            ("ldp", "s16, s17, [sp, #0x8c]"),
+            ("ldr", "w11, [sp, #0x88]"),
+            ("stp", "w9, w8, [x19, #4]"),
+        ], f"FAIL-CLOSED: Stock dynamic MPO altered! {mpo_d}"
+
+        # 2. All 8 blueprint catches verified
+        assert [x[1:] for x in dis_range(0x7C2698, 8)] == [("mov", "w19, #1"), ("b", "#0x1407c27b8")]
+        assert dis_range(0x74F214, 4)[0][1:] == ("b", "#0x14074f294")
+        assert dis_range(0x7646B4, 4)[0][1:] == ("mov", "x8, #0xfffffffff")
+        assert dis_range(0x1ACE2C, 4)[0][1:] == ("bl", "#0x1402cb618")
+        assert dis_range(0x14CF94, 4)[0][1:] == ("bl", "#0x1402cb3f0")
+        assert dis_range(0x7C084C, 4)[0][1:] == ("b", "#0x1402cb44c")
+        assert dis_range(0x134BA4, 4)[0][1:] == ("b", "#0x140134f38")
+        assert struct.unpack_from("<I", pe_v.__data__, pe_v.get_offset_from_rva(RVA_DATA_VPU_TABLE))[0] == 0x04030040
+
+        # 3. Critical struct-shift updates: P2-IORT, fothk 0x2cb3c0 (+0x6f8), fothk 0x2cbbd0 (+0xd84), gDispFlagGlobal (0x662270)
+        p2_d = [x[1:] for x in dis_range(0x75B4DC, 24)]
+        assert p2_d == [
+            ("mov", "w8, #4"),
+            ("strb", "w8, [x26, #0xbbc]"),
+            ("mov", "w8, #0x31"),
+            ("strb", "w8, [x26, #0xbbd]"),
+            ("mov", "w21, #0"),
+            ("b", "#0x14075b554"),
+        ], f"P2-IORT mismatch: {p2_d}"
+        assert dis_range(0x2CB3C0, 4)[0][1:] == ("ldr", "x8, [x20, #0x6f8]")
+        assert dis_range(0x2CBBD0, 4)[0][1:] == ("ldr", "w8, [x10, #0xd84]")
+        assert [x[1:] for x in dis_range(0x2CB418, 16)] == [
+            ("adrp", "x9, #0x140662000"),
+            ("ldr", "w10, [x9, #0x270]"),
+            ("orr", "w10, w10, #0x10000"),
+            ("str", "w10, [x9, #0x270]"),
+        ]
+
+        # 4. Direct AHB LUTDMA, SleepStudy ETW silence, TE-sync, AutoRef, PanelCfg, DRR allowlist, SmoothBrightness, EDID_EXT1
+        assert struct.unpack_from("<I", pe_v.__data__, pe_v.get_offset_from_rva(RVA_DATA_LUTDMA_MASK))[0] == 0
+        etw_d = dis_range(0x760188, 4)
+        assert etw_d[0][1] in ("mov", "movn") and etw_d[0][2] in ("w0, #-1", "w0, #0")
+        assert dis_range(0x2CB92C, 4)[0][1:] == ("mov", "w5, #0x3090")
+        assert dis_range(0x2CBA70, 4)[0][1:] == ("mov", "w5, #0x3090")
+        assert dis_range(0x2CBABC, 4)[0][1:] == ("mov", "w5, #0x3010")
+        assert dis_range(RVA_CAVE_TEAR_UPD + 4, 4)[0][1:] == ("mov", "w10, #9")
+        assert [x[1:] for x in dis_range(xlat_caves["CAVE_PANELCFG_EXT"], 28)] == [
+            ("mov", "w8, #0x3c0000"),
+            ("str", "w8, [x22, #0xe8c]"),
+            ("str", "w8, [x22, #0xe90]"),
+            ("mov", "w8, #0"),
+            ("str", "w8, [x22, #0xe88]"),
+            ("ldp", "x29, x30, [sp], #0x10"),
+            ("ret", ""),
+        ]
+        assert struct.unpack_from("<5I", pe_v.__data__, pe_v.get_offset_from_rva(RVA_DRR_ALLOWLIST)) == (
+            60 << 16, 90 << 16, 120 << 16, 144 << 16, 165 << 16
+        )
+        assert [x[1:] for x in dis_range(RVA_SMOOTH_BRIGHTNESS, 8)] == [
+            ("ubfx", "w9, w0, #3, #1"),
+            ("str", "w9, [x2, #0x38]"),
+        ]
+        edid = bytes(pe_v.__data__[pe_v.get_offset_from_rva(RVA_EDID_EXT1) :][:EDID_EXT1_LEN])
+        assert (sum(edid) & 0xFF) == 0x00
+
+        # 5. Embedded SQE v0x81 & AQE v0x22 + .data DP PHY + .CRT slots
+        sqe_hdr = struct.unpack_from("<II", pe_v.__data__, pe_v.get_offset_from_rva(S187_SQE_RVA))
+        aqe_hdr = struct.unpack_from("<II", pe_v.__data__, pe_v.get_offset_from_rva(S187_AQE_RVA))
+        assert sqe_hdr == (0x01500081, 0x01006D44), f"SQE hdr mismatch: {sqe_hdr}"
+        assert aqe_hdr == (0x01500022, 0x010018BE), f"AQE hdr mismatch: {aqe_hdr}"
+        assert struct.unpack_from("<II", pe_v.__data__, pe_v.get_offset_from_rva(RVA_DATA_DP_PHY_RES)) == (0x088E8000, 0x4000)
+        assert struct.unpack_from("<I", pe_v.__data__, pe_v.get_offset_from_rva(RVA_DATA_DPTX0_LINK_DPIN))[0] == 0x8200
+        assert struct.unpack_from("<II", pe_v.__data__, pe_v.get_offset_from_rva(RVA_CRT_XLAT_SLOT)) == (XLAT_MAGIC_V2, XLAT_VERSION_V2)
+        assert struct.unpack_from("<II", pe_v.__data__, pe_v.get_offset_from_rva(RVA_CRT_DP_SLOT)) == (DP_XLAT_MAGIC, DP_XLAT_VERSION_V120)
+        assert struct.unpack_from("<I", pe_v.__data__, pe_v.get_offset_from_rva(RVA_CRT_DP_SLOT + 0x7C))[0] == DP_XLAT_FEATURES_V120
+
+        # 6. Disassemble all 8 .xlat tail caves cleanly
+        for cname, clen in (
+            ("CAVE_IDLE_DRR_GATE", 20),
+            ("CAVE_IDLE_NO_ULPS", 24),
+            ("CAVE_IDLE_NO_ULPS_RST", 28),
+            ("CAVE_AUTOREF_CLR", 96),
+            ("CAVE_AUTOREF_RST_FAIL", 72),
+            ("CAVE_PANELCFG_EXT", 28),
+            ("CAVE_ERR_TRACE_INIT", 180),
+            ("CAVE_VPU_V77_F40", 16),
+        ):
+            dis_range(xlat_caves[cname], clen)
+
+        signed_chk = pe_v.OPTIONAL_HEADER.CheckSum
+        print(
+            f"  [PASS] 187.102 Capstone & PE invariants verified: Ver={DRIVER_VER_STR}, "
+            f"CheckSum=0x{signed_chk:08X}, DVRT={S187_DVRT_SEC}:0x{S187_DVRT_OFF:X}, "
+            f"Stock Dynamic MPO untouched, all 8 catches + struct shifts + 8 .xlat caves clean!"
+        )
+        return signed_chk
+    finally:
+        pe_v.close()
+
+
+# ============================================================================
+# Step 7: Extended Unicorn ARM64 Verification Suite (51 Tests!)
+# ============================================================================
+def verify_unicorn_suite_187(
+    sys_path: Path, syms: dict[str, tuple[int, int]], xlat_caves: dict[str, int]
+) -> int:
+    from unicorn import (
+        UC_ARCH_ARM64,
+        UC_HOOK_CODE,
+        UC_HOOK_MEM_READ,
+        UC_HOOK_MEM_WRITE,
+        UC_MODE_ARM,
+        Uc,
+    )
+    from unicorn.arm64_const import (
+        UC_ARM64_REG_CPACR_EL1,
+        UC_ARM64_REG_NZCV,
+        UC_ARM64_REG_PC,
+        UC_ARM64_REG_SP,
+        UC_ARM64_REG_W0,
+        UC_ARM64_REG_W1,
+        UC_ARM64_REG_W2,
+        UC_ARM64_REG_W3,
+        UC_ARM64_REG_W4,
+        UC_ARM64_REG_W5,
+        UC_ARM64_REG_W8,
+        UC_ARM64_REG_W9,
+        UC_ARM64_REG_W10,
+        UC_ARM64_REG_W11,
+        UC_ARM64_REG_W19,
+        UC_ARM64_REG_W20,
+        UC_ARM64_REG_W21,
+        UC_ARM64_REG_W25,
+        UC_ARM64_REG_W26,
+        UC_ARM64_REG_W27,
+        UC_ARM64_REG_X0,
+        UC_ARM64_REG_X1,
+        UC_ARM64_REG_X2,
+        UC_ARM64_REG_X3,
+        UC_ARM64_REG_X8,
+        UC_ARM64_REG_X9,
+        UC_ARM64_REG_X10,
+        UC_ARM64_REG_X19,
+        UC_ARM64_REG_X20,
+        UC_ARM64_REG_X21,
+        UC_ARM64_REG_X22,
+        UC_ARM64_REG_X23,
+        UC_ARM64_REG_X26,
+        UC_ARM64_REG_X27,
+        UC_ARM64_REG_X30,
+    )
+
+    pe = pefile.PE(str(sys_path), fast_load=False)
+    img_bytes = pe.get_memory_mapped_image()
+    pe.close()
+
+    img_map_sz = (len(img_bytes) + 0xFFFF) & ~0xFFFF
+    STACK_BASE, STACK_SIZE = 0x150000000, 0x10000
+    HEAP_BASE, HEAP_SIZE = 0x160000000, 0x100000
+    MDSS_BASE, MDSS_SIZE = 0x170000000, 0x100000
+
+    VA_DSI_WRITE = IMAGE_BASE + 0x1B47A0
+    VA_GLOBAL_SCRATCH = IMAGE_BASE + RVA_CRT_GW_SCRATCH
+    VA_DSI_CTXS = IMAGE_BASE + RVA_G_DISP_HANDLE_ARR
+    VA_MDSS_PTR = IMAGE_BASE + RVA_G_MDSS_BASE_PTR
+    VA_RET_SENTINEL = 0x15000FFC0
+
+    def make_emu():
+        mu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+        mu.reg_write(UC_ARM64_REG_CPACR_EL1, 3 << 20)
+        mu.mem_map(IMAGE_BASE, img_map_sz)
+        mu.mem_write(IMAGE_BASE, img_bytes)
+        mu.mem_map(STACK_BASE, STACK_SIZE)
+        mu.mem_map(HEAP_BASE, HEAP_SIZE)
+        mu.mem_map(MDSS_BASE, MDSS_SIZE)
+        dsi_ctx1 = HEAP_BASE + 0x10000
+        mu.mem_write(dsi_ctx1 + 0x18, struct.pack("<Q", HEAP_BASE + 0x11000))
+        mu.mem_write(dsi_ctx1 + 0x20, struct.pack("<Q", HEAP_BASE + 0x12000))
+        mu.mem_write(VA_DSI_CTXS + 1 * 8, struct.pack("<Q", dsi_ctx1))
+        mu.mem_write(VA_MDSS_PTR, struct.pack("<Q", MDSS_BASE))
+        mu.mem_write(VA_GLOBAL_SCRATCH, b"\x00" * 16)
+        return mu
+
+    def r32(mu, addr: int) -> int:
+        return struct.unpack("<I", mu.mem_read(addr, 4))[0]
+
+    def w32(mu, addr: int, val: int) -> None:
+        mu.mem_write(addr, struct.pack("<I", val & 0xFFFFFFFF))
+
+    def attach_cntvct_hook(mu, step_ticks: int = 200):
+        state = {"ticks": 1_000_000, "reads": 0}
+        xreg_map = {
+            i: getattr(__import__("unicorn.arm64_const", fromlist=[f"UC_ARM64_REG_X{i}"]), f"UC_ARM64_REG_X{i}")
+            for i in range(29)
+        }
+
+        def hook_mrs(uc, addr, size, _ud):
+            insn = struct.unpack("<I", uc.mem_read(addr, 4))[0]
+            if (insn & 0xFFFFFFE0) == 0xD53BE040:
+                rt = insn & 0x1F
+                uc.reg_write(xreg_map[rt], state["ticks"])
+                state["ticks"] += step_ticks
+                state["reads"] += 1
+                uc.reg_write(UC_ARM64_REG_PC, addr + 4)
+
+        mu.hook_add(UC_HOOK_CODE, hook_mrs)
+        return state
+
+    commit_req = HEAP_BASE + 0x20000
+    disp_ctx1 = HEAP_BASE + 0x30000
+    sp0 = STACK_BASE + 0x8000
+    passed = 0
+
+    # --- TESTS 1..15: All 40 v137 Display/DRR/TE/AutoRef/PanelCfg/Idle/ETW/LTM/SmoothBrightness tests rebased to 187.1 ---
+    # TEST 1: Patch A + Single-TE DCS (0x3090/0x3010) + AutoRef Bit31 Save/Restore + TEAR_CHECK=0x9 (165 -> 60 Hz)
+    mu = make_emu()
+    tstate = attach_cntvct_hook(mu, step_ticks=240)
+    dcs_pkts: list[tuple[int, int, int, int, bytes, int]] = []
+    mmio_writes: list[tuple[int, int]] = []
+
+    def hook_dsi_ok(uc, addr, size, _ud):
+        if addr == VA_DSI_WRITE:
+            dcs_pkts.append((
+                uc.reg_read(UC_ARM64_REG_W0),
+                uc.reg_read(UC_ARM64_REG_X1),
+                uc.reg_read(UC_ARM64_REG_W2),
+                uc.reg_read(UC_ARM64_REG_W5),
+                bytes(uc.mem_read(uc.reg_read(UC_ARM64_REG_X3), uc.reg_read(UC_ARM64_REG_W4))),
+                tstate["ticks"],
+            ))
+            uc.reg_write(UC_ARM64_REG_W0, 0)
+            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+    mu.hook_add(UC_HOOK_CODE, hook_dsi_ok, begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+    mu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, ac, a, s, v, u: mmio_writes.append((a - MDSS_BASE, v & 0xFFFFFFFF)),
+                begin=MDSS_BASE, end=MDSS_BASE + MDSS_SIZE - 1)
+    w32(mu, disp_ctx1 + 0x3AA4, 0)
+    w32(mu, commit_req + 0xB1C, 4)
+    w32(mu, commit_req + 0x008, 1)
+    w32(mu, disp_ctx1 + 0x00C, 1)
+    w32(mu, VA_GLOBAL_SCRATCH + 4, 165)
+    w32(mu, sp0 + 8, 0xDEADBEEF)
+    w32(mu, MDSS_BASE + 0x362B4, 0x80000002)
+    w32(mu, MDSS_BASE + 0x372B4, 0x80000004)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X19, commit_req)
+    mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+    mu.reg_write(UC_ARM64_REG_W20, 0x777)
+    mu.emu_start(IMAGE_BASE + 0x12AB00, IMAGE_BASE + 0x12ACC8, count=500)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12ACC8
+    assert r32(mu, disp_ctx1 + 0x10 + 0x1B8) == (60 << 16)
+    assert r32(mu, commit_req + 0xBD8 + 0x1B8) == (60 << 16)
+    assert r32(mu, sp0 + 8) == 0 and mu.reg_read(UC_ARM64_REG_W20) == 0
+    assert r32(mu, VA_GLOBAL_SCRATCH + 4) == 60
+    assert len(dcs_pkts) == 2 and (dcs_pkts[1][5] - dcs_pkts[0][5]) >= 960
+    assert dcs_pkts[0][3] == 0x3090 and dcs_pkts[1][3] == 0x3010
+    assert mmio_writes == [
+        (0x362B4, 0x00000002), (0x372B4, 0x00000004),
+        (0x36284, 0), (0x37284, 0),
+        (0x36288, (0x18 << 16) | 0xCB), (0x37288, (0x18 << 16) | 0xCB),
+        (0x36284, 9), (0x37284, 9),
+        (0x362B4, 0x80000002), (0x372B4, 0x80000004),
+    ]
+    passed += 1
+
+    # TEST 2 & 2b: DCS Pkt 1 & Pkt 2 fail-closed -> 0x14012aba0 + AutoRef Bit31 restored
+    for fail_pkt, err_code, target_idx in ((1, 0x5A, 2), (2, 0x7E, 3)):
+        mu = make_emu()
+        attach_cntvct_hook(mu, step_ticks=240)
+        dcs_n = [0]
+        tw = []
+
+        def h_fail(uc, addr, size, _ud, fp=fail_pkt, ec=err_code):
+            if addr == VA_DSI_WRITE:
+                dcs_n[0] += 1
+                uc.reg_write(UC_ARM64_REG_W0, ec if dcs_n[0] == fp else 0)
+                uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+        mu.hook_add(UC_HOOK_CODE, h_fail, begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+        mu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, ac, a, s, v, u: tw.append((a - MDSS_BASE, v & 0xFFFFFFFF)),
+                    begin=MDSS_BASE, end=MDSS_BASE + MDSS_SIZE - 1)
+        w32(mu, disp_ctx1 + 0x3AA4, 0)
+        w32(mu, commit_req + 0xB1C, target_idx)
+        w32(mu, commit_req + 0x008, 1)
+        w32(mu, disp_ctx1 + 0x00C, 1)
+        w32(mu, VA_GLOBAL_SCRATCH + 4, 165)
+        w32(mu, MDSS_BASE + 0x362B4, 0x80000005)
+        w32(mu, MDSS_BASE + 0x372B4, 0x00000007)
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_X19, commit_req)
+        mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+        mu.emu_start(IMAGE_BASE + 0x12AB00, IMAGE_BASE + 0x12ABA0, count=500)
+        assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12ABA0
+        assert mu.reg_read(UC_ARM64_REG_W20) == err_code
+        assert dcs_n[0] == fail_pkt and r32(mu, VA_GLOBAL_SCRATCH + 4) == 165
+        assert not any(off in (0x36284, 0x36288, 0x37284, 0x37288) for off, _ in tw)
+        assert r32(mu, MDSS_BASE + 0x362B4) == 0x80000005 and r32(mu, MDSS_BASE + 0x372B4) == 0x00000007
+        passed += 1
+
+    # TEST 3a & 3b: Same-mode fast-path & DRR stuck-at-60 recovery
+    mu = make_emu()
+    dcs_cnt3a, sw_called3a = [0], [False]
+    mu.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: sw_called3a.__setitem__(0, True),
+                begin=IMAGE_BASE + RVA_SWITCH_FPS, end=IMAGE_BASE + RVA_SWITCH_FPS + 4)
+    mu.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: dcs_cnt3a.__setitem__(0, dcs_cnt3a[0] + 1),
+                begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+    w32(mu, disp_ctx1 + 0x3AA4, 2)
+    w32(mu, commit_req + 0xB1C, 2)
+    w32(mu, commit_req + 0x008, 1)
+    w32(mu, disp_ctx1 + 0x00C, 1)
+    w32(mu, VA_GLOBAL_SCRATCH + 4, 120)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X19, commit_req)
+    mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+    mu.emu_start(IMAGE_BASE + 0x12AB00, IMAGE_BASE + 0x12ACC8, count=200)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12ACC8 and sw_called3a[0] and dcs_cnt3a[0] == 0
+    passed += 1
+
+    mu = make_emu()
+    tstate3b = attach_cntvct_hook(mu, step_ticks=240)
+    dcs_3b, mmio_3b = [], []
+
+    def hook_dsi_3b(uc, addr, size, _ud):
+        if addr == VA_DSI_WRITE:
+            dcs_3b.append((bytes(uc.mem_read(uc.reg_read(UC_ARM64_REG_X3), uc.reg_read(UC_ARM64_REG_W4))), tstate3b["ticks"]))
+            uc.reg_write(UC_ARM64_REG_W0, 0)
+            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+    mu.hook_add(UC_HOOK_CODE, hook_dsi_3b, begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+    mu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, ac, a, s, v, u: mmio_3b.append((a - MDSS_BASE, v & 0xFFFFFFFF)),
+                begin=MDSS_BASE, end=MDSS_BASE + MDSS_SIZE - 1)
+    w32(mu, disp_ctx1 + 0x3AA4, 2)
+    w32(mu, commit_req + 0xB1C, 2)
+    w32(mu, commit_req + 0x008, 1)
+    w32(mu, disp_ctx1 + 0x00C, 1)
+    w32(mu, VA_GLOBAL_SCRATCH + 4, 60)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X19, commit_req)
+    mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+    mu.emu_start(IMAGE_BASE + 0x12AB00, IMAGE_BASE + 0x12ACC8, count=500)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12ACC8 and r32(mu, VA_GLOBAL_SCRATCH + 4) == 120
+    assert len(dcs_3b) == 2 and mmio_3b[2] == (0x36288, (0x18 << 16) | 0x65)
+    assert r32(mu, MDSS_BASE + 0x362B4) == 0 and r32(mu, MDSS_BASE + 0x372B4) == 0
+    passed += 1
+
+    # TEST 4: Already-at-target-Hz
+    mu = make_emu()
+    dcs_cnt4 = [0]
+    mu.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: dcs_cnt4.__setitem__(0, dcs_cnt4[0] + 1), begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+    w32(mu, disp_ctx1 + 0x3AA4, 0)
+    w32(mu, commit_req + 0xB1C, 4)
+    w32(mu, commit_req + 0x008, 1)
+    w32(mu, disp_ctx1 + 0x00C, 1)
+    w32(mu, VA_GLOBAL_SCRATCH + 4, 60)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X19, commit_req)
+    mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+    mu.emu_start(IMAGE_BASE + 0x12AB00, IMAGE_BASE + 0x12ACC8, count=200)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12ACC8 and dcs_cnt4[0] == 0
+    passed += 1
+
+    # TEST 5 (5 sub-cases): Cold boot / External DP / Mode>=5 fallback paths
+    for disp_id, b_active, cur_m, req_m, exp_pc in (
+        (1, 0, 0, 2, IMAGE_BASE + 0x12AB4C),
+        (1, 0, 2, 2, IMAGE_BASE + 0x12AB10),
+        (4, 1, 0, 1, IMAGE_BASE + 0x12AB4C),
+        (4, 1, 1, 1, IMAGE_BASE + 0x12AB10),
+        (1, 1, 0, 5, IMAGE_BASE + 0x12AB4C),
+    ):
+        mu = make_emu()
+        w32(mu, disp_ctx1 + 0x3AA4, cur_m)
+        w32(mu, commit_req + 0xB1C, req_m)
+        w32(mu, commit_req + 0x008, disp_id)
+        w32(mu, disp_ctx1 + 0x00C, b_active)
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_X19, commit_req)
+        mu.reg_write(UC_ARM64_REG_X21, disp_ctx1)
+        mu.emu_start(IMAGE_BASE + 0x12AB00, exp_pc, count=100)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc
+        passed += 1
+
+    # TEST 6 (3 sub-cases): Patch B — CAVE_CMD_NO_INTF
+    for flags_w8, iface_mode, exp_pc in (
+        (0x00010000, 2, IMAGE_BASE + 0x12EFE4),
+        (0x00010000, 1, IMAGE_BASE + 0x12EFA0),
+        (0x00000000, 1, IMAGE_BASE + 0x12EFE4),
+    ):
+        mu = make_emu()
+        w32(mu, disp_ctx1 + 0x44, iface_mode)
+        mu.reg_write(UC_ARM64_REG_X22, disp_ctx1)
+        mu.reg_write(UC_ARM64_REG_W8, flags_w8)
+        mu.emu_start(IMAGE_BASE + 0x12EF9C, exp_pc, count=50)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc
+        passed += 1
+
+    # TEST 7a & 7b: CAVE_AUTOREF_CLR poll + 10.24ms timeout + [sp,#0x3c] saved mask
+    mu = make_emu()
+    attach_cntvct_hook(mu, step_ticks=1000)
+    poll_reads = {"dsi0": 0, "dsi1": 0}
+
+    def hook_dsi_stat_read(uc, access, addr, size, value, _ud):
+        off = addr - MDSS_BASE
+        if off == 0x94008:
+            poll_reads["dsi0"] += 1
+            w32(uc, MDSS_BASE + 0x94008, 1 if poll_reads["dsi0"] == 1 else 0)
+        elif off == 0x96008:
+            poll_reads["dsi1"] += 1
+            w32(uc, MDSS_BASE + 0x96008, 2 if poll_reads["dsi1"] <= 2 else 0)
+
+    mu.hook_add(UC_HOOK_MEM_READ, hook_dsi_stat_read, begin=MDSS_BASE + 0x94000, end=MDSS_BASE + 0x97000)
+    w32(mu, MDSS_BASE + 0x362B4, 0x80000001)
+    w32(mu, MDSS_BASE + 0x372B4, 0x00000003)
+    w32(mu, MDSS_BASE + 0x94008, 1)
+    w32(mu, MDSS_BASE + 0x96008, 2)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X8, MDSS_BASE + 0x36000)
+    mu.reg_write(UC_ARM64_REG_W9, 0x80000001)
+    mu.emu_start(IMAGE_BASE + xlat_caves["CAVE_AUTOREF_CLR"], IMAGE_BASE + 0x2CBA3C, count=500)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x2CBA3C and poll_reads == {"dsi0": 3, "dsi1": 3}
+    assert r32(mu, sp0 + 0x3C) == 1
+    passed += 1
+
+    mu = make_emu()
+    tstate_to = attach_cntvct_hook(mu, step_ticks=50_000)
+    w32(mu, MDSS_BASE + 0x94008, 3)
+    w32(mu, MDSS_BASE + 0x96008, 3)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X8, MDSS_BASE + 0x36000)
+    mu.reg_write(UC_ARM64_REG_W9, 0)
+    mu.emu_start(IMAGE_BASE + xlat_caves["CAVE_AUTOREF_CLR"], IMAGE_BASE + 0x2CBA3C, count=500)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x2CBA3C and tstate_to["reads"] == 5 and r32(mu, sp0 + 0x3C) == 0
+    passed += 1
+
+    # TEST 8 (5 sub-cases): All 5 refresh rates (60/90/120/144/165 Hz) through SwitchHx8874Fps
+    for target_hz, exp_cnt in ((60, 0xCB), (90, 0x87), (120, 0x65), (144, 0x55), (165, 0x4A)):
+        mu = make_emu()
+        attach_cntvct_hook(mu, step_ticks=480)
+        pkts, writes = [], []
+
+        def h_dsi(uc, addr, size, _ud):
+            if addr == VA_DSI_WRITE:
+                pkts.append((uc.reg_read(UC_ARM64_REG_W5), bytes(uc.mem_read(uc.reg_read(UC_ARM64_REG_X3), uc.reg_read(UC_ARM64_REG_W4)))))
+                uc.reg_write(UC_ARM64_REG_W0, 0)
+                uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+        mu.hook_add(UC_HOOK_CODE, h_dsi, begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+        mu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, ac, a, s, v, u: writes.append((a - MDSS_BASE, v & 0xFFFFFFFF)),
+                    begin=MDSS_BASE, end=MDSS_BASE + MDSS_SIZE - 1)
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_X30, VA_RET_SENTINEL)
+        mu.reg_write(UC_ARM64_REG_W0, 1)
+        mu.reg_write(UC_ARM64_REG_W1, target_hz)
+        mu.reg_write(UC_ARM64_REG_X2, disp_ctx1 + 0x10)
+        mu.emu_start(IMAGE_BASE + RVA_SWITCH_FPS, VA_RET_SENTINEL, count=500)
+        assert mu.reg_read(UC_ARM64_REG_W0) == 0 and r32(mu, VA_GLOBAL_SCRATCH + 4) == target_hz
+        assert len(pkts) == 2 and pkts[0][0] == 0x3090 and pkts[1][0] == 0x3010
+        assert writes[2] == (0x36288, (0x18 << 16) | exp_cnt)
+        passed += 1
+
+    # TEST 9a (2 sub-cases) & 9b (5 sub-cases): CAVE_DRR_ACT + CAVE_PIXCLK
+    for drr_idx, exp_hz, exp_act in ((0, 60, 1), (2, 120, 0)):
+        mu = make_emu()
+        attach_cntvct_hook(mu, step_ticks=480)
+        mu.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: (uc.reg_write(UC_ARM64_REG_W0, 0), uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))),
+                    begin=VA_DSI_WRITE, end=VA_DSI_WRITE + 4)
+        w32(mu, disp_ctx1 + 0x10 + 0x1B8, 120 << 16)
+        w32(mu, disp_ctx1 + 0xEAC + 0x2AC + 0, 60 << 16)
+        w32(mu, disp_ctx1 + 0xEAC + 0x2AC + 8, 120 << 16)
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_W0, 1)
+        mu.reg_write(UC_ARM64_REG_X1, disp_ctx1)
+        mu.reg_write(UC_ARM64_REG_W2, drr_idx)
+        mu.emu_start(IMAGE_BASE + 0x2CBB20, IMAGE_BASE + 0x134030, count=500)
+        assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x134030
+        assert r32(mu, disp_ctx1 + 0x4180) == exp_act and r32(mu, VA_GLOBAL_SCRATCH + 4) == exp_hz
+        passed += 1
+
+    for idx, hz, exp_pc in ((0, 165, 631897200), (1, 144, 551473920), (2, 120, 459561600), (3, 90, 344671200), (4, 60, 229780800)):
+        mu = make_emu()
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_W2, idx)
+        mu.emu_start(IMAGE_BASE + 0x2CB95C, IMAGE_BASE + 0x2CB96C, count=50)
+        assert r32(mu, sp0 + 0x34) == (hz << 16) and r32(mu, sp0 + 0x38) == exp_pc
+        passed += 1
+
+    # TEST 10a: SmoothBrightness intact
+    for w0_in, exp_sbc in ((0xFDE1797F, 1), (0x80000001, 0)):
+        mu = make_emu()
+        cap_struct = HEAP_BASE + 0x40000
+        w32(mu, cap_struct + 0x38, 0xDEADBEEF)
+        mu.reg_write(UC_ARM64_REG_W0, w0_in)
+        mu.reg_write(UC_ARM64_REG_X2, cap_struct)
+        mu.emu_start(IMAGE_BASE + RVA_SMOOTH_BRIGHTNESS, IMAGE_BASE + RVA_SMOOTH_BRIGHTNESS + 8, count=10)
+        assert mu.reg_read(UC_ARM64_REG_W9) == exp_sbc and r32(mu, cap_struct + 0x38) == exp_sbc
+    passed += 1
+
+    # TEST 10b: LTMEnable=1 + CAVE_PANELCFG + CAVE_PANELCFG_EXT (DisplayPowerSavingOverride=0!)
+    mu = make_emu()
+    panel_cfg = HEAP_BASE + 0x50000
+    w32(mu, panel_cfg + 0x2704, 0)
+    w32(mu, panel_cfg + 0x184, 1)
+    w32(mu, panel_cfg + 0x188, 1)
+    w32(mu, panel_cfg + 0xE88, 0x10)
+    mu.mem_write(sp0, struct.pack("<QQ", 0x1111222233334444, VA_RET_SENTINEL))
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X22, panel_cfg)
+    mu.emu_start(IMAGE_BASE + 0x2CB788, VA_RET_SENTINEL, count=40)
+    assert mu.reg_read(UC_ARM64_REG_PC) == VA_RET_SENTINEL
+    assert r32(mu, panel_cfg + 0x26F8) == 1 and r32(mu, panel_cfg + 0x2704) == 1
+    assert r32(mu, panel_cfg + 0x184) == 0 and r32(mu, panel_cfg + 0x188) == 0
+    assert r32(mu, panel_cfg + 0xE88) == 0 and r32(mu, panel_cfg + 0xE8C) == (60 << 16) and r32(mu, panel_cfg + 0xE90) == (60 << 16)
+    passed += 1
+
+    # TEST 10c: Direct AHB LUTDMA = 0
+    mu = make_emu()
+    assert r32(mu, IMAGE_BASE + RVA_DATA_LUTDMA_MASK) == 0
+    passed += 1
+
+    # TEST 11: SleepStudy ETW silence at 0x760188
+    mu = make_emu()
+    mu.reg_write(UC_ARM64_REG_W0, 0)
+    mu.emu_start(IMAGE_BASE + 0x760188, IMAGE_BASE + 0x760194, count=5)
+    assert mu.reg_read(UC_ARM64_REG_W0) == 0xFFFFFFFF and mu.reg_read(UC_ARM64_REG_W19) == 0xFFFFFFFF
+    passed += 1
+
+    # TEST 12: Brightness 0x51 TE-sync at 0x2cb92c -> w5 == 0x3090 -> 0x1ad2d0
+    mu = make_emu()
+    mu.reg_write(UC_ARM64_REG_W5, 0)
+    mu.emu_start(IMAGE_BASE + 0x2CB92C, IMAGE_BASE + 0x1AD2D0, count=5)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x1AD2D0 and mu.reg_read(UC_ARM64_REG_W5) == 0x3090
+    passed += 1
+
+    # TEST 13 (3 sub-cases): IDLE-GATE @ 0x134ba4 always bails to 0x134f38 (OFF, zero idle flicker!)
+    for disp_id, flags_b in ((1, 0), (1, 0x10000000), (4, 0)):
+        mu = make_emu()
+        mu.reg_write(UC_ARM64_REG_W19, disp_id)
+        mu.reg_write(UC_ARM64_REG_W8, flags_b)
+        mu.emu_start(IMAGE_BASE + 0x134BA4, IMAGE_BASE + 0x134F38, count=10)
+        assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x134F38
+        passed += 1
+
+    # TEST 14 (2 sub-cases): OLED No-ULPS @ 0x134d54
+    for disp_id, exp_pc in ((1, IMAGE_BASE + 0x134D88), (4, IMAGE_BASE + 0x134D58)):
+        mu = make_emu()
+        mu.reg_write(UC_ARM64_REG_W19, disp_id)
+        mu.reg_write(UC_ARM64_REG_W25, 0x1A0)
+        mu.reg_write(UC_ARM64_REG_W21, 0x99)
+        mu.emu_start(IMAGE_BASE + 0x134D54, exp_pc, count=20)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc
+        assert (mu.reg_read(UC_ARM64_REG_W21) == 0) if disp_id == 1 else (mu.reg_read(UC_ARM64_REG_X23) == 4 * 0x1A0)
+        passed += 1
+
+    # TEST 15 (2 sub-cases): OLED Reset No-ULPS @ 0x134a04
+    for disp_id, exp_pc in ((1, IMAGE_BASE + 0x134A44), (4, IMAGE_BASE + 0x134A08)):
+        mu = make_emu()
+        w32(mu, disp_ctx1 + 0x3AF4, 2)
+        mu.reg_write(UC_ARM64_REG_W19, disp_id)
+        mu.reg_write(UC_ARM64_REG_X20, disp_ctx1)
+        mu.reg_write(UC_ARM64_REG_W21, 0x77)
+        mu.emu_start(IMAGE_BASE + 0x134A04, exp_pc, count=20)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc
+        if disp_id == 1:
+            assert mu.reg_read(UC_ARM64_REG_W21) == 0 and r32(mu, disp_ctx1 + 0x3AF4) == 0
+        else:
+            assert mu.reg_read(UC_ARM64_REG_X8) == 0x1A0 and r32(mu, disp_ctx1 + 0x3AF4) == 2
+        passed += 1
+
+    # --- NEW 187.1 CRITICAL REBASE TESTS (Tests 16..26 -> +12 sub-tests = 52 total!) ---
+    # TEST 16: P2-IORT (0x75b4dc) writes [x26, #0xbbc]=4, [x26, #0xbbd]=0x31, w21=0, jumps to 0x75b554
+    mu = make_emu()
+    adapter = HEAP_BASE + 0x60000
+    mu.reg_write(UC_ARM64_REG_X26, adapter)
+    mu.reg_write(UC_ARM64_REG_W21, 0xC0000001)
+    mu.emu_start(IMAGE_BASE + 0x75B4DC, IMAGE_BASE + 0x75B554, count=20)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x75B554
+    assert mu.mem_read(adapter + 0xBBC, 2) == bytes([0x04, 0x31])
+    assert mu.reg_read(UC_ARM64_REG_W21) == 0
+    passed += 1
+
+    # TEST 17 (2 sub-cases): fothk 0x2cbbd0 MDP floor reads Adapter +0xd84 (0 -> apply floor; 1 -> skip)
+    for flag_d84, exp_pc, exp_min in ((0, IMAGE_BASE + 0x9914, 3), (1, IMAGE_BASE + 0x9914, 99)):
+        mu = make_emu()
+        adp = HEAP_BASE + 0x64000
+        st27 = HEAP_BASE + 0x66000
+        st22 = HEAP_BASE + 0x68000
+        w32(mu, adp + 0xD84, flag_d84)
+        w32(mu, st27 + 0x3C, 0)
+        w32(mu, st22 + 0x30, 1)
+        w32(mu, st22 + 0x38, 6)
+        w32(mu, st22 + 0x7C, 1)  # cinc -> sub 3 -> 6 - 3 = 3!
+        w32(mu, st22 + 0x50, 99)
+        mu.reg_write(UC_ARM64_REG_X10, adp)
+        mu.reg_write(UC_ARM64_REG_X27, st27)
+        mu.reg_write(UC_ARM64_REG_X22, st22)
+        mu.emu_start(IMAGE_BASE + 0x2CBBD0, exp_pc, count=40)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc and r32(mu, st22 + 0x50) == exp_min
+        passed += 1
+
+    # TEST 18 (2 sub-cases): fothk 0x2cb3b8 Display NULL guard & [x20, #0x6f8]
+    for ptr20, exp_pc, exp_x8 in ((0, IMAGE_BASE + 0x1A5CE0, 0), (HEAP_BASE + 0x6A000, IMAGE_BASE + 0x1A5CA8, 0xCAFEBABE12345678)):
+        mu = make_emu()
+        if ptr20:
+            mu.mem_write(ptr20 + 0x6F8, struct.pack("<Q", exp_x8))
+        mu.reg_write(UC_ARM64_REG_X20, ptr20)
+        mu.reg_write(UC_ARM64_REG_X8, 0)
+        mu.emu_start(IMAGE_BASE + 0x2CB3B8, exp_pc, count=20)
+        assert mu.reg_read(UC_ARM64_REG_PC) == exp_pc and mu.reg_read(UC_ARM64_REG_X8) == exp_x8
+        passed += 1
+
+    # TEST 19: fothk 0x2cb3f0 DispPwr hook sets bit 0x10000 in gDispFlagGlobal (0x662270) via gDispPwrGlobal (0x658648)
+    mu = make_emu()
+    pwr_obj = HEAP_BASE + 0x6C000
+    pwr_arr = HEAP_BASE + 0x6D000
+    w32(mu, pwr_obj + 0x18, 1)
+    mu.mem_write(pwr_obj + 0x20, struct.pack("<Q", pwr_arr))
+    w32(mu, pwr_arr, 1)
+    mu.mem_write(IMAGE_BASE + RVA_G_DISP_PWR_GLOBAL, struct.pack("<Q", pwr_obj))
+    w32(mu, IMAGE_BASE + RVA_G_DISP_FLAG_GLOBAL, 0x00000042)
+    mu.emu_start(IMAGE_BASE + 0x2CB3F0, IMAGE_BASE + 0x14E838, count=30)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x14E838
+    assert r32(mu, IMAGE_BASE + RVA_G_DISP_FLAG_GLOBAL) == 0x00010042
+    passed += 1
+
+    # TEST 20: GW-WR-EF3D (0x7c2698) sets w19=1 & jumps to epilogue 0x7c27b8
+    mu = make_emu()
+    mu.reg_write(UC_ARM64_REG_W19, 0)
+    mu.emu_start(IMAGE_BASE + 0x7C2698, IMAGE_BASE + 0x7C27B8, count=10)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x7C27B8 and mu.reg_read(UC_ARM64_REG_W19) == 1
+    passed += 1
+
+    # TEST 21: GW-PA36-CAP (0x7646b4) loads x8 = 0xFFFFFFFFF (36-bit PA cap)
+    mu = make_emu()
+    mu.reg_write(UC_ARM64_REG_X8, 0)
+    mu.emu_start(IMAGE_BASE + 0x7646B4, IMAGE_BASE + 0x7646B8, count=5)
+    assert mu.reg_read(UC_ARM64_REG_X8) == 0xFFFFFFFFF
+    passed += 1
+
+    # TEST 22: ErrTrace Ring (0x1261c -> 0x10e0 -> 0x12620) records entry via gErrTracePtr (0x71b1c0)
+    mu = make_emu()
+    ring_buf = HEAP_BASE + 0x70000
+    mu.mem_write(IMAGE_BASE + RVA_CRT_ERR_TRACE_PTR, struct.pack("<Q", ring_buf))
+    w32(mu, ring_buf + 4, 3)  # seq = 3 -> slot 3 at ring_buf + 0x10 + 3*0x10 = +0x40
+    mu.reg_write(UC_ARM64_REG_W0, 1)
+    mu.reg_write(UC_ARM64_REG_X1, IMAGE_BASE + 0x123456)
+    mu.reg_write(UC_ARM64_REG_W26, 0xAAAABBBB)
+    mu.reg_write(UC_ARM64_REG_W27, 0xCCCCDDDD)
+    mu.emu_start(IMAGE_BASE + 0x1261C, IMAGE_BASE + 0x12620, count=40)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x12620
+    assert r32(mu, ring_buf + 4) == 4
+    assert r32(mu, ring_buf + 0x40) == 0x123456 and r32(mu, ring_buf + 0x44) == 0xCCCCDDDD
+    assert r32(mu, ring_buf + 0x48) == 0xAAAABBBB and r32(mu, ring_buf + 0x4C) == 0x10000003
+    passed += 1
+
+    # TEST 23 (2 sub-cases): StandbyGuard (XlatDecodeDisplayIntrGuard):
+    #   23a: WHEA 0x124 gate (gQdiDisp1PoweredOff=1) -> 0 MDSS reads, out32[0]=0
+    #   23b: Standby Tier A IRQ sweep (PowerState=2, PoweredOff=0, bSuspended=1) -> clears MDSS+0x10, sets out32[0]=1
+    for powered_off, exp_recog, exp_mdss_reads in ((1, 0, 0), (0, 1, 1)):
+        mu = make_emu()
+        mdss_reads = [0]
+        mu.hook_add(UC_HOOK_MEM_READ, lambda uc, ac, a, s, v, u: mdss_reads.__setitem__(0, mdss_reads[0] + 1),
+                    begin=MDSS_BASE, end=MDSS_BASE + 0x100)
+
+        def hook_orig_disp(uc, addr, size, _ud):
+            uc.reg_write(UC_ARM64_REG_W0, 0)
+            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+        def hook_mdp_get(uc, addr, size, _ud):
+            uc.reg_write(UC_ARM64_REG_W0, 0x10)
+            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+        def hook_mdp_clr(uc, addr, size, _ud):
+            w32(uc, MDSS_BASE + 0x10, 0)
+            uc.reg_write(UC_ARM64_REG_W0, 0)
+            uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+        mu.hook_add(UC_HOOK_CODE, hook_orig_disp, begin=IMAGE_BASE + 0x531C8, end=IMAGE_BASE + 0x531CC)
+        mu.hook_add(UC_HOOK_CODE, hook_mdp_get, begin=IMAGE_BASE + 0x140280, end=IMAGE_BASE + 0x140284)
+        mu.hook_add(UC_HOOK_CODE, hook_mdp_clr, begin=IMAGE_BASE + 0x1406A8, end=IMAGE_BASE + 0x1406AC)
+
+        disp_lib = HEAP_BASE + 0x70000
+        disp_arr = HEAP_BASE + 0x72000
+        p_wired = HEAP_BASE + 0x73000
+        out_intr = HEAP_BASE + 0x74000
+        w32(mu, disp_lib + 0xF90, 1)
+        mu.mem_write(disp_lib + 0xFA0, struct.pack("<Q", disp_arr))
+        mu.mem_write(disp_arr + 0x318, struct.pack("<Q", p_wired))
+        w32(mu, p_wired + 0x8C8, 1)
+        w32(mu, p_wired + 0x5E0, 1)
+        w32(mu, IMAGE_BASE + 0x658744, 2)  # gQdiDisp1PowerState = 2
+        w32(mu, IMAGE_BASE + RVA_G_QDI_DISP1_POWERED_OFF, powered_off)
+        w32(mu, MDSS_BASE + 0x10, 1)
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_X30, VA_RET_SENTINEL)
+        mu.reg_write(UC_ARM64_REG_X0, disp_lib)
+        mu.reg_write(UC_ARM64_REG_X1, out_intr)
+        mu.emu_start(syms["XlatDecodeDisplayIntrGuard"][0], VA_RET_SENTINEL, count=800)
+        assert mu.reg_read(UC_ARM64_REG_PC) == VA_RET_SENTINEL
+        assert r32(mu, out_intr) == exp_recog and r32(mu, out_intr + 8) == 0
+        assert (mdss_reads[0] == 0) if exp_mdss_reads == 0 else (mdss_reads[0] >= 1)
+        passed += 1
+
+    # TEST 24 (2 sub-cases): dp_3nm_xlat (Dp3nm_MapAcpiEventToDispId): ACPI HPD 0x90 -> 4, 0x91 -> 4
+    for evt, exp_disp in ((0x90, 4), (0x91, 4)):
+        mu = make_emu()
+        mu.reg_write(UC_ARM64_REG_SP, sp0)
+        mu.reg_write(UC_ARM64_REG_X30, VA_RET_SENTINEL)
+        mu.reg_write(UC_ARM64_REG_W0, evt)
+        mu.emu_start(syms["Dp3nm_MapAcpiEventToDispId"][0], VA_RET_SENTINEL, count=200)
+        assert mu.reg_read(UC_ARM64_REG_PC) == VA_RET_SENTINEL and mu.reg_read(UC_ARM64_REG_W0) == exp_disp
+        passed += 1
+
+    # TEST 25: vpu_c2_xlat (-DQCDX_187_1=1 pSub +0x10 shift live proof!):
+    #   XlatNotifyDirectFence(ctx, pEngine, nodeIdx=0, fenceId=0x1234) MUST read
+    #   hDxkm @ pSub+0xF48 & pfnNotify @ pSub+0xF78 (NOT old v137 +0xF38/+0xF68)!
+    mu = make_emu()
+    p_ctx = HEAP_BASE + 0x90000
+    p_eng = HEAP_BASE + 0x76000
+    p_sub = HEAP_BASE + 0x80000
+    va_notify_cb = HEAP_BASE + 0x84000
+    va_stub0 = HEAP_BASE + 0x85000
+    notify_seen: list[tuple[int, int, int, int]] = []
+
+    def hook_notify_cb(uc, addr, size, _ud):
+        h_dxkm = uc.reg_read(UC_ARM64_REG_X0)
+        res_ptr = uc.reg_read(UC_ARM64_REG_X1)
+        notify_seen.append((h_dxkm, r32(uc, res_ptr), r32(uc, res_ptr + 4), r32(uc, res_ptr + 8)))
+        uc.reg_write(UC_ARM64_REG_W0, 0)
+        uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_X30))
+
+    mu.mem_write(va_stub0, struct.pack("<II", 0x52800000, 0xD65F03C0))  # mov w0,#0; ret
+    mu.mem_write(IMAGE_BASE + 0x2CC168, struct.pack("<Q", va_stub0))    # IAT_KeAcquireSpinLockRaiseToDpc
+    mu.mem_write(IMAGE_BASE + 0x2CC170, struct.pack("<Q", va_stub0))    # IAT_KeReleaseSpinLock
+    mu.hook_add(UC_HOOK_CODE, hook_notify_cb, begin=va_notify_cb, end=va_notify_cb + 4)
+    mu.mem_write(p_eng + 0x70D0, struct.pack("<Q", p_sub))
+    # Poison old v137 offsets (+0xF38, +0xF68) so unshifted code would fail!
+    mu.mem_write(p_sub + 0xF38, struct.pack("<Q", 0xDEAD0000))
+    mu.mem_write(p_sub + 0xF68, struct.pack("<Q", 0xDEAD0004))
+    # Populate real 187.1 shifted offsets (+0xF48, +0xF78)
+    mu.mem_write(p_sub + 0xF48, struct.pack("<Q", 0xCAFE1871))
+    mu.mem_write(p_sub + 0xF78, struct.pack("<Q", va_notify_cb))
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X30, VA_RET_SENTINEL)
+    mu.reg_write(UC_ARM64_REG_X0, p_ctx)       # ctx (non-null)
+    mu.reg_write(UC_ARM64_REG_X1, p_eng)       # pEngine
+    mu.reg_write(UC_ARM64_REG_W2, 0)           # nodeIdx = 0
+    mu.reg_write(UC_ARM64_REG_W3, 0x1234)      # fenceId = 0x1234
+    mu.emu_start(syms["XlatNotifyDirectFence"][0], VA_RET_SENTINEL, count=400)
+    assert mu.reg_read(UC_ARM64_REG_PC) == VA_RET_SENTINEL
+    assert notify_seen == [(0xCAFE1871, 1, 1, 0x1234)], f"pSub +0x10 fence notify mismatch: {notify_seen}"
+    assert r32(mu, p_ctx + 0x66A8) == 0x1234
+    passed += 1
+
+    # TEST 26: Stock Dynamic MPO untouched at 0x753cd4..0x753ce8 (flows dynamic plane counts, NOT hardcoded 1!)
+    mu = make_emu()
+    mpo_tbl = HEAP_BASE + 0x78000
+    mpo_out = HEAP_BASE + 0x79000
+    w32(mu, mpo_tbl + 0x10, 4)     # MaxPlanes = 4
+    w32(mu, sp0 + 0x30, 2)         # MaxRGBPlanes = 2
+    w32(mu, sp0 + 0x88, 3)         # OverlayCaps = 3
+    w32(mu, sp0 + 0x8C, 0x3F800000)
+    w32(mu, sp0 + 0x90, 0x40000000)
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X9, mpo_tbl)
+    mu.reg_write(UC_ARM64_REG_X8, 0x10)
+    mu.reg_write(UC_ARM64_REG_X19, mpo_out)
+    mu.emu_start(IMAGE_BASE + RVA_STOCK_MPO_CAPS, IMAGE_BASE + RVA_STOCK_MPO_CAPS + 20, count=10)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + RVA_STOCK_MPO_CAPS + 20
+    assert r32(mu, mpo_out + 4) == 4 and r32(mu, mpo_out + 8) == 2 and mu.reg_read(UC_ARM64_REG_W11) == 3
+    passed += 1
+
+    # TEST 27..30: CAVE_DPU12_REMAP_1 unit tests (12,0)->2, (12,2)->2, (9,0)->0, (12,1)->1
+    for maj_in, min_in, min_exp in [(12, 0, 2), (12, 2, 2), (9, 0, 0), (12, 1, 1)]:
+        mu = make_emu()
+        mu.reg_write(UC_ARM64_REG_W8, maj_in)
+        mu.reg_write(UC_ARM64_REG_W11, min_in)
+        mu.emu_start(IMAGE_BASE + 0x17414C, IMAGE_BASE + 0x174150, count=20)
+        assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x174150
+        assert mu.reg_read(UC_ARM64_REG_W11) == min_exp, f"DPU12_REMAP_1 ({maj_in},{min_in}) -> {mu.reg_read(UC_ARM64_REG_W11)} != {min_exp}"
+        nzcv = mu.reg_read(UC_ARM64_REG_NZCV)
+        assert ((nzcv >> 29) & 1) == 0, f"Expected C flag clear (w11 < 0xa) for ({maj_in},{min_in}), nzcv={nzcv:#x}"
+        passed += 1
+
+    # TEST 31: Whole-function emulation of MDPInitHwCatalog (0x1740F8) with MDSS_HW_VERSION = 0xC0000000 (DPU 12.0)
+    mu = make_emu()
+    p_mdss = HEAP_BASE + 0x7A000
+    p_ctx  = HEAP_BASE + 0x7B000
+    w32(mu, p_mdss, 0xC0000000) # Major=12 (bits[31:28]), Minor=0 (bits[27:16]), Step=0
+    mu.mem_write(IMAGE_BASE + RVA_G_MDSS_BASE_PTR, struct.pack("<Q", p_mdss))
+    # Stub 0x17E398 (secondary rev info helper called inside MDPGetHwVersion 0x17ECC8) -> ret
+    mu.mem_write(IMAGE_BASE + 0x17E398, struct.pack("<I", 0xD65F03C0))
+    mu.reg_write(UC_ARM64_REG_SP, sp0)
+    mu.reg_write(UC_ARM64_REG_X30, VA_RET_SENTINEL)
+    mu.reg_write(UC_ARM64_REG_X0, p_ctx)
+    mu.emu_start(IMAGE_BASE + 0x1740F8, VA_RET_SENTINEL, count=200)
+    assert mu.reg_read(UC_ARM64_REG_PC) == VA_RET_SENTINEL
+    assert mu.reg_read(UC_ARM64_REG_W0) == 0, f"MDPInitHwCatalog(12.0) returned {mu.reg_read(UC_ARM64_REG_W0)}"
+    assert r32(mu, p_ctx + 0x08) == 0x3D, f"Expected chipId 0x3D, got {r32(mu, p_ctx + 0x08):#x}"
+    assert r32(mu, p_ctx + 0x0C) == 12 and r32(mu, p_ctx + 0x10) == 0, "Authentic 12.0 not preserved at [x20+0x0C/+0x10]!"
+    fn_got = struct.unpack("<Q", mu.mem_read(p_ctx + 0x58, 8))[0]
+    assert fn_got == IMAGE_BASE + 0x4B0490, f"Expected catalog fn 0x{IMAGE_BASE+0x4B0490:x}, got 0x{fn_got:x}"
+    passed += 1
+
+    # TEST 32: CAVE_DPU12_REMAP_2A (0x1439E4) & CAVE_DPU12_REMAP_2B (0x143A9C) on fn_0x1439B0
+    mu = make_emu()
+    mu.reg_write(UC_ARM64_REG_W11, 12)
+    mu.reg_write(UC_ARM64_REG_W10, 0)
+    mu.emu_start(IMAGE_BASE + 0x1439E4, IMAGE_BASE + 0x1439E8, count=20)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x1439E8
+    assert mu.reg_read(UC_ARM64_REG_W10) == 2
+    # Test 2B post-reload remap (w9=0, [x21,#0xc]=12 -> w9=2 & x8=[x20,#0x690])
+    p_x21 = HEAP_BASE + 0x7C000
+    p_x20 = HEAP_BASE + 0x7D000
+    w32(mu, p_x21 + 0x0C, 12)
+    mu.mem_write(p_x20 + 0x690, struct.pack("<Q", 0x1122334455667788))
+    mu.reg_write(UC_ARM64_REG_X21, p_x21)
+    mu.reg_write(UC_ARM64_REG_X20, p_x20)
+    mu.reg_write(UC_ARM64_REG_W9, 0)
+    mu.emu_start(IMAGE_BASE + 0x143A9C, IMAGE_BASE + 0x143AA0, count=20)
+    assert mu.reg_read(UC_ARM64_REG_PC) == IMAGE_BASE + 0x143AA0
+    assert mu.reg_read(UC_ARM64_REG_W9) == 2
+    assert mu.reg_read(UC_ARM64_REG_X8) == 0x1122334455667788
+    passed += 1
+
+    print(f"  [PASS] Unicorn ARM64 187.102 Verification Suite: ALL {passed}/{passed} tests PASSED!")
+    return passed
+
+
+# ============================================================================
+# Main Fail-Closed Build & Verify Pipeline
+# ============================================================================
+def main() -> int:
+    print("[0/10] Verifying pristine input SHA-256 invariants (strictly read-only)...")
+    for p, exp_sha in EXPECTED_PRISTINE_SHA256.items():
+        assert p.is_file(), f"Missing pristine input: {p}"
+        got = sha256_file(p)
+        assert got == exp_sha, f"Pristine input SHA-256 mismatch for {p}: got {got}, expected {exp_sha}"
+    bp = json.loads(BP_JSON.read_text(encoding="utf-8"))
+    v137_sys_sha_pre = sha256_file(V137_SYS)
+
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+
+    print("[1/10] Compiling & auditing -O2 standalone ARM64 .xlat (VPU35 -DQCDX_187_1=1 + StandbyGuard + 3nm DP PHY v2)...")
+    xlat_blob_raw, syms = compile_and_audit_xlat_187()
+    xlat_blob, xlat_caves = append_187_caves_to_xlat(xlat_blob_raw)
+
+    print("[2/10] Preparing stripped working copy of STOCK 32.0.187.1 qcdxkm8480.sys...")
+    tmp_src = BUILD_DIR / "qcdxkm8480_187_1_copy.sys"
+    shutil.copy2(S187_DIR / "qcdxkm8480.sys", tmp_src)
+    buf = bytearray(strip_pe_signature(tmp_src))
+    pe = pefile.PE(data=bytes(buf), fast_load=False)
+    assert pe.OPTIONAL_HEADER.ImageBase == IMAGE_BASE
+    prot = parse_pe_protected_ranges(pe, bytes(buf))
+    cfg_rvas: set[int] = prot["cfg_rvas"]
+    assert len(cfg_rvas) > 0
+
+    checked_kmd_ranges: list[tuple[int, int, str]] = []
+
+    def check_zero_overlap(rva0: int, rva1: int, label: str, allow_cfg: bool = False) -> None:
+        for k in ("dvrt_ranges", "reloc_ranges", "iat_ranges"):
+            for pr0, pr1, pr_name in prot[k]:
+                if ranges_overlap(rva0, rva1, pr0, pr1):
+                    raise RuntimeError(f"OVERLAP GUARD: {label} [0x{rva0:x}..0x{rva1:x}) overlaps {k} {pr_name}")
+        for cfg_rva in cfg_rvas:
+            if ranges_overlap(rva0, rva1, cfg_rva, cfg_rva + 4):
+                if allow_cfg and rva0 == cfg_rva and rva1 == cfg_rva + 4 and cfg_rva in KMD_GFIDS_WHITELIST:
+                    continue
+                raise RuntimeError(f"GFIDS OVERLAP GUARD: {label} hits GFIDS entry 0x{cfg_rva:x}")
+        checked_kmd_ranges.append((rva0, rva1, label))
+
+    def patch_bytes(rva: int, exp_b: bytes, new_b: bytes, desc: str, allow_cfg: bool = False) -> None:
+        assert len(exp_b) == len(new_b)
+        check_zero_overlap(rva, rva + len(exp_b), desc, allow_cfg=allow_cfg)
+        fo = pe.get_offset_from_rva(rva)
+        assert fo is not None
+        cur = bytes(buf[fo : fo + len(exp_b)])
+        if cur != exp_b:
+            raise RuntimeError(
+                f"FAIL-CLOSED MISMATCH at RVA 0x{rva:06x} ({desc}): got {cur.hex()}, expected {exp_b.hex()}"
+            )
+        buf[fo : fo + len(new_b)] = new_b
+
+    def write_zero_slack(rva: int, blob: bytes, desc: str) -> None:
+        check_zero_overlap(rva, rva + len(blob), desc)
+        fo = pe.get_offset_from_rva(rva)
+        assert fo is not None
+        assert bytes(buf[fo : fo + len(blob)]) == b"\x00" * len(blob), f"{desc} @ 0x{rva:06x} not zero slack!"
+        buf[fo : fo + len(blob)] = blob
+
+    # Expand section VirtualSizes / Characteristics cleanly inside existing RawSize
+    sec_by_name = {s.Name.rstrip(b"\x00").decode(): s for s in pe.sections}
+    assert sec_by_name["DxKmdAto"].Misc_VirtualSize == 0xE0 and sec_by_name["DxKmdAto"].SizeOfRawData == 0x200
+    assert sec_by_name[".text"].Misc_VirtualSize == 0x2C88F8 and sec_by_name[".text"].SizeOfRawData == 0x2C8A00
+    assert sec_by_name[".CRT"].Misc_VirtualSize == 0x8 and sec_by_name[".CRT"].SizeOfRawData == 0x200
+    assert sec_by_name["PAGEDATA"].Misc_VirtualSize == 0x1414 and sec_by_name["PAGEDATA"].SizeOfRawData == 0x1600
+    struct.pack_into("<I", buf, sec_by_name["DxKmdAto"].get_file_offset() + 8, 0x1F0)
+    struct.pack_into("<I", buf, sec_by_name[".text"].get_file_offset() + 8, 0x2C89FC)
+    struct.pack_into("<I", buf, sec_by_name[".CRT"].get_file_offset() + 8, 0x1F0)
+    struct.pack_into("<I", buf, sec_by_name[".CRT"].get_file_offset() + 36, 0xC8000040)
+    struct.pack_into("<I", buf, sec_by_name["PAGEDATA"].get_file_offset() + 8, 0x1440)
+
+    print("[3/10] Applying ALL KMD patch groups (A: 45, B: 20 genuine, C: 56 fothk callers, D: 117, SQE/AQE, fothk, caves)...")
+    kmd_bp = bp["kmd_187_1"]
+
+    # Group A (45 sites) with the 3 verified forensic fixes
+    group_a_overrides = {
+        "GW-WR-EF3D": struct.pack("<II", 0x52800033, enc_b(0x7C269C, 0x7C27B8)),
+        "GW-QTIMER-B": struct.pack("<I", enc_b(0x74F214, 0x74F294)),
+        "GW-PA36-CAP": struct.pack("<I", 0xB2408FE8),
+    }
+    cnt_a = 0
+    for s in kmd_bp["sites_group_a_gw_silicon_platform"]:
+        rva = int(s["s187_rva"], 16)
+        exp_b = bytes.fromhex(s["orig_hex"])
+        new_b = group_a_overrides.get(s["id"], bytes.fromhex(s["new_hex"]))
+        patch_bytes(rva, exp_b, new_b, f"[A] {s['id']}: {s['desc']}")
+        cnt_a += 1
+
+    # Swap embedded SQE v0x81 & AQE v0x22 from pristine GW KMD
+    pe_gw = pefile.PE(str(GW_SYS), fast_load=True)
+    try:
+        fo_gw_sqe = pe_gw.get_offset_from_rva(GW_SQE_RVA)
+        sqe_v81 = bytes(pe_gw.__data__[fo_gw_sqe : fo_gw_sqe + GW_SQE_LEN])
+        fo_gw_aqe = pe_gw.get_offset_from_rva(GW_AQE_RVA)
+        aqe_v22 = bytes(pe_gw.__data__[fo_gw_aqe : fo_gw_aqe + GW_AQE_LEN])
+    finally:
+        pe_gw.close()
+    assert struct.unpack_from("<II", sqe_v81, 0) == (0x01500081, 0x01006D44)
+    assert struct.unpack_from("<II", aqe_v22, 0) == (0x01500022, 0x010018BE)
+    check_zero_overlap(S187_SQE_RVA, S187_SQE_RVA + S187_SQE_SLOT, "[A-BLOB] SQE v0x81 swap")
+    fo_s_sqe = pe.get_offset_from_rva(S187_SQE_RVA)
+    assert struct.unpack_from("<II", buf, fo_s_sqe) == (0x01700113, 0x0100783C)
+    buf[fo_s_sqe : fo_s_sqe + S187_SQE_SLOT] = sqe_v81 + b"\x00" * (S187_SQE_SLOT - len(sqe_v81))
+
+    check_zero_overlap(S187_AQE_RVA, S187_AQE_RVA + S187_AQE_SLOT, "[A-BLOB] AQE v0x22 swap")
+    fo_s_aqe = pe.get_offset_from_rva(S187_AQE_RVA)
+    assert struct.unpack_from("<II", buf, fo_s_aqe) == (0x01700038, 0x01002071)
+    buf[fo_s_aqe : fo_s_aqe + S187_AQE_SLOT] = aqe_v22 + b"\x00" * (S187_AQE_SLOT - len(aqe_v22))
+
+    # Group B (20 genuine sites; drop GW-NF-21..27 compiler .rdata false positives!)
+    cnt_b = 0
+    for s in kmd_bp["sites_group_b_gw_display_dpu_nonfothk"]:
+        if s["id"] in DROPPED_GROUP_B_IDS:
+            continue
+        rva = int(s["s187_rva"], 16)
+        patch_bytes(rva, bytes.fromhex(s["orig_hex"]), bytes.fromhex(s["new_hex"]), f"[B] {s['id']}: {s['desc']}")
+        cnt_b += 1
+
+    # Group C (55 kept + 1 recovered GW-FOTHK-56 = 56 fothk callers)
+    group_c_overrides = {
+        "GW-FOTHK-15": struct.pack("<I", enc_bl(0x1ACE2C, 0x2CB618)),
+        "GW-FOTHK-55": struct.pack("<I", enc_bl(0x14CF94, 0x2CB3F0)),
+    }
+    cnt_c = 0
+    for s in kmd_bp["sites_group_c_gw_fothk_callers"]:
+        rva = int(s["s187_rva"], 16)
+        exp_b = bytes.fromhex(s["orig_hex"])
+        new_b = group_c_overrides.get(s["id"], bytes.fromhex(s["new_hex"]))
+        patch_bytes(rva, exp_b, new_b, f"[C] {s['id']}: {s['desc']}")
+        cnt_c += 1
+    # Recovered 56th fothk caller: 0x7c084c (GmuClk cleanup -> 0x2cb44c)
+    patch_bytes(
+        0x7C084C,
+        struct.pack("<I", 0x2A1403E0),
+        struct.pack("<I", enc_b(0x7C084C, 0x2CB44C)),
+        "[C] GW-FOTHK-56 (recovered): GmuClk cleanup -> fothk 0x2cb44c",
+    )
+    cnt_c += 1
+
+    # Relocate & write fothk (0x2cb080..0x2cc000)
+    fothk_blob = relocate_fothk_v137_to_s187(xlat_caves)
+    write_zero_slack(RVA_FOTHK_START, fothk_blob, "[C-FOTHK] Relocated fothk 0x2cb080..0x2cc000")
+
+    # Group D (116 blueprint sites with exact 187.1 cross-section hooks + P2-IORT override)
+    dp_hal_syms = [
+        "Dp3nm_PhyInit",
+        "Dp3nm_PhyDisable",
+        "Dp3nm_PhySetupPeSw",
+        "Dp3nm_PhyConfig",
+        "Dp3nm_PhyGetLinkRate",
+        "Dp3nm_PhyCheckPllLock",
+        "Dp3nm_PhySetMode",
+        "Dp3nm_PhySetAux",
+    ]
+    # Verify exact DP HAL symbol mapping from patch_qcdx_v118
+    from patch_qcdx_v118 import DP3NM_HAL_HOOKS  # noqa: E402
+    dp_hal_sym_by_idx = {i: sym for i, (_, sym, _) in enumerate(DP3NM_HAL_HOOKS)}
+
+    def rva_of(sym_name: str) -> int:
+        return syms[sym_name][0] - IMAGE_BASE
+
+    group_d_overrides: dict[str, bytes] = {
+        "P5-NULL": struct.pack("<I", enc_b(0x00B1F0, RVA_CAVE_P5_NULL)),
+        "ERR-TRACE-1": struct.pack("<I", enc_b(0x01261C, RVA_CAVE_ERR_RING)),
+        "VPU-ISR-1": struct.pack("<I", enc_bl(0x017278, rva_of("XlatVidlibDecodeAndClearInterrupts"))),
+        "STBY-IRQ": struct.pack("<I", enc_bl(0x017430, rva_of("XlatDecodeDisplayIntrGuard"))),
+        "P8e-A-WAKE": struct.pack("<I", enc_b(0x062B68, 0x2CBC80)),
+        "DP-HPD-7": struct.pack("<I", enc_bl(0x063598, rva_of("Dp3nm_HookSetHpdInfo"))),
+        "DP-HPD-6": struct.pack("<I", enc_bl(0x06386C, rva_of("Dp3nm_HookSetHpdInfo"))),
+        "DP-HPD-1": struct.pack("<I", enc_b(0x069848, rva_of("Dp3nm_MapAcpiEventToDispId"))),
+        "VPU-VCM-MAP": struct.pack("<I", enc_bl(0x06DB24, rva_of("XlatCallVcmMap"))),
+        "VPU-VCM-UNMAP": struct.pack("<I", enc_bl(0x06E4FC, rva_of("XlatCallVcmUnmap"))),
+        "VPU-PROC-1": struct.pack("<I", enc_bl(0x07083C, rva_of("XlatVedProcessInterrupts"))),
+        "VPU-PROC-2": struct.pack("<I", enc_bl(0x07142C, rva_of("XlatVedProcessInterrupts"))),
+        "VPU-ISR-2": struct.pack("<I", enc_b(0x0717A0, rva_of("XlatVedDecodeAndClearInterrupts"))),
+        "VPU-PROC-3": struct.pack("<I", enc_bl(0x075690, rva_of("XlatVedProcessInterrupts"))),
+        "VPU-INIT-1": struct.pack("<I", enc_bl(0x0768FC, rva_of("XlatVedInitVideoCore"))),
+        "VPU-DEINIT-G": struct.pack("<I", enc_bl(0x077A7C, rva_of("XlatVedDeInitVideoCore"))),
+        "VPU-INIT-2": struct.pack("<I", enc_bl(0x08A3C4, rva_of("XlatVedInitVideoCore"))),
+        "VPU-READ": struct.pack("<I", enc_b(0x099B28, rva_of("XlatOnRead"))),
+        "VPU-WRITE": struct.pack("<I", enc_b(0x09ABA0, rva_of("XlatOnWrite"))),
+        "VPU-FAULT-1": struct.pack("<I", enc_bl(0x0A4B6C, rva_of("XlatVedFaultDumpGuard"))),
+        "VPU-FAULT-2": struct.pack("<I", enc_bl(0x0A4EA0, rva_of("XlatVedFaultDumpGuard"))),
+        "P7-SOCID": struct.pack("<I", enc_b(0x10CC84, RVA_CAVE_P7_SOCID)),
+        "P8f1-COMMIT": struct.pack("<I", enc_b(0x12A968, 0x2CBCB0)),
+        "P8d1-PWRCHG": struct.pack("<I", enc_b(0x12C428, RVA_CAVE_P8D1)),
+        "DRR-B-POSTMODE": struct.pack("<I", enc_b(0x12EF9C, RVA_CAVE_CMD_NO_INTF)),
+        "IDLE-RST": struct.pack("<I", enc_b(0x134A04, xlat_caves["CAVE_IDLE_NO_ULPS_RST"])),
+        "IDLE-NOULPS": struct.pack("<I", enc_b(0x134D54, xlat_caves["CAVE_IDLE_NO_ULPS"])),
+        "P8a-HX8874": struct.pack("<I", enc_b(0x1AB534, 0x2CBD00)),
+        "DP-V120-2": struct.pack("<I", enc_bl(0x1A56B4, rva_of("Dp3nm_HookInitPanelParser"))),
+        "ERR-TRACE-2": struct.pack("<I", enc_b(0x75A828, xlat_caves["CAVE_ERR_TRACE_INIT"])),
+        "ERR-TRACE-3": struct.pack("<I", enc_b(0x75B6F8, xlat_caves["CAVE_ERR_TRACE_H2"])),
+        "ERR-TRACE-4": struct.pack("<I", enc_b(0x761744, xlat_caves["CAVE_ERR_TRACE_H3"])),
+        "VPU-INIT-3": struct.pack("<I", enc_bl(0x7E97B4, rva_of("XlatVedInitVideoCore"))),
+        "VPU-INIT-4": struct.pack("<I", enc_bl(0x7EBC48, rva_of("XlatVedInitVideoCore"))),
+        "VPU-V78-HOOK": struct.pack("<I", enc_b(0x800E1C, RVA_CAVE_VPU_V78)),
+        "VPU-KMD2-P9Z": struct.pack("<I", enc_b(0x804AB8, RVA_CAVE_P9Z)),
+        "VPU-V77-F40": struct.pack("<I", enc_b(0x809FF4, xlat_caves["CAVE_VPU_V77_F40"])),
+        "VPU-PIL-UNLOAD": struct.pack("<I", enc_bl(0x810C34, rva_of("XlatVedPilUnload"))),
+        # P2-IORT: x25->x26, Adapter +0x140 -> [x26, #0xbbc/#0xbbd]
+        "P2-IORT": struct.pack(
+            "<6I",
+            0x52800088,                  # mov  w8, #4
+            enc_strb_uimm(8, 26, 0xBBC), # strb w8, [x26, #0xbbc]
+            0x52800628,                  # mov  w8, #0x31
+            enc_strb_uimm(8, 26, 0xBBD), # strb w8, [x26, #0xbbd]
+            0x52800015,                  # mov  w21, #0
+            enc_b(0x75B4F0, 0x75B554),   # b    #0x14075b554
+        ),
+    }
+    # Add DP-HAL-0..7 cleanly
+    dp_hal_rvas = (0x20A9D0, 0x20AA10, 0x20ABD0, 0x20AE10, 0x20B490, 0x20B590, 0x20B6E0, 0x20B980)
+    for idx, hrva in enumerate(dp_hal_rvas):
+        group_d_overrides[f"DP-HAL-{idx}"] = struct.pack("<I", enc_b(hrva, rva_of(dp_hal_sym_by_idx[idx])))
+
+    cnt_d = 0
+    for s in kmd_bp["sites_group_d_np05j_v38_v137"]:
+        rva = int(s["s187_rva"], 16)
+        exp_b = bytes.fromhex(s["orig_hex"])
+        if s["id"] == "DRR-A-SEAMLESS":
+            # 36 B block at 0x12ab0c: +0x00 b CAVE_SEAMLESS_P1 (0x2cbe20), +0x10 nop, +0x20 nop
+            nb = bytearray(exp_b)
+            struct.pack_into("<I", nb, 0x00, enc_b(0x12AB0C, RVA_CAVE_SEAMLESS_P1))
+            struct.pack_into("<I", nb, 0x10, ARM64_NOP)
+            struct.pack_into("<I", nb, 0x20, ARM64_NOP)
+            new_b = bytes(nb)
+        else:
+            new_b = group_d_overrides.get(s["id"], bytes.fromhex(s["new_hex"]))
+        allow_cfg = rva in KMD_GFIDS_WHITELIST and len(exp_b) == 4
+        # P8c2-DSIULPS is 8 B starting at CFG entry 0x1b80f0 -> patch as two 4 B writes so CFG check matches exact 4 B entry!
+        if s["id"] == "P8c2-DSIULPS":
+            patch_bytes(rva, exp_b[:4], new_b[:4], "[D] P8c2-DSIULPS+0 (CFG exact)", allow_cfg=True)
+            patch_bytes(rva + 4, exp_b[4:], new_b[4:], "[D] P8c2-DSIULPS+4")
+        else:
+            patch_bytes(rva, exp_b, new_b, f"[D] {s['id']}: {s['desc']}", allow_cfg=allow_cfg)
+        cnt_d += 1
+
+    # Recovered IDLE-GATE @ 0x134ba4 (match v137: b #0x140134f38 = NO autonomous idle-drop flicker!)
+    patch_bytes(
+        0x134BA4,
+        struct.pack("<I", 0x35001CA8),
+        struct.pack("<I", enc_b(0x134BA4, 0x134F38)),
+        "[D] IDLE-GATE (recovered): keep autonomous Idle-Drop OFF (b #0x140134f38)",
+    )
+    cnt_d += 1
+
+    # DPU 12.0 -> 12.2 Catalog Remap Hooks (relocation-free .xlat caves for SM8750P DPU 12.0)
+    patch_bytes(
+        0x17414C,
+        struct.pack("<I", 0x7100297F),
+        struct.pack("<I", enc_b(0x17414C, xlat_caves["CAVE_DPU12_REMAP_1"])),
+        "[D] DPU12-REMAP-1: MDPInitHwCatalog (0x1740F8) remap 12.0->12.2 before table[12]@0x4B0830",
+    )
+    patch_bytes(
+        0x1439E4,
+        struct.pack("<I", 0x7100295F),
+        struct.pack("<I", enc_b(0x1439E4, xlat_caves["CAVE_DPU12_REMAP_2A"])),
+        "[D] DPU12-REMAP-2A: fn_0x1439B0 validation remap 12.0->12.2 before tbl1/tbl2 check",
+    )
+    patch_bytes(
+        0x143A9C,
+        struct.pack("<I", 0xF9434A88),
+        struct.pack("<I", enc_b(0x143A9C, xlat_caves["CAVE_DPU12_REMAP_2B"])),
+        "[D] DPU12-REMAP-2B: fn_0x1439B0 post-reload remap 12.0->12.2 before tbl1/tbl2 deref",
+    )
+    cnt_d += 3
+
+    # Verified .data patches
+    patch_bytes(RVA_DATA_DPTX0_LINK_DPIN, struct.pack("<I", 0x0000838C), struct.pack("<I", 0x00008200), "[DATA] DP-3NM-CLK gDptx0LinkDpin")
+    patch_bytes(RVA_DATA_DP_PHY_RES, struct.pack("<II", 0x00FD0000, 0x00020000), struct.pack("<II", 0x088E8000, 0x00004000), "[DATA] DP-3NM-RES gDpPhyRes")
+    patch_bytes(RVA_DATA_LUTDMA_MASK, struct.pack("<I", 0x000001CB), struct.pack("<I", 0x00000000), "[DATA] sLutDmaCfg.uFeatureMask=0 (All-LUT+LTM AHB MMIO)")
+    patch_bytes(RVA_DATA_VPU_TABLE, struct.pack("<I", 0x04030020), struct.pack("<I", 0x04030040), "[DATA] gVpuTable SM8750 VPU35 CB/SID 0x40")
+
+    # Write DxKmdAto & .text slack caves
+    dx_text_caves = build_dxkmdato_and_text_caves(xlat_caves)
+    for cname, (crva, cblob) in dx_text_caves.items():
+        write_zero_slack(crva, cblob, f"[CAVE] {cname}")
+
+    # Initialize .CRT non-paged RW slots (gXlatSlot 0x71b100, gDpXlatSlot 0x71b140..0x71b1bf)
+    xlat_slot_init = bytearray(64)
+    struct.pack_into("<IIQII", xlat_slot_init, 0, XLAT_MAGIC_V2, XLAT_VERSION_V2, 0, 0, 0)
+    write_zero_slack(RVA_CRT_XLAT_SLOT, bytes(xlat_slot_init), "[CRT] gXlatSlot (64 B)")
+    dp_slot_init = bytearray(128)
+    struct.pack_into("<II", dp_slot_init, 0, DP_XLAT_MAGIC, DP_XLAT_VERSION_V120)
+    struct.pack_into("<I", dp_slot_init, 0x7C, DP_XLAT_FEATURES_V120)
+    write_zero_slack(RVA_CRT_DP_SLOT, bytes(dp_slot_init), "[CRT] gDpXlatSlot (128 B)")
+    # Verify gErrTracePtr & gGwFothkScratch start zeroed & non-overlapping
+    check_zero_overlap(RVA_CRT_ERR_TRACE_PTR, RVA_CRT_ERR_TRACE_PTR + 8, "[CRT] gErrTracePtr")
+    check_zero_overlap(RVA_CRT_GW_SCRATCH, RVA_CRT_GW_SCRATCH + 16, "[CRT] gGwFothkScratch")
+
+    # Write PAGEDATA "Np05jErrTrace\0"
+    err_name_bytes = "Np05jErrTrace\x00".encode("utf-16le")
+    write_zero_slack(RVA_PAGEDATA_ERRNAME, err_name_bytes, "[PAGEDATA] Np05jErrTrace")
+
+    # Explicitly assert stock dynamic MPO UNTOUCHED!
+    fo_mpo = pe.get_offset_from_rva(RVA_STOCK_MPO_CAPS)
+    assert struct.unpack_from("<5I", buf, fo_mpo) == (0xB8686929, 0xB94033E8, 0x2D51C7F0, 0xB9408BEB, 0x2900A269), (
+        "FAIL-CLOSED: Stock dynamic MPO unexpectedly modified!"
+    )
+    print(f"  [KMD] Applied A={cnt_a}, B={cnt_b} (7 false positives dropped), C={cnt_c}, D={cnt_d}, 4 .data, 2 FW blobs, fothk, 11 caves, Stock MPO untouched!")
+
+    print(f"[4/10] Running np05j_re_mcp preflight audit on ALL {len(checked_kmd_ranges)} KMD ranges...")
+    pe_re_kmd = re_mcp.PEImage(str(S187_DIR / "qcdxkm8480.sys"))
+    re_dvrt = pe_re_kmd.dvrt_info()
+    iat_rva, iat_sz = pe_re_kmd.dirs.get("IAT", (0, 0))
+    direct_kmd_rvas = {
+        0x7C2698, 0x74F214, 0x7646B4, 0x75B4DC, 0x760188, 0x12AB0C, 0x12EF9C,
+        0x134BA4, 0x134D54, 0x134A04, 0x09ABA0, 0x099B28, 0x017430, 0x810C34,
+        RVA_DRR_ALLOWLIST, RVA_DATA_LUTDMA_MASK, RVA_DATA_DP_PHY_RES, RVA_DATA_VPU_TABLE,
+        RVA_CAVE_TEAR_UPD, RVA_FOTHK_START,
+    }
+    kmd_audit_records = []
+    direct_kmd_cnt = 0
+    for r0, r1, label in checked_kmd_ranges:
+        blen = r1 - r0
+        off = pe_re_kmd.rva_to_offset(r0)
+        assert off is not None and off + blen <= len(pe_re_kmd.data)
+        relocs = pe_re_kmd.reloc_entries_in_range(r0, blen)
+        iat_ov = bool(iat_rva and iat_sz and r0 < iat_rva + iat_sz and r1 > iat_rva)
+        dvrt_ov = bool(re_dvrt.get("present") and re_dvrt.get("dvrt_rva") and (r0 <= int(re_dvrt["dvrt_rva"], 16) < r1))
+        safe = (len(relocs) == 0) and (not iat_ov) and (not dvrt_ov)
+        if r0 in direct_kmd_rvas:
+            dres = re_mcp.tool_patch_preflight_audit({
+                "pe_path": str(S187_DIR / "qcdxkm8480.sys"),
+                "rva": hex(r0),
+                "byte_len": blen,
+            })
+            assert dres["safe_for_patch"] == safe and dres["reloc_overlaps"] == relocs and dres["iat_overlap"] == iat_ov
+            direct_kmd_cnt += 1
+        assert safe, f"KMD PREFLIGHT FAILED for {label} @ 0x{r0:x}"
+        kmd_audit_records.append({"rva": f"0x{r0:06x}", "byte_len": blen, "label": label, "safe": True})
+    assert direct_kmd_cnt == len(direct_kmd_rvas)
+
+    bump_pe_file_version_187(buf, VER_LS_OLD, VER_LS_NEW)
+    pe.close()
+    append_xlat_section_187(buf, xlat_blob)
+
+    pe2 = pefile.PE(data=bytes(buf), fast_load=False)
+    chk = pe2.generate_checksum()
+    pe2.OPTIONAL_HEADER.CheckSum = chk
+    lc = pe2.DIRECTORY_ENTRY_LOAD_CONFIG.struct
+    assert lc.DynamicValueRelocTableSection == S187_DVRT_SEC and lc.DynamicValueRelocTableOffset == S187_DVRT_OFF
+    assert pe2.FILE_HEADER.NumberOfSections == 13 and pe2.OPTIONAL_HEADER.SizeOfImage == TARGET_SIZE_OF_IMAGE
+    out_kmd_unsigned = bytes(pe2.write())
+    pe2.close()
+    tmp_src.unlink()
+    print(f"[5/10] Verified 13-section KMD PE (pre-sign CheckSum=0x{chk:08x}, DVRT {S187_DVRT_SEC}:0x{S187_DVRT_OFF:x}, SizeOfImage=0x{TARGET_SIZE_OF_IMAGE:x})")
+
+    print(f"[6/10] Staging {OUT_DIR} (untouched WHQL 187.1 binaries byte-identical + firmware swaps + AV1E stripped)...")
+    if OUT_DIR.exists():
+        shutil.rmtree(OUT_DIR)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_CRD_DIR.mkdir(parents=True, exist_ok=True)
+
+    stripped_files = {
+        "qcav1e8480.mbn",
+        "qcvidencarm64xmftav18480.dll",
+        "qcvidencx86mftav18480.dll",
+        "qcdx8480.cat",
+    }
+    patched_umd_bins: dict[str, Any] = bp["umd_187_1"]["patched_binaries"]
+    patched_umd_lower = {k.lower() for k in patched_umd_bins.keys()}
+    replaced_lower = {
+        "qcdxkm8480.sys",
+        "qcdxkmbase8480_ma_107.bin",
+        "qcdx8480.inf",
+        "qcdxkmsuc8480.mbn",
+        "qcvss8480.mbn",
+    } | patched_umd_lower
+
+    untouched_whql_cnt = 0
+    for src_f in sorted(S187_DIR.iterdir(), key=lambda p: p.name.lower()):
+        if not src_f.is_file():
+            continue
+        low = src_f.name.lower()
+        if low in stripped_files or low in replaced_lower:
+            continue
+        shutil.copy2(src_f, OUT_DIR / src_f.name)
+        untouched_whql_cnt += 1
+
+    # Stage NP05J OEM firmware swaps + gen80000_gmu.bin
+    shutil.copy2(FW_DIR / "gen80000_zap.mbn", OUT_DIR / "qcdxkmsuc8480.mbn")
+    shutil.copy2(FW_DIR / "vpu35_4v.mbn", OUT_DIR / "qcvss8480.mbn")
+    shutil.copy2(FW_DIR / "gen80000_gmu.bin", OUT_DIR / "gen80000_gmu.bin")
+    print(f"  [STAGE] Copied {untouched_whql_cnt} untouched WHQL 187.1 files byte-identical + 3 NP05J FW files (AV1E stripped)")
+
+    print("[7/10] Patching, preflight-auditing, and leaf-signing ALL 11 UMDs (114/114 sites, fail-closed!) + KMD...")
+    # Sign KMD first
+    sign_pe_with_np05j_ca(
+        out_kmd_unsigned,
+        OUT_SYS,
+        f"NP05J SM8750P EL1 qcdxkm8480.sys v{DRIVER_VER_STR} (Clean Rebase on 32.0.187.1 + Dynamic MPO)",
+    )
+    run_cmd(["osslsigncode", "verify", "-CAfile", str(CA_CRT), "-in", str(OUT_SYS)])
+
+    umd_audit_summary: dict[str, Any] = {}
+    total_umd_sites = 0
+    total_umd_pe_sites = 0
+    for umd_name in sorted(patched_umd_bins.keys()):
+        info = patched_umd_bins[umd_name]
+        sites = info["sites"]
+        src_umd = S187_DIR / umd_name
+        dst_umd = OUT_DIR / umd_name
+        is_elf = umd_name.lower().endswith(".so")
+
+        if is_elf:
+            ubuf = bytearray(src_umd.read_bytes())
+            for st in sites:
+                fo = int(st["s187_fo"], 16)
+                orig_b = bytes.fromhex(st["orig_hex"])
+                new_b = bytes.fromhex(st["new_hex"])
+                assert len(orig_b) == len(new_b)
+                cur = bytes(ubuf[fo : fo + len(orig_b)])
+                assert cur == orig_b, f"FAIL-CLOSED ELF mismatch in {umd_name} @ 0x{fo:x}: got {cur.hex()}, exp {orig_b.hex()}"
+                ubuf[fo : fo + len(new_b)] = new_b
+                total_umd_sites += 1
+            dst_umd.write_bytes(bytes(ubuf))
+            umd_audit_summary[umd_name] = {
+                "type": "ELF",
+                "sites": len(sites),
+                "signed": False,
+                "sha256": sha256_file(dst_umd),
+            }
+            print(f"  [UMD-ELF] {umd_name:28s}: {len(sites):2d}/{len(sites):2d} sites patched (Linux ELF unsigned)")
+        else:
+            # Fast binary-exact .reloc scanner (works on BOTH PE32 & PE32+ in <5ms instead of pefile's 35s BASERELOC object walk!)
+            tmp_u = BUILD_DIR / f"_tmp_{umd_name}"
+            shutil.copy2(src_umd, tmp_u)
+            ubuf = bytearray(strip_pe_signature(tmp_u))
+            tmp_u.unlink()
+            pe_u = pefile.PE(data=bytes(ubuf), fast_load=True)
+            pe_u.parse_data_directories(
+                directories=[
+                    pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG"],
+                    pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IAT"],
+                ]
+            )
+            is_pe32plus = pe_u.OPTIONAL_HEADER.Magic == 0x20B
+            pe_re_u = re_mcp.PEImage(str(src_umd)) if is_pe32plus else None
+            u_dvrt = pe_re_u.dvrt_info() if pe_re_u else {}
+            u_iat_rva, u_iat_sz = pe_re_u.dirs.get("IAT", (0, 0)) if pe_re_u else (0, 0)
+            u_prot = parse_pe_protected_ranges(pe_u, bytes(ubuf))
+            u_cfg = u_prot["cfg_rvas"]
+
+            # Parse raw PE base relocation table directly into sorted ranges
+            reloc_dir = pe_u.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_BASERELOC"]]
+            raw_reloc_hits: list[tuple[int, int]] = []
+            if reloc_dir.VirtualAddress and reloc_dir.Size:
+                rel_fo = pe_u.get_offset_from_rva(reloc_dir.VirtualAddress)
+                if rel_fo is not None:
+                    pos_r, end_r = rel_fo, rel_fo + reloc_dir.Size
+                    while pos_r + 8 <= end_r:
+                        pg_rva, blk_sz = struct.unpack_from("<II", ubuf, pos_r)
+                        if blk_sz < 8:
+                            break
+                        n_ent = (blk_sz - 8) // 2
+                        for e_idx in range(n_ent):
+                            ent = struct.unpack_from("<H", ubuf, pos_r + 8 + e_idx * 2)[0]
+                            typ, off_e = ent >> 12, ent & 0xFFF
+                            if typ == 0:
+                                continue
+                            sz_e = 8 if typ == 10 else 4
+                            raw_reloc_hits.append((pg_rva + off_e, pg_rva + off_e + sz_e))
+                        pos_r += blk_sz
+
+            for idx_s, st in enumerate(sites):
+                fo = int(st["s187_fo"], 16)
+                rva = pe_u.get_rva_from_offset(fo)
+                assert rva == int(st["s187_rva"], 16), (
+                    f"RVA mismatch for s187_fo 0x{fo:x} in {umd_name}: got {rva}, exp {st['s187_rva']}"
+                )
+                orig_b = bytes.fromhex(st["orig_hex"])
+                new_b = bytes.fromhex(st["new_hex"])
+                blen = len(orig_b)
+                assert blen == len(new_b)
+
+                # Zero overlap check (raw .reloc / DVRT / IAT / GFIDS) — works on BOTH PE32 & PE32+!
+                for rr0, rr1 in raw_reloc_hits:
+                    assert not ranges_overlap(rva, rva + blen, rr0, rr1), (
+                        f"UMD RELOC OVERLAP in {umd_name} @ rva 0x{rva:x}: reloc [0x{rr0:x}..0x{rr1:x})"
+                    )
+                for k in ("dvrt_ranges", "iat_ranges"):
+                    for pr0, pr1, pr_name in u_prot[k]:
+                        assert not ranges_overlap(rva, rva + blen, pr0, pr1), (
+                            f"UMD {k} OVERLAP in {umd_name} @ rva 0x{rva:x}: {pr_name}"
+                        )
+                for cr in u_cfg:
+                    assert not ranges_overlap(rva, rva + blen, cr, cr + 4), (
+                        f"UMD GFIDS OVERLAP in {umd_name} @ rva 0x{rva:x} hits 0x{cr:x}"
+                    )
+                if pe_re_u is not None:
+                    relocs = pe_re_u.reloc_entries_in_range(rva, blen)
+                    iat_ov = bool(u_iat_rva and u_iat_sz and rva < u_iat_rva + u_iat_sz and rva + blen > u_iat_rva)
+                    dvrt_ov = bool(u_dvrt.get("present") and u_dvrt.get("dvrt_rva") and (rva <= int(u_dvrt["dvrt_rva"], 16) < rva + blen))
+                    assert len(relocs) == 0 and not iat_ov and not dvrt_ov, (
+                        f"UMD MCP PREFLIGHT FAILED in {umd_name} @ rva 0x{rva:x}: relocs={relocs}, iat={iat_ov}, dvrt={dvrt_ov}"
+                    )
+                    if idx_s == 0:
+                        dres = re_mcp.tool_patch_preflight_audit({"pe_path": str(src_umd), "rva": hex(rva), "byte_len": blen})
+                        assert dres["safe_for_patch"] is True, f"MCP preflight failed on {umd_name} @ 0x{rva:x}: {dres}"
+
+                cur = bytes(ubuf[fo : fo + blen])
+                assert cur == orig_b, f"FAIL-CLOSED PE mismatch in {umd_name} @ 0x{fo:x}: got {cur.hex()}, exp {orig_b.hex()}"
+                ubuf[fo : fo + blen] = new_b
+                total_umd_sites += 1
+                total_umd_pe_sites += 1
+
+            pe_u.close()
+            pe_u2 = pefile.PE(data=bytes(ubuf), fast_load=True)
+            uchk = pe_u2.generate_checksum()
+            chk_off = pe_u2.OPTIONAL_HEADER.get_field_absolute_offset("CheckSum")
+            pe_u2.close()
+            struct.pack_into("<I", ubuf, chk_off, uchk)
+            out_u_unsigned = bytes(ubuf)
+
+            sign_pe_with_np05j_ca(out_u_unsigned, dst_umd, f"NP05J SM8750P {umd_name} v{DRIVER_VER_STR}")
+            run_cmd(["osslsigncode", "verify", "-CAfile", str(CA_CRT), "-in", str(dst_umd)])
+            pe_u3 = pefile.PE(str(dst_umd), fast_load=True)
+            assert pe_u3.verify_checksum(), f"Signed checksum failed on {umd_name}!"
+            pe_u3.close()
+            umd_audit_summary[umd_name] = {
+                "type": "PE",
+                "sites": len(sites),
+                "signed": True,
+                "presign_checksum": f"0x{uchk:08x}",
+                "sha256": sha256_file(dst_umd),
+            }
+            print(f"  [UMD-PE ] {umd_name:28s}: {len(sites):2d}/{len(sites):2d} sites patched, preflight SAFE, leaf-signed OK")
+
+    assert total_umd_sites == 114, f"Expected 114 UMD sites, patched {total_umd_sites}"
+
+    print("[8/10] Building SM8750 Low-OPP ma_107.bin, qcdx8480.inf, qcdxext_crd8480/, and CatalogVersion 2.0 .cat files...")
+    ma107_info = build_ma107_187(S187_DIR / "qcdxkmbase8480_ma_107.bin", V137_MA107, OUT_MA107)
+
+    inf_187_txt, inf_enc = read_inf_raw(S187_DIR / "qcdx8480.inf")
+    assert inf_enc == "utf-16le-bom"
+    inf_out_txt = transform_187_inf(inf_187_txt)
+    out_inf = OUT_DIR / "qcdx8480.inf"
+    write_inf_raw(out_inf, inf_out_txt, inf_enc)
+    rt_txt, rt_enc = read_inf_raw(out_inf)
+    assert rt_enc == "utf-16le-bom" and rt_txt.replace("\r\n", "\n") == inf_out_txt.replace("\r\n", "\n")
+
+    INF_DIFF_PATH.write_text(
+        "".join(
+            difflib.unified_diff(
+                inf_187_txt.replace("\r\n", "\n").splitlines(keepends=True),
+                inf_out_txt.replace("\r\n", "\n").splitlines(keepends=True),
+                fromfile="stock_187_1/qcdx8480.inf",
+                tofile="out/qcdx8480_prod_187_v2/qcdx8480.inf",
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    # Sync qcdxext_crd8480/
+    shutil.copy2(V137_CRD_DIR / "qcdxkmext8480_CRD.bin", OUT_CRD_DIR / "qcdxkmext8480_CRD.bin")
+    crd_v137_txt, crd_enc = read_inf_raw(V137_CRD_DIR / "qcdxext_crd8480.inf")
+    assert crd_enc == "utf-16le-bom"
+    crd_out_txt = transform_crd_inf_187(crd_v137_txt)
+    out_crd_inf = OUT_CRD_DIR / "qcdxext_crd8480.inf"
+    write_inf_raw(out_crd_inf, crd_out_txt, crd_enc)
+    CRD_INF_DIFF_PATH.write_text(
+        "".join(
+            difflib.unified_diff(
+                crd_v137_txt.replace("\r\n", "\n").splitlines(keepends=True),
+                crd_out_txt.replace("\r\n", "\n").splitlines(keepends=True),
+                fromfile="out/qcdx8480_prod_v137/qcdxext_crd8480/qcdxext_crd8480.inf",
+                tofile="out/qcdx8480_prod_187_v2/qcdxext_crd8480/qcdxext_crd8480.inf",
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    # Build CatalogVersion 2.0 qcdx8480.cat & qcdxext_crd8480.cat
+    main_hwids = extract_inf_hwids(inf_out_txt)
+    main_entries = [
+        (f.name, str(f), False)
+        for f in sorted(OUT_DIR.iterdir(), key=lambda x: x.name.lower())
+        if f.is_file() and f.suffix.lower() not in (".cat", ".pdb")
+    ]
+    out_cat = OUT_DIR / "qcdx8480.cat"
+    build_signed_cat_v2(main_entries, main_hwids, str(out_cat), str(LEAF_CRT), str(LEAF_KEY), str(CA_CRT))
+
+    crd_hwids = extract_inf_hwids(crd_out_txt)
+    crd_entries = [
+        (f.name, str(f), False)
+        for f in sorted(OUT_CRD_DIR.iterdir(), key=lambda x: x.name.lower())
+        if f.is_file() and f.suffix.lower() not in (".cat", ".pdb")
+    ]
+    assert len(crd_entries) == 2
+    out_crd_cat = OUT_CRD_DIR / "qcdxext_crd8480.cat"
+    build_signed_cat_v2(crd_entries, crd_hwids, str(out_crd_cat), str(LEAF_CRT), str(LEAF_KEY), str(CA_CRT))
+
+    print("[9/10] Running Capstone, Unicorn ARM64 Suite (52 tests), and CatalogVersion 2.0 verification across EVERY file...")
+    signed_chk = verify_capstone_and_invariants_187(OUT_SYS, syms, xlat_caves)
+    unicorn_passed = verify_unicorn_suite_187(OUT_SYS, syms, xlat_caves)
+
+    # Verify catalogs & EVERY PE / non-PE in package
+    run_ossl(["verify", "-CAfile", str(CA_CRT), "-in", str(out_cat)])
+    run_ossl(["verify", "-CAfile", str(CA_CRT), "-in", str(out_crd_cat)])
+
+    cat_bytes = out_cat.read_bytes()
+    pe_verified, nonpe_verified, whql_untouched_verified = [], [], []
+    for fname, fpath, _ in main_entries:
+        p = Path(fpath)
+        if fname.lower().endswith((".sys", ".dll", ".exe")):
+            run_ossl(["verify", "-CAfile", str(CA_CRT), "-catalog", str(out_cat), "-in", str(p)])
+            pe_verified.append(fname)
+            if fname.lower() != "qcdxkm8480.sys" and fname.lower() not in patched_umd_lower:
+                # Assert byte-identical to pristine 187.1 WHQL binary!
+                assert sha256_file(p) == sha256_file(S187_DIR / fname), f"Untouched WHQL binary changed: {fname}"
+                whql_untouched_verified.append(fname)
+        else:
+            assert flat_sha256(str(p)) in cat_bytes, f"Missing SHA-256 in cat for {fname}"
+            assert flat_sha1(str(p)) in cat_bytes, f"Missing SHA-1 in cat for {fname}"
+            assert (fname.lower() + "\x00").encode("utf-16le") in cat_bytes, f"Missing UTF16 name in cat for {fname}"
+            nonpe_verified.append(fname)
+
+    crd_cat_bytes = out_crd_cat.read_bytes()
+    for fname in ("qcdxext_crd8480.inf", "qcdxkmext8480_CRD.bin"):
+        p = OUT_CRD_DIR / fname
+        assert flat_sha256(str(p)) in crd_cat_bytes
+        assert flat_sha1(str(p)) in crd_cat_bytes
+        assert (fname.lower() + "\x00").encode("utf-16le") in crd_cat_bytes
+    print(
+        f"  [CAT-V2] Verified {len(pe_verified)}/{len(pe_verified)} PEs (11 leaf-signed + "
+        f"{len(whql_untouched_verified)} byte-identical WHQL) + {len(nonpe_verified)}/{len(nonpe_verified)} non-PEs + 2/2 CRD!"
+    )
+
+    print("[10/10] Verifying pristine input immutability & writing SHA256SUMS.txt + audit artifacts...")
+    for p, exp_sha in EXPECTED_PRISTINE_SHA256.items():
+        assert sha256_file(p) == exp_sha, f"POST-BUILD IMMUTABILITY VIOLATION on {p}!"
+    assert sha256_file(V137_SYS) == v137_sys_sha_pre, "POST-BUILD IMMUTABILITY VIOLATION on v137 KMD!"
+
+    all_out_files = sorted([p for p in OUT_DIR.rglob("*") if p.is_file()], key=lambda x: str(x.relative_to(OUT_DIR)).lower())
+    sha_lines = [f"{sha256_file(p)}  {p.relative_to(OUT_DIR).as_posix()}" for p in all_out_files]
+    SHA256SUMS_PATH.write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+
+    sys_sha = sha256_file(OUT_SYS)
+    audit_payload = {
+        "target_version": DRIVER_VER_STR,
+        "target_date": DRIVER_DATE,
+        "base_driver": "Qualcomm Adreno v2026.12.1 (32.0.187.1)",
+        "output_dir": str(OUT_DIR),
+        "total_files": len(all_out_files),
+        "stock_dynamic_mpo_preserved": True,
+        "kmd_patch_counts": {
+            "group_a": cnt_a,
+            "group_b_genuine": cnt_b,
+            "group_b_dropped_false_positives": len(DROPPED_GROUP_B_IDS),
+            "group_c_fothk_callers": cnt_c,
+            "group_d": cnt_d,
+            "data_patches": 4,
+            "fw_blobs_swapped": 2,
+            "caves_total": len(dx_text_caves) + 8,
+            "preflight_ranges_verified": len(kmd_audit_records),
+            "preflight_direct_mcp_verified": direct_kmd_cnt,
+        },
+        "umd_patch_counts": {
+            "binaries_patched": len(patched_umd_bins),
+            "pe_binaries_signed": sum(1 for v in umd_audit_summary.values() if v["signed"]),
+            "elf_binaries_unsigned": sum(1 for v in umd_audit_summary.values() if not v["signed"]),
+            "total_sites_patched": total_umd_sites,
+            "pe_sites_preflight_verified": total_umd_pe_sites,
+        },
+        "catalog_v2_verified": {
+            "main_pe_count": len(pe_verified),
+            "main_whql_untouched_pe_count": len(whql_untouched_verified),
+            "main_nonpe_count": len(nonpe_verified),
+            "crd_count": 2,
+        },
+        "unicorn_tests_passed": unicorn_passed,
+        "xlat_caves_rvas": {k: hex(v) for k, v in xlat_caves.items()},
+        "qcdxkm8480_sys": {
+            "size": OUT_SYS.stat().st_size,
+            "sha256": sys_sha,
+            "presign_checksum": f"0x{chk:08x}",
+            "signed_checksum": f"0x{signed_chk:08x}",
+            "xlat_raw_bytes": len(xlat_blob_raw),
+            "xlat_total_bytes": len(xlat_blob),
+            "xlat_headroom_bytes": XLAT_MAX_SIZE_O2 - len(xlat_blob),
+        },
+        "qcdxkmbase8480_ma_107_bin": ma107_info,
+        "qcdx8480_inf": {"size": out_inf.stat().st_size, "sha256": sha256_file(out_inf)},
+        "qcdx8480_cat": {"size": out_cat.stat().st_size, "sha256": sha256_file(out_cat)},
+        "qcdxext_crd8480_inf": {"size": out_crd_inf.stat().st_size, "sha256": sha256_file(out_crd_inf)},
+        "qcdxext_crd8480_cat": {"size": out_crd_cat.stat().st_size, "sha256": sha256_file(out_crd_cat)},
+        "umd_binaries": umd_audit_summary,
+    }
+    AUDIT_JSON.write_text(json.dumps(audit_payload, indent=2) + "\n", encoding="utf-8")
+
+    summary_lines = [
+        f"# NP05J SM8750P Adreno v2026.12.1 Clean-Rebase Verification Summary (`{DRIVER_VER_STR}`)",
+        "",
+        f"- **Output Package:** `{OUT_DIR}` ({len(all_out_files)} files total incl. `qcdxext_crd8480/`)",
+        f"- **DriverVer:** `{DRIVER_DATE},{DRIVER_VER_STR}` | **KMD `VS_FIXEDFILEINFO`:** `{DRIVER_VER_STR}`",
+        f"- **Stock Dynamic MPO:** **UNTOUCHED** (`0x753cd4..0x753ce4`, verified via Capstone + Unicorn)",
+        "",
+        "## Gate Results (Observed)",
+        f"- **KMD Preflight (`np05j_re_mcp`):** `{len(kmd_audit_records)}/{len(kmd_audit_records)}` SAFE (`0` reloc/DVRT/IAT/unexpected-GFIDS overlaps; `{direct_kmd_cnt}` direct MCP checks)",
+        f"- **UMD Preflight (`np05j_re_mcp`):** `{total_umd_pe_sites}/{total_umd_pe_sites}` PE sites across 10 modified PE UMDs SAFE (`0` overlaps) + 1 ELF (`libqcdx12arm64wslum.so`), total `114/114` UMD sites patched",
+        f"- **Unicorn ARM64 Emulation Suite:** `{unicorn_passed}/{unicorn_passed}` PASS (40 rebased display/DRR/TE/AutoRef/LTM/Idle/ETW tests + 12 new 187.1 rebase tests)",
+        f"- **Authenticode + CatalogVersion 2.0 (`osslsigncode`):** `{len(pe_verified)}/{len(pe_verified)}` PEs verified (11 leaf-signed + {len(whql_untouched_verified)} byte-identical stock 187.1 WHQL) + `{len(nonpe_verified)}/{len(nonpe_verified)}` non-PEs + `2/2` CRD verified",
+        "",
+        "## Core Artifact SHA-256s (Observed)",
+        f"- `qcdxkm8480.sys`: `{sys_sha}` ({OUT_SYS.stat().st_size:,} B, CheckSum `0x{signed_chk:08X}`)",
+        f"- `qcdxkmbase8480_ma_107.bin`: `{ma107_info['sha256']}` ({OUT_MA107.stat().st_size:,} B)",
+        f"- `qcdx8480.inf`: `{sha256_file(out_inf)}` ({out_inf.stat().st_size:,} B)",
+        f"- `qcdx8480.cat`: `{sha256_file(out_cat)}` ({out_cat.stat().st_size:,} B)",
+        f"- `qcdxext_crd8480/qcdxext_crd8480.inf`: `{sha256_file(out_crd_inf)}` ({out_crd_inf.stat().st_size:,} B)",
+        f"- `qcdxext_crd8480/qcdxext_crd8480.cat`: `{sha256_file(out_crd_cat)}` ({out_crd_cat.stat().st_size:,} B)",
+        f"- Full manifest: `{SHA256SUMS_PATH}`",
+        "",
+    ]
+    SUMMARY_MD.write_text("\n".join(summary_lines), encoding="utf-8")
+
+    print("\n=== ALL 32.0.187.102 CLEAN-REBASE BUILD & VERIFICATION GATES PASSED 100% ===")
+    print(f"  Output dir:            {OUT_DIR} ({len(all_out_files)} files)")
+    print(f"  qcdxkm8480.sys:        {OUT_SYS.stat().st_size:,} B | SHA256={sys_sha}")
+    print(f"  qcdxkmbase8480_ma_107: {OUT_MA107.stat().st_size:,} B | SHA256={ma107_info['sha256']}")
+    print(f"  qcdx8480.inf:          {out_inf.stat().st_size:,} B | SHA256={sha256_file(out_inf)}")
+    print(f"  qcdx8480.cat:          {out_cat.stat().st_size:,} B | SHA256={sha256_file(out_cat)} ({len(pe_verified)} PE + {len(nonpe_verified)} non-PE)")
+    print(f"  qcdxext_crd8480.cat:   {out_crd_cat.stat().st_size:,} B | SHA256={sha256_file(out_crd_cat)} (2/2 verified)")
+    print(f"  Preflight audit:       KMD {len(kmd_audit_records)}/{len(kmd_audit_records)} SAFE + UMD {total_umd_pe_sites}/{total_umd_pe_sites} PE sites SAFE (0 overlaps)")
+    print(f"  Unicorn ARM64 suite:   {unicorn_passed}/{unicorn_passed} PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

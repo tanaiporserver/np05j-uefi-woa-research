@@ -1,0 +1,97 @@
+/** @file
+  GTDT.aslc — Qualcomm SM8750 (Pakala / Sun) Generic Timer Description Table (GTDT)
+  Verified from NP05J vendor_boot_5.dts (timer@16800000 / frame@16801000) & Kailua WoA:
+    - Arch Timer PPIs: Sec=29 (0x1D), NonSec=30 (0x1E), Virt=27 (0x1B), Hyp=26 (0x1A)
+    - Platform GT Block (SM8750 QTMR_V1):
+        CntCtlBase = 0x16800000, Frame 0 CntBase = 0x16801000, CntEL0Base = 0x16802000
+        Physical Timer GSIV = 40 (SPI 8 + 32), Virtual Timer GSIV = 38 (SPI 6 + 32)
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+#include "AcpiBuildConfig.h"
+
+#ifndef NP05J_GTDT_MMIO_QTMR
+#define NP05J_GTDT_MMIO_QTMR  0
+#endif
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_6_6_GTDT_GT_BLOCK_STRUCTURE        Block;
+  EFI_ACPI_6_6_GTDT_GT_BLOCK_TIMER_STRUCTURE  Frame0;
+} PAKALA_GTDT_GT_BLOCK;
+
+typedef struct {
+  EFI_ACPI_6_6_GENERIC_TIMER_DESCRIPTION_TABLE  Gtdt;
+#if NP05J_GTDT_MMIO_QTMR
+  PAKALA_GTDT_GT_BLOCK                          GtBlock;
+#endif
+} PAKALA_GTDT_TABLE;
+#pragma pack()
+
+PAKALA_GTDT_TABLE GtdtTable = {
+  .Gtdt = {
+    .Header = {
+      .Signature       = EFI_ACPI_6_6_GENERIC_TIMER_DESCRIPTION_TABLE_SIGNATURE,
+      .Length          = sizeof (PAKALA_GTDT_TABLE),
+      .Revision        = EFI_ACPI_6_6_GENERIC_TIMER_DESCRIPTION_TABLE_REVISION,
+      .OemId           = {'Q', 'C', 'O', 'M', ' ', ' '},
+      .OemTableId      = FixedPcdGet64 (PcdAcpiDefaultOemTableId),
+      .OemRevision     = FixedPcdGet32 (PcdAcpiDefaultOemRevision),
+      .CreatorId       = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+      .CreatorRevision = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+    },
+
+    .CntControlBasePhysicalAddress = MAX_UINT64,
+    .CntReadBasePhysicalAddress    = MAX_UINT64,
+
+    .SecurePL1TimerGSIV            = FixedPcdGet32 (PcdArmArchTimerSecIntrNum),
+    .SecurePL1TimerFlags           = EFI_ACPI_6_6_GTDT_TIMER_FLAG_ALWAYS_ON_CAPABILITY,
+
+    .NonSecurePL1TimerGSIV         = FixedPcdGet32 (PcdArmArchTimerIntrNum),
+    .NonSecurePL1TimerFlags        = EFI_ACPI_6_6_GTDT_TIMER_FLAG_ALWAYS_ON_CAPABILITY,
+
+    .VirtualTimerGSIV              = FixedPcdGet32 (PcdArmArchTimerVirtIntrNum),
+    .VirtualTimerFlags             = EFI_ACPI_6_6_GTDT_TIMER_FLAG_ALWAYS_ON_CAPABILITY,
+
+    .NonSecurePL2TimerGSIV         = FixedPcdGet32 (PcdArmArchTimerHypIntrNum),
+    .NonSecurePL2TimerFlags        = EFI_ACPI_6_6_GTDT_TIMER_FLAG_ALWAYS_ON_CAPABILITY,
+
+    /* Glymur SC8480XP GTDT parity: EL1 Gunyah does not expose Virtual EL2 Timer */
+    .VirtualPL2TimerGSIV           = 0,
+    .VirtualPL2TimerFlags          = 0,
+
+#if NP05J_GTDT_MMIO_QTMR
+    .PlatformTimerCount            = 1,
+    .PlatformTimerOffset           = OFFSET_OF (PAKALA_GTDT_TABLE, GtBlock)
+#else
+    .PlatformTimerCount            = 0,
+    .PlatformTimerOffset           = 0
+#endif
+  }
+#if NP05J_GTDT_MMIO_QTMR
+  ,
+  .GtBlock = {
+    .Block = {
+      .Type                        = EFI_ACPI_6_6_GTDT_GT_BLOCK,
+      .Length                      = sizeof (PAKALA_GTDT_GT_BLOCK),
+      .CntCtlBase                  = 0x0000000016800000ULL,
+      .GTBlockTimerCount           = 1,
+      .GTBlockTimerOffset          = OFFSET_OF (PAKALA_GTDT_GT_BLOCK, Frame0)
+    },
+
+    .Frame0 = {
+      .GTFrameNumber               = 0,
+      .CntBaseX                    = 0x0000000016801000ULL,
+      .CntEL0BaseX                 = 0x0000000016802000ULL,
+      .GTxPhysicalTimerGSIV        = 40,
+      .GTxPhysicalTimerFlags       = 0,
+      .GTxVirtualTimerGSIV         = 38,
+      .GTxVirtualTimerFlags        = 0,
+      .GTxCommonFlags              = EFI_ACPI_6_6_GTDT_GT_BLOCK_COMMON_FLAG_ALWAYS_ON_CAPABILITY
+    }
+  }
+#endif
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&GtdtTable;

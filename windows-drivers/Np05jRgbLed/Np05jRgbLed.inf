@@ -1,0 +1,61 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jRgbLed.cat
+DriverVer   = 12/21/2026,2.31.0.0
+PnpLockdown = 1
+
+; WP-1A (Pack 18): AW22xxx @ 0x6A only (SPB I2cSerialBusV2 on \_SB.I2C3, raw GENI fallback when absent).
+; tfa98xx.cnt / TFA98xx @ 0x34/0x35 removed from this package (owned by Np05jAudioAmp, ACPI\NXP9874).
+
+[DestinationDirs]
+DefaultDestDir   = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jRgbLed.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jRgbLed_Install, ACPI\NUBI0502
+
+[Np05jRgbLed_Install.NT]
+CopyFiles = Np05jRgbLed_CopyFiles
+
+[Np05jRgbLed_CopyFiles]
+Np05jRgbLed.sys
+
+[Np05jRgbLed_Install.NT.HW]
+AddReg = Np05jRgbLed_HW_AddReg
+
+[Np05jRgbLed_HW_AddReg]
+HKR,,"LowerFilters",0x00010008,"vhf"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jRgbLed_Install.NT.Services]
+AddService = Np05jRgbLed, 0x00000002, Np05jRgbLed_Service_Inst
+
+[Np05jRgbLed_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jRgbLed.sys
+
+[Np05jRgbLed_Install.NT.Wdf]
+KmdfService = Np05jRgbLed, Np05jRgbLed_wdfsect
+
+[Np05jRgbLed_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ManufacturerName = "NP05J WoA Project (SM8750)"
+DiskName         = "NP05J REDMAGIC Astra RGB LED Driver Disk"
+DeviceDesc       = "NP05J REDMAGIC Astra AW22xxx RGB & Dynamic Lighting LampArray"
+ServiceDesc      = "NP05J REDMAGIC Astra RGB LED Service"

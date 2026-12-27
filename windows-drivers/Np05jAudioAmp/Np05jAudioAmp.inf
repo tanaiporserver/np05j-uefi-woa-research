@@ -1,0 +1,66 @@
+;
+; Np05jAudioAmp.inf — nubia REDMAGIC Astra (NP05J) Dual NXP TFA9874 SmartPA Engine (v3.4.0.0)
+; Expects ONE ACPI\NXP9874 device whose _CRS has two I2cSerialBusV2 on \_SB.I2C3: #0 = 0x34, #1 = 0x35.
+; I2C3 TFA9874 SmartPA only; direct TX_MACRO 0x06AE0000 MMIO permanently disabled; LpassStandbyPaused latched on D0Exit.
+; Zero-pumping ZTE tfa98xx.cnt parity (BSSBY=1, DPSA=0, no 500ms TDMSPKG gain stepping).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = MEDIA
+ClassGuid   = {4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jAudioAmp.cat
+DriverVer   = 12/26/2026,3.4.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jAudioAmp.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jAudioAmp_Device, ACPI\NXP9874
+
+[Np05jAudioAmp_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jAudioAmp.sys
+
+[Np05jAudioAmp_Device.NT.HW]
+AddReg = Np05jAudioAmp_HW_AddReg
+
+[Np05jAudioAmp_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+HKR,"WDF","IdleInWorkingState",0x00010001,0
+
+[Np05jAudioAmp_Device.NT.Services]
+AddService = Np05jAudioAmp,%SPSVCINST_ASSOCSERVICE%,Np05jAudioAmp_Service_Inst
+
+[Np05jAudioAmp_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jAudioAmp.sys
+
+[Np05jAudioAmp_Device.NT.Wdf]
+KmdfService = Np05jAudioAmp, Np05jAudioAmp_wdfsect
+
+[Np05jAudioAmp_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Dual NXP TFA9874 SmartPA Driver Disk"
+DeviceDesc             = "NP05J NXP TFA9874 SmartPA Audio Amplifier (I2C3 SPB)"
+ServiceDesc            = "NP05J NXP TFA9874 SmartPA Audio Amplifier Service"

@@ -1,0 +1,97 @@
+;
+; qcpep8750.inf — nubia REDMAGIC Astra (NP05J, SM8750 EL1) Native PEP Driver v6.37.1.0
+; Replaces Np05jStubPep on ACPI\QCOM0F17 with AeobParser v2 ('AeoB' TLV) + Fail-Closed KEP5 Asymmetric Core Parking.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcpep8750.cat
+DriverVer   = 12/26/2026,6.37.1.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+ProvisioningPackage_CopyFiles = 10,Provisioning\Packages
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcpep8750.sys = 1,,
+PPMSettings-8750Profiles.wd.ppkg = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcPep8750_Device, ACPI\QCOM0F17
+
+[QcPep8750_Device.NT]
+CopyFiles = Drivers_Dir, ProvisioningPackage_CopyFiles
+
+[Drivers_Dir]
+qcpep8750.sys
+
+[ProvisioningPackage_CopyFiles]
+PPMSettings-8750Profiles.wd.ppkg
+
+[QcPep8750_Device.NT.HW]
+AddReg = QcPep8750_HW_AddReg
+
+[QcPep8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+HKR,DcvsConfig,"SocIdentifier",0x00010000,"Snapdragon.Sun.8750.ZTE.NP05J"
+
+[QcPep8750_Device.NT.Services]
+AddService = qcpep8750,%SPSVCINST_ASSOCSERVICE%,QcPep8750_Service_Inst
+
+[QcPep8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 0
+ErrorControl   = 1
+LoadOrderGroup = Base
+ServiceBinary  = %13%\qcpep8750.sys
+AddReg         = QcPep8750_Params_AddReg
+
+[QcPep8750_Params_AddReg]
+HKR,Parameters,RailArbiterDryRun,0x00010003,0
+HKR,Parameters,EnableCoordS0ix,0x00010003,1
+HKR,Parameters,EnableDynamicDdrRpmh,0x00010003,1
+HKR,Parameters,StandbyDdrFloorEnable,0x00010003,1
+HKR,Parameters,GpuSlumberPepMode,0x00010003,0
+HKR,Parameters,EnableAossQmp,0x00010003,1
+HKR,Parameters,EnablePsciC4Retention,0x00010003,1
+HKR,Parameters,EnablePsciDeepIdle,0x00010001,2
+HKR,Parameters,SleepTcsZeroBcm,0x00010001,3
+HKR,Parameters,EnablePdcWakeupTime,0x00010001,1
+HKR,Parameters,Kep5CoreParkingOverride,0x00010003,0
+HKR,Parameters,EnableAmuFeedback,0x00010003,1
+HKR,Parameters,EnableGpuIcbScaling,0x00010003,1
+HKR,Parameters,EnableCpussSleepStats,0x00010003,1
+HKR,Parameters,EnablePepDirectPsciReset,0x00010003,1
+HKR,Parameters,EnableVideoCcPep,0x00010003,1
+HKR,Parameters,EnableVideoDynamicClk,0x00010003,1
+HKR,Parameters,VideoMaxPllMhz,0x00010003,1600
+HKR,Parameters,EnableEvaCcPep,0x00010003,1
+HKR,Parameters,EvaMaxPllMhz,0x00010003,1500
+HKR,Parameters,EnableDp0CcPep,0x00010003,1
+HKR,Parameters,EnableDispCcPep,0x00010003,1
+HKR,Parameters,EnableDispMdpClkScaling,0x00010003,0
+HKR,Parameters,DispMdpClkTargetMhz,0x00010001,575
+
+[QcPep8750_Device.NT.Wdf]
+KmdfService = qcpep8750, QcPep8750_wdfsect
+
+[QcPep8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750 Native PEP Disk"
+DeviceDesc             = "NP05J SM8750 EL1 Native Power Engine Plug-in (qcpep8750)"
+ServiceDesc            = "NP05J SM8750 Native Power Engine Plug-in Service"

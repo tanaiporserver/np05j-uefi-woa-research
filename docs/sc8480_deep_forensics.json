@@ -1,0 +1,3410 @@
+{
+  "smc_disasm": {
+    "QcTrEE8480/QcTrEE8480.sys": {
+      "0x001014": [
+        "    0x000ff8: fd7bc1a8 ldp      x29, x30, [sp], #0x10",
+        "    0x000ffc: f76342a9 ldp      x23, x24, [sp, #0x20]",
+        "    0x001000: f55b41a9 ldp      x21, x22, [sp, #0x10]",
+        "    0x001004: f353c3a8 ldp      x19, x20, [sp], #0x30",
+        "    0x001008: ff2303d5 autibsp  ",
+        "    0x00100c: c0035fd6 ret      ",
+        "    0x001010: 7f2303d5 pacibsp  ",
+        ">>> 0x001014: f353bda9 stp      x19, x20, [sp, #-0x30]!",
+        "    0x001018: f55b01a9 stp      x21, x22, [sp, #0x10]",
+        "    0x00101c: f76302a9 stp      x23, x24, [sp, #0x20]",
+        "    0x001020: fd7bbea9 stp      x29, x30, [sp, #-0x20]!",
+        "    0x001024: fd030091 mov      x29, sp"
+      ],
+      "0x001050": [
+        "    0x001034: 3f290071 cmp      w9, #0xa",
+        "    0x001038: ec010054 b.gt     #0x1074",
+        "    0x00103c: f353bfa9 stp      x19, x20, [sp, #-0x10]!",
+        "    0x001040: f30302aa mov      x19, x2",
+        "    0x001044: f40303aa mov      x20, x3",
+        "    0x001048: 620ec128 ldp      w2, w3, [x19], #8",
+        "    0x00104c: 6496c028 ldp      w4, w5, [x19], #4",
+        ">>> 0x001050: 030000d4 smc      #0",
+        "    0x001054: 1f000071 cmp      w0, #0",
+        "    0x001058: ccffff54 b.gt     #0x1050",
+        "    0x00105c: 63ce1fb8 str      w3, [x19, #-4]!",
+        "    0x001060: 610abf29 stp      w1, w2, [x19, #-8]!"
+      ],
+      "0x0010a8": [
+        "    0x00108c: 3f290071 cmp      w9, #0xa",
+        "    0x001090: ec010054 b.gt     #0x10cc",
+        "    0x001094: f353bfa9 stp      x19, x20, [sp, #-0x10]!",
+        "    0x001098: f30302aa mov      x19, x2",
+        "    0x00109c: f40303aa mov      x20, x3",
+        "    0x0010a0: 620ec1a8 ldp      x2, x3, [x19], #0x10",
+        "    0x0010a4: 6496c0a8 ldp      x4, x5, [x19], #8",
+        ">>> 0x0010a8: 030000d4 smc      #0",
+        "    0x0010ac: 1f000071 cmp      w0, #0",
+        "    0x0010b0: ccffff54 b.gt     #0x10a8",
+        "    0x0010b4: 638e1ff8 str      x3, [x19, #-8]!",
+        "    0x0010b8: 610abfa9 stp      x1, x2, [x19, #-0x10]!"
+      ]
+    },
+    "qcpep.wd8480_Fixabsd_WHQL/qcpep8480.sys": {
+      "0x001014": [
+        "    0x000ff8: 094503d0 adrp     x9, #0x68a2000",
+        "    0x000ffc: 23fd45f9 ldr      x3, [x9, #0xbf8]",
+        "    0x001000: e2ab4039 ldrb     w2, [sp, #0x2a]",
+        "    0x001004: e1af4039 ldrb     w1, [sp, #0x2b]",
+        "    0x001008: 000140f9 ldr      x0, [x8]",
+        "    0x00100c: 4dfdff97 bl       #0x540",
+        "    0x001010: 08008052 mov      w8, #0",
+        ">>> 0x001014: 1f010071 cmp      w8, #0",
+        "    0x001018: 61f5ff54 b.ne     #0xec4",
+        "    0x00101c: 00008052 mov      w0, #0",
+        "    0x001020: 06000014 b        #0x1038",
+        "    0x001024: 4cffff17 b        #0xd54"
+      ],
+      "0x2b3028": [
+        "    0x2b300c: 3f290071 cmp      w9, #0xa",
+        "    0x2b3010: ec010054 b.gt     #0x2b304c",
+        "    0x2b3014: f353bfa9 stp      x19, x20, [sp, #-0x10]!",
+        "    0x2b3018: f30302aa mov      x19, x2",
+        "    0x2b301c: f40303aa mov      x20, x3",
+        "    0x2b3020: 620ec1a8 ldp      x2, x3, [x19], #0x10",
+        "    0x2b3024: 6496c0a8 ldp      x4, x5, [x19], #8",
+        ">>> 0x2b3028: 030000d4 smc      #0",
+        "    0x2b302c: 1f000071 cmp      w0, #0",
+        "    0x2b3030: ccffff54 b.gt     #0x2b3028",
+        "    0x2b3034: 638e1ff8 str      x3, [x19, #-8]!",
+        "    0x2b3038: 610abfa9 stp      x1, x2, [x19, #-0x10]!"
+      ]
+    },
+    "qcscm8480/qcscm8480.sys": {
+      "0x001014": [
+        "    0x000ff8: 136d47f9 ldr      x19, [x8, #0xed8]",
+        "    0x000ffc: e40f0429 stp      w4, w3, [sp, #0x20]",
+        "    0x001000: 880100d0 adrp     x8, #0x33000",
+        "    0x001004: 08c141f9 ldr      x8, [x8, #0x380]",
+        "    0x001008: ef0313aa mov      x15, x19",
+        "    0x00100c: f40300aa mov      x20, x0",
+        "    0x001010: 00013fd6 blr      x8",
+        ">>> 0x001014: 870080d2 mov      x7, #4",
+        "    0x001018: ff0300f9 str      xzr, [sp]",
+        "    0x00101c: e6830091 add      x6, sp, #0x20",
+        "    0x001020: 850080d2 mov      x5, #4",
+        "    0x001024: e4930091 add      x4, sp, #0x24"
+      ],
+      "0x001040": [
+        "    0x001024: c0035fd6 ret      ",
+        "    0x001028: fd7bbfa9 stp      x29, x30, [sp, #-0x10]!",
+        "    0x00102c: fd030091 mov      x29, sp",
+        "    0x001030: 00001732 orr      w0, w0, #0x200",
+        "    0x001034: 0c1c0012 and      w12, w0, #0xff",
+        "    0x001038: 9f090071 cmp      w12, #2",
+        "    0x00103c: cc000054 b.gt     #0x1054",
+        ">>> 0x001040: 030000d4 smc      #0",
+        "    0x001044: 1f000071 cmp      w0, #0",
+        "    0x001048: ccffff54 b.gt     #0x1040",
+        "    0x00104c: fd7bc1a8 ldp      x29, x30, [sp], #0x10",
+        "    0x001050: c0035fd6 ret      "
+      ],
+      "0x001088": [
+        "    0x00106c: 3f290071 cmp      w9, #0xa",
+        "    0x001070: ec010054 b.gt     #0x10ac",
+        "    0x001074: f353bfa9 stp      x19, x20, [sp, #-0x10]!",
+        "    0x001078: f30302aa mov      x19, x2",
+        "    0x00107c: f40303aa mov      x20, x3",
+        "    0x001080: 620ec128 ldp      w2, w3, [x19], #8",
+        "    0x001084: 6496c028 ldp      w4, w5, [x19], #4",
+        ">>> 0x001088: 030000d4 smc      #0",
+        "    0x00108c: 1f000071 cmp      w0, #0",
+        "    0x001090: ccffff54 b.gt     #0x1088",
+        "    0x001094: 63ce1fb8 str      w3, [x19, #-4]!",
+        "    0x001098: 610abf29 stp      w1, w2, [x19, #-8]!"
+      ]
+    }
+  },
+  "qcpep_sections": [
+    {
+      "name": ".text",
+      "va": "0x1000",
+      "vsize": 2825824,
+      "raw_size": 2826240,
+      "flags": "0x68000020"
+    },
+    {
+      "name": "TZT_ASM",
+      "va": "0x2b3000",
+      "vsize": 88,
+      "raw_size": 512,
+      "flags": "0x68000020"
+    },
+    {
+      "name": ".rdata",
+      "va": "0x2b4000",
+      "vsize": 200112,
+      "raw_size": 200192,
+      "flags": "0x48000040"
+    },
+    {
+      "name": ".data",
+      "va": "0x2e5000",
+      "vsize": 106825944,
+      "raw_size": 106412032,
+      "flags": "0xc8000040"
+    },
+    {
+      "name": ".pdata",
+      "va": "0x68c6000",
+      "vsize": 32936,
+      "raw_size": 33280,
+      "flags": "0x48000040"
+    },
+    {
+      "name": ".CRT",
+      "va": "0x68cf000",
+      "vsize": 8,
+      "raw_size": 512,
+      "flags": "0x48000040"
+    },
+    {
+      "name": "PAGE",
+      "va": "0x68d0000",
+      "vsize": 1254420,
+      "raw_size": 1254912,
+      "flags": "0x60000020"
+    },
+    {
+      "name": "PAGEBSS",
+      "va": "0x6a03000",
+      "vsize": 8,
+      "raw_size": 0,
+      "flags": "0xc0000080"
+    },
+    {
+      "name": "PAGEDATA",
+      "va": "0x6a04000",
+      "vsize": 336,
+      "raw_size": 512,
+      "flags": "0xc0000040"
+    },
+    {
+      "name": "INIT",
+      "va": "0x6a05000",
+      "vsize": 6454,
+      "raw_size": 6656,
+      "flags": "0x62000020"
+    },
+    {
+      "name": ".rsrc",
+      "va": "0x6a07000",
+      "vsize": 15344,
+      "raw_size": 15360,
+      "flags": "0x42000040"
+    },
+    {
+      "name": ".reloc",
+      "va": "0x6a0b000",
+      "vsize": 95268,
+      "raw_size": 95744,
+      "flags": "0x42000040"
+    }
+  ],
+  "per_sys": {
+    "ETD44.2.2.1_WHQL/ETD.sys": {
+      "size": 684104,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\AUI0204",
+        "ACPI\\IBM0057",
+        "ACPI\\NCT1001",
+        "HID\\*ELAN0143&COL01",
+        "HID\\*ELAN0147&COL01",
+        "HID\\*ELAN014B&COL01",
+        "HID\\FUJ02E5&COL02",
+        "HID\\FUJ02E6&COL02"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "\\BaseNamedObjects\\Global\\ETDMessage_DriverHasUninstalled"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\MiniportPTP",
+          "\\DosDevices\\ETD",
+          "\\Device\\ETD",
+          "\\DosDevices\\ETDHCF",
+          "\\Callback\\ETDLargeCallbackObject",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\OtherSetting",
+          "\\Callback\\ETDPTPFilterCallbackObject",
+          "\\Callback\\CallbackObject_KeyboardPressDown",
+          "\\Callback\\CallbackObject_ChangeKeyboardBacklight",
+          "\\Callback\\CallbackObject_ETDLoaded",
+          "\\Callback\\KeyboardCallbackObject",
+          "\\Device\\ETD_Keybaord",
+          "\\DosDevices\\ETD_Keyboard",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\DriverOption",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\SmartPad",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\SMBus",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\Customer",
+          "\\Registry\\Machine\\Software\\Classes\\CLSID\\{3EA22083-D5BF-411b-A6D6-A27541794266}",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Elantech\\DeviceInformation"
+        ],
+        "reg_keys": [
+          "MiniportPTPSupportEnable",
+          "EnableQueryMultiplexing",
+          "ToggleFunction_Enable",
+          "SwitchFunction_Enable",
+          "HiddenShapeFunction_Enable",
+          "HiddenShapeFunction_Mode",
+          "LidStatusControlFunction_Enable",
+          "EnableTPWhenLidOpen",
+          "LidStatusNotifyFW_Enable",
+          "EnableHValueRejectTap",
+          "EnableSHMReportVirtualPoint",
+          "ClickWithNonconductor_Enable",
+          "DisableRestingGestureCheck",
+          "SmartPalm_Enable",
+          "ForceDisableTPWhenLidClose",
+          "BiosNotifyLidCloseByScanCode_Enable",
+          "DyRRGainCursorMove_Enable",
+          "SmartUX_AllZoneResting_Enable",
+          "SmartUX_AllZoneResting_Mode",
+          "SmartUX_HoverPalm_Enable",
+          "SmartUX_HoverPalm_Mode",
+          "SmartUX_AllowEdgeTapping_Enable",
+          "SmartUX_PivotGesture_Enable",
+          "BIOSNotifyQEvent_Enable",
+          "BIOSNotifySupportLid_Enable"
+        ],
+        "err_fatal": []
+      }
+    },
+    "ETD44.2.2.1_WHQL/ETDHCF.sys": {
+      "size": 31304,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\AUI0204",
+        "ACPI\\IBM0057",
+        "ACPI\\NCT1001",
+        "HID\\*ELAN0143&COL01",
+        "HID\\*ELAN0147&COL01",
+        "HID\\*ELAN014B&COL01",
+        "HID\\FUJ02E5&COL02",
+        "HID\\FUJ02E6&COL02"
+      ],
+      "imports": [
+        "ExCreateCallback"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\ETDHCF",
+          "\\DosDevices\\ETDHCF",
+          "\\Callback\\ETDLargeCallbackObject"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "ETD44.2.2.1_WHQL/ElanHidConsumerControlDriver.sys": {
+      "size": 42056,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\AUI0204",
+        "ACPI\\IBM0057",
+        "ACPI\\NCT1001",
+        "HID\\*ELAN0143&COL01",
+        "HID\\*ELAN0147&COL01",
+        "HID\\*ELAN014B&COL01",
+        "HID\\FUJ02E5&COL02",
+        "HID\\FUJ02E6&COL02"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\ETDCCD",
+          "\\DosDevices\\ETDCCD"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "ETD44.2.2.1_WHQL/PTPFilter.sys": {
+      "size": 87624,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\AUI0204",
+        "ACPI\\IBM0057",
+        "ACPI\\NCT1001",
+        "HID\\*ELAN0143&COL01",
+        "HID\\*ELAN0147&COL01",
+        "HID\\*ELAN014B&COL01",
+        "HID\\FUJ02E5&COL02",
+        "HID\\FUJ02E6&COL02"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Callback\\ETDPTPFilterCallbackObject",
+          "\\Callback\\CallbackObject_KeyboardPressDown",
+          "\\Callback\\CallbackObject_ETDLoaded",
+          "\\Callback\\CallbackObject_ChangeKeyboardBacklight",
+          "\\Device\\ETDPTP",
+          "\\DosDevices\\ETDPTP",
+          "\\DosDevices\\ETDCCD",
+          "\\DosDevices\\ETDHCF"
+        ],
+        "reg_keys": [
+          "ForbidPalmClick_Enable",
+          "HapticGesture_Brightness_Enable",
+          "HapticGesture_Brightness_TriggerForceTH",
+          "HapticGesture_Volume_Enable",
+          "HapticGesture_Volume_TriggerForceTH",
+          "HapticGesture_SmartAdapt_Enable",
+          "HapticGesture_SmartAdapt_TriggerForceTH",
+          "HapticGesture_InhibitButton_Enable"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QCDiagBridge8480_WHQL/QCDiagBridge8480.sys": {
+      "size": 384696,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFC",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_AGN00000",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CDPS8180",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CLS07180",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_CLS08180",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_IDP07180",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_IDPS7180",
+        "ACPI\\VEN_QCOM&DEV_0FFC&SUBSYS_MTP08180"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QCDiagBridge8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\Device\\RPEN",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "TIMEOUT",
+          "ENABLED",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcPmicApps8480/QcPmicApps8480.sys": {
+      "size": 293920,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F2C",
+        "ACPI\\VEN_QCOM&DEV_0F2C"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcPmicApps8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\DosDevices\\Global\\QCOMPMICAPPS"
+        ],
+        "reg_keys": [
+          "bFCPEnabled",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcPmicGlink8480_WHQL/qcpmicglink8480.sys": {
+      "size": 272688,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F8E"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcpmicglink8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Callback\\pmicGlinkSMEMUpdatedCB",
+          "\\Callback\\QcModernStandby",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MiniNT",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\MiniNT",
+          "\\Callback\\PmicGlinkBCLCriticalCB",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\DosDevices\\Global\\QCOMBATTMGR"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcSocPartition8480_WHQL/QcSOCPartition8480.sys": {
+      "size": 436016,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFD"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcSOCPartition8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\Harddisk%u\\Partition0",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\Harddisk%u\\Partition%u",
+          "\\DosDevices\\QcSOCPartitionDevice"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcSocServiceKMDF8480_WHQL/QcSocServiceKMDF8480.sys": {
+      "size": 211760,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM103B"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcSocServiceKMDF8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\DosDevices\\QcSocService"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcTftpKmdf8480_WHQL/QcTftpKmdf8480.sys": {
+      "size": 295216,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFE"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcTftpKmdf8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\IPC",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "bad_mode",
+          "timeout",
+          "timeoutms",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcTrEE8480/QcTrEE8480.sys": {
+      "size": 542280,
+      "smc_count": 3,
+      "hwids": [
+        "ACPI\\QCOM103E"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoConnectInterruptEx",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcTrEE8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Callback\\TzLogNotifyCB",
+          "\\DosDevices\\",
+          "t\\Callback\\TrEEhibernateNotifyCB",
+          "\\Callback\\TrEEdTPMStateNotifyCB",
+          "\\Callback\\PowerState2",
+          "\\Callback\\PowerState3",
+          "\\Callback\\PowerState4",
+          "\\Callback\\PowerState5",
+          "\\Callback\\PowerState6",
+          "\\Callback\\PowerState8",
+          "\\Callback\\PowerState9",
+          "\\Callback\\PowerState1",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "HdcpServiceTransmitterForceEncryption",
+          "HdcpServiceTransmitterTimeout",
+          "WdogDisableSyscall",
+          "EnableHyperVLogging",
+          "Enabled",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcUsb4Bus8480_WHQL/QcUsb4Bus8480.sys": {
+      "size": 356656,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0C6D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QcUsb4Bus8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcUsb4Filter8480_WHQL/QcUsb4Filter8480.sys": {
+      "size": 696112,
+      "smc_count": 0,
+      "hwids": [
+        "USB4\\QCOM0GD10001"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "SC8480",
+          "QcUsb4Filter8480.sys"
+        ],
+        "smmu_iommu": [
+          "lnk_sleep_stage2"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0C6D\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\USB\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8B\\0\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8C\\1\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0FED\\2\\Device Parameters\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "lnk_update_lane_disable",
+          "lnk_enable_presets",
+          "phy_cb_tmr_fom_timeout",
+          "sb_tx_enable",
+          "dsr_register_force_",
+          "dp_tmr_cb_dptx_timeout",
+          "USB4HRv2Enable",
+          "USB4HRv2Gen4SpeedEnable",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcUsbCUcsi8480_FixPD_WHQL/qcusbcucsi8480.sys": {
+      "size": 333592,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F9D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcusbcucsi8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\MiniNT",
+          "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\WinPE",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8B\\0\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8C\\1\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0FED\\2\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\USB\\",
+          "\\Device\\RESOURCE_HUB\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0C6D\\"
+        ],
+        "reg_keys": [
+          "RoleSwitchMode",
+          "OSDefaultRoleSwitchMode",
+          "USB4HREnumMode",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcUsbFnSsFilter8480_WHQL/QcUsbFnSsFilter8480.sys": {
+      "size": 392496,
+      "smc_count": 0,
+      "hwids": [],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\0\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\1\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\2\\",
+          "QcUsbFnSsFilter8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\0\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\1\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Services\\QcUsbFnSSFilter_8480\\Parameters\\2\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "Disabled",
+          "Compliance_Mode",
+          "Test_Mode",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "QcXhciFilter8480_WHQL/QcXhciFilter8480.sys": {
+      "size": 585008,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F9A",
+        "ACPI\\QCOM0FEE",
+        "ACPI\\QCOM0FEF"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RESOURCE_HUB\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8B\\0\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0F8C\\1\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ACPI\\QCOM0FED\\2\\Device Parameters\\",
+          "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\USB\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "RoleSwitchMode",
+          "OSDefaultRoleSwitchMode",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcRng8480/qcRng8480.sys": {
+      "size": 61504,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F85"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcRng8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\Device\\qcRng"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcSubsysThermalMgr8480_WHQL/qcSubsysThermalMgr8480.sys": {
+      "size": 314160,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1005",
+        "ACPI\\QCOMFFDF"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcSubsysThermalMgr8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\IPC",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcabd8480_WHQL/qcabd8480.sys": {
+      "size": 53040,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1045"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcabd8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RESOURCE_HUB"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcadc8480/qcadc8480.sys": {
+      "size": 312392,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F11"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcadc8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RESOURCE_HUB\\",
+          "c\\DosDevices\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcadcm8480_NoSound_WHQL/qcadcm8480.sys": {
+      "size": 835448,
+      "smc_count": 0,
+      "hwids": [
+        "ADCM\\MEMORYINFORMATION",
+        "ADCM\\SMMU",
+        "ADCM\\SPKRPROTVIINFO",
+        "ADSP\\QCOM0F22"
+      ],
+      "imports": [
+        "DLL:portcls.sys",
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcadcm8480.sys"
+        ],
+        "smmu_iommu": [
+          "fault_cb: IOMMU FAULT ....... ",
+          "cbAdcmSmmuFault",
+          "SMMU Fault",
+          "Err.cbAdcmSmmuIsr: WdfWorkItemCreate failed. status (0x%08X)",
+          "cbAdcmSmmuIsr",
+          "ISR SMMU Fault",
+          "Err.AdcmSmmuIsrCbHandlerWorkItem: SmmuInterface is NULL. ",
+          "AdcmSmmuIsrCbHandlerWorkItem",
+          "Err.isr_cb: VcmGetFaultInfo failed. status = 0x%Ix",
+          "VcmGetFaultInfo failed",
+          "ADCM_SMMU_CONTEXT",
+          "VCCDVCMKVCKTVCLUVCDEPOOL",
+          "Error: AdcmSmmuDeinit failed ",
+          "AdcmReadSmmuConfiguration.Err.AdcmReadRegistryValueULong(0x%Ix)",
+          "AdcmReadSmmuConfiguration",
+          "AdcmReadSmmuConfiguration: SMMU Base Address is 0x%I64x. ",
+          "AdcmReadSmmuConfiguration: SMMU End Address is 0x%I64x. ",
+          "[ADCM]:AdcmReadSmmuConfiguration failed: 0x%Ix",
+          "MEM.Err.MDLAllocation - PMEM_ALLOCATE_SMMU_MEMORY_MODEL, mem size requested = 0x%Ix",
+          "Err.AdcmSmmuGetInterface: IoGetDeviceInterfaces failed. status = 0x%Ix",
+          "AdcmSmmuGetInterface",
+          "Err.AdcmSmmuGetInterface: WdfIoTargetCreate failed,status = 0x%Ix",
+          "Err.AdcmSmmuGetInterface: WdfIoTargetOpen failed.status = 0x%Ix",
+          "Err.AdcmSmmuGetInterface: WdfIoTargetQueryForInterface failed for SMMU_DRIVER_DEFINED_INTERFACE_GUID_V5. status = 0x%Ix",
+          "AdcmSmmuGetInterface failed"
+        ],
+        "fw_files": [
+          ".acdb",
+          "Error[%d]: %s is not a *.qwsp or *.acdb file.",
+          "Error[%d]: The max number of files that can be initalized is %d: one *.qwsp and one *.acdb",
+          "Error[%d]: No *.acdb files were found.",
+          "Error[%d]: Unable to add database file set (*.qwsp/*.acdb).",
+          "Error[%d]: The file is not an *.acdb file"
+        ],
+        "dev_links": [
+          "\\Device\\RPEN",
+          "\\Device\\IPC",
+          "\\Device\\DiagRouter",
+          "\\Device\\GLINK",
+          "\\Device\\ADCM",
+          "\\DosDevices\\",
+          "\\DosDevices\\C:",
+          "\\Device\\QCOM_PEPDriver"
+        ],
+        "reg_keys": [
+          "to_modem",
+          "modem",
+          "AR_ETIMEOUT",
+          "gsl_dp_config_push_pull_mode",
+          "gsl_dp_config_common_modes",
+          "AcdbGetForcedLoggingStatus",
+          "AddMixSgModeRefCount",
+          "ReleaseMixSgModeRefCount",
+          "CreateSpkrProtViExModePayload",
+          "CreateSoundModelRegisterPayload",
+          "CreateSoundModelDeRigesterPayload",
+          "SetSpkrProtVIModeV5",
+          "SetSpkrProtVIModeV7",
+          "GetMSPPEnableStatus",
+          "SetMusicSharingEnable",
+          "GetSoundFocusModeFromPayloadCmp",
+          "GetSoundFocusMode",
+          "SetSoundFocusMode",
+          "GetPeqEnable",
+          "SetPeqEnable",
+          "GetMusicSharingEnable",
+          "AdcmEnableEndpointResources",
+          "SetEcEnablePersistEffectParam",
+          "GetEcEnablePersistEffectParam",
+          "GetNsEnablePersistEffectParam"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcadsprpc8480_WHQL/qcadsprpc8480.sys": {
+      "size": 615216,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F5C"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcadsprpc8480.sys"
+        ],
+        "smmu_iommu": [
+          "FastRPCSmmuCallback",
+          "FastRPCSMMUAtcuEvtModuleOnDeviceNotificationPostOpen",
+          "CreateSMMUAtcuDMFInterfaceModule",
+          "FastRPCVcmInit",
+          "FastRPCVcmDeinit",
+          "FastRPCVcmMap",
+          "FastRPCVcmUnmap",
+          "FastRPCVcmGetAddr",
+          "FastRPCVcmDeactivate",
+          "FastRPCVcmActivate",
+          "ARPC\\SMMU"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RPEN",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\DosDevices\\Dsp"
+        ],
+        "reg_keys": [
+          "FastRPCIoctlHandlerSetModeCallback",
+          "FastrpcManagePollMode",
+          "FastRPCEnableCRC",
+          "FastRPCPrivilegedModeAttrs",
+          "EnableIOCacheCoherency",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcadsprpcd8480_WHQL/qcadsprpcd8480.sys": {
+      "size": 128816,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F82"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcadsprpcd8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RPEN",
+          "\\DosDevices\\Dsp\\sdsprpc-smd",
+          "\\DosDevices\\Dsp\\cdsprpc-smd",
+          "\\DosDevices\\Dsp\\mdsprpc-smd",
+          "\\DosDevices\\Dsp\\adsprpc-smd"
+        ],
+        "reg_keys": [
+          "enable_notifications",
+          "poll_mode",
+          "timeout",
+          "enable",
+          "override"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcadx8480_WHQL/qcadx8480.sys": {
+      "size": 131160,
+      "smc_count": 0,
+      "hwids": [
+        "ADCM\\QCOM0FF4"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcadx8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\C:\\STREAM"
+        ],
+        "reg_keys": [
+          "Enable"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcascd8480_headsemic_WHQL/QCASCD8480.sys": {
+      "size": 517800,
+      "smc_count": 0,
+      "hwids": [
+        "ADCM\\QCOM0FF6"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QCASCD8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\Device\\RESOURCE_HUB\\",
+          "\\Device\\RPEN",
+          "\\Device\\QCOM_PEPDriver"
+        ],
+        "reg_keys": [
+          "ar_osal_enable_irq",
+          "ar_osal_disable_irq",
+          "ar_osal_disable_read_write",
+          "ar_osal_enable_read_write",
+          "swr_resources_enable",
+          "swr_resources_disable",
+          "ar_osal_lpai_rsrc_hw_core_enable",
+          "ar_osal_lpai_rsrc_hw_core_disable",
+          "ar_osal_lpai_rsrc_clock_enable",
+          "ar_osal_lpai_rsrc_clock_disable",
+          "ar_osal_lpai_rsrc_lpi_gpio_enable",
+          "ar_osal_lpai_rsrc_lpi_gpio_disable",
+          "ar_osal_power_rsrc_enable",
+          "ar_osal_power_rsrc_disable",
+          "ar_osal_lpai_hw_macro_clk_enable_v1",
+          "ar_osal_lpai_hw_macro_clk_disable_v1",
+          "ar_osal_lpai_hw_macro_clk_enable",
+          "ar_osal_lpai_hw_macro_clk_disable",
+          "LPASSResourceClockEnable",
+          "LPASSResourceClockDisable",
+          "LPASSResourceHWCoreEnable",
+          "LPASSResourceHWCoreDisable",
+          "LPASSGpioEnable",
+          "LPASSGpioDisable",
+          "IdealTimeoutInMillisec"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcasd8480_4500_WHQL/qcasd8480.sys": {
+      "size": 767904,
+      "smc_count": 0,
+      "hwids": [
+        "AUCD\\QCOM0FCD"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcasd8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\C:\\STREAM"
+        ],
+        "reg_keys": [
+          "DisableAcPowerNotifications",
+          "DisableDisplayNotifications",
+          "DisableAUCDInterfaceArrivalWait",
+          "EnableDriverXMgr",
+          "A2dpAptxDisable",
+          "EpDisableLocation",
+          "Mode0",
+          "Mode1",
+          "Mode2",
+          "Mode3",
+          "Mode4",
+          "Mode5",
+          "numModes",
+          "modeName",
+          "NumCommonModes",
+          "EnableLABDump",
+          "DisableOffloadNotifications",
+          "DisableAutoCalib",
+          "SignalProcessingMode"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcaucd8480_WHQL/qcaucd8480.sys": {
+      "size": 802608,
+      "smc_count": 0,
+      "hwids": [
+        "ADCM\\QCOM0FB7",
+        "AUCD\\BUSINFO",
+        "AUCD\\PARAMETERS"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcaucd8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RESOURCE_HUB\\",
+          "\\Device\\RPEN",
+          "\\DosDevices\\"
+        ],
+        "reg_keys": [
+          "EnableIFRLogging",
+          "SlaveEnableStatus",
+          "AddSpeakerDisableLatencyMS",
+          "IsEMFeatureEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcaxu8480_4500_WHQL/qcaxu8480.sys": {
+      "size": 318048,
+      "smc_count": 0,
+      "hwids": [
+        "ROOT\\SDCAVCODEC",
+        "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_0711&TYPE_04&VER_01&ADR_01&LID_00&UID_00&SUBSYS",
+        "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_0714&TYPE_02&VER_01&ADR_02&LID_00&UID_00&SUBSYS",
+        "SOUNDWIRE\\SDCA_06&MAN_0217&FUNC_1316&TYPE_01&VER_01&ADR_04&LID_00&UID_00&SUBSYS"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcaxu8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [
+          "SdcaXu_SetJackOverride"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcbattminiclass8480/qcbattminiclass8480.sys": {
+      "size": 231400,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F2A"
+      ],
+      "imports": [
+        "DLL:battc.sys",
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "BatteryClassUnload",
+          "qcbattminiclass8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\Global\\QCBatteryMiniclass",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcbcryptcipherkm8480/qcbcryptcipherkm8480.sys": {
+      "size": 362560,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1032"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxPowerControl",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcbcryptcipherkm8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\qcBCryptCipher_KM"
+        ],
+        "reg_keys": [
+          "ChainingMode",
+          "ChainingModeCBC",
+          "ChainingModeECB",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcbluetooth8480_WHQL/qcbluetooth8480.sys": {
+      "size": 681776,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CDPS8480",
+        "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_CRD08480",
+        "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_IDP08480",
+        "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_IDPS8480",
+        "ACPI\\VEN_QCOM&DEV_0F6B&SUBSYS_QCB08480"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "LMP_PROCsUNSNIFF_INITIATE_W4_ACCEPT_ACK",
+          "LMP_PROCsUNSNIFF_REQ_W4_ACK",
+          "LMP_PROCsUNPARK_W4_RESP",
+          "qcbluetooth8480.sys"
+        ],
+        "smmu_iommu": [
+          "set the SocCapableRecvCmdEvent to signal state"
+        ],
+        "fw_files": [
+          "rampatch_tlv_3.0.tlv",
+          "nvm_tlv_3.2.bin",
+          "nvm_tlv_3.0.bin",
+          "crnv20.bin",
+          "Can't find the board id's nvm file, Open the dafault .bin file:  %wZ",
+          "rampatch_tlv_3.2.tlv",
+          "clnbtnv10.bin",
+          "clnbtnv20.bin",
+          "hmtnv10.bin",
+          "hmtnv20.bin",
+          "msnv10.bin",
+          "msnv11.bin",
+          "hpnv10.bin",
+          "hpnv20g.bin",
+          "hpnv20.bin",
+          "hpnv21g.bin",
+          "hpnv21.bin",
+          "htnv10.bin",
+          "htnv20.bin",
+          "crbtnv10.bin",
+          "crnv11.bin",
+          "crnv21.bin",
+          "crnv30.bin",
+          "crnv32.bin",
+          "crbtnv11.bin"
+        ],
+        "dev_links": [
+          "\\DosDevices\\C:\\Data\\ProgramData\\SSRDump_%4d%02d%02d_%02d-%02d-%02d-%03d.dat",
+          "\\DosDevices\\C:\\Data\\ProgramData\\btlog_%4d%02d%02d_%02d-%02d-%02d-%03d.log",
+          "\\DosDevices\\C:\\Data\\ProgramData\\btlog.log",
+          "\\DosDevices\\C:\\Data\\",
+          "\\DosDevices\\C:\\Data\\ProgramData\\",
+          "\\DosDevices\\C:\\Data\\ProgramData\\QcFwLog.log",
+          "\\DosDevices\\C:\\Data\\ProgramData\\btsnoopHCI_%4d%02d%02d_%02d-%02d-%02d-%03d.log",
+          "\\DosDevices\\C:\\Data\\ProgramData\\btsnoopHCI.log",
+          "\\DosDevices\\C:\\athlog.dat",
+          "\\Device\\QcomWifi",
+          "\\Device\\RESOURCE_HUB\\",
+          "e\\Callback\\QcDeepStandby",
+          "\\Device\\ATHAMPFL",
+          "\\Device\\QCASHB",
+          "\\DosDevices\\ATHAMPFL",
+          "\\DosDevices\\btftmdriver",
+          "\\DosDevices\\QcSOCPartitionDevice",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\qcbtuart\\parameters",
+          "\\DosDevices\\",
+          "\\Device\\RPEN"
+        ],
+        "reg_keys": [
+          "SoC_FTM_enter_DUT_mode",
+          "bt_swr_enable_port",
+          "bt_swr_disable_port",
+          "bt_enable_swr",
+          "BT_SWI_TX_WAKE_TIMEOUT",
+          "DeviceEnableWakeControl",
+          "DeviceDisableEnable",
+          "Enable",
+          "DisableChipSleepMode",
+          "Disable",
+          "SetFTMMode",
+          "enable",
+          "disable",
+          "slimbus_slave_port_enable",
+          "slimbus_sharedChannel_enable",
+          "EnableSlimbus",
+          "DisableSlimbus",
+          "Timeout",
+          "IOCTL_MODEM_COUNTRY_CODE",
+          "LMeLM_TIMEOUT_PAGE",
+          "LMeHCI_INQUIRY_TIMEOUT",
+          "CMeLMP_PAGE_SCAN_MODE_REQ",
+          "CMeLMP_PAGE_SCAN_MODE_REQ_ACCEPTED",
+          "CMeLMP_PAGE_MODE_REQ_ACCEPTED",
+          "CMeLMP_PAGE_SCAN_MODE_REQ_NOT_ACCEPTED"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcbtacx_transportdriver8480_WHQL/qcbtacx_transportdriver8480.sys": {
+      "size": 71472,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FEA"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcbtacx_transportdriver8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qccdi8480_WHQL/qccdi8480.sys": {
+      "size": 419624,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F2F"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qccdi8480.sys"
+        ],
+        "smmu_iommu": [
+          "MsHyperV",
+          "Unable to get Hypervisor vendor detail!! NTSTATUS: 0x%08X"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "ForceOfflineDumpType",
+          "EnableTraceLog",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcdiagcsi8480/qcdiagcsi8480.sys": {
+      "size": 90984,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F12"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcdiagcsi8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\DiagRouter",
+          "\\Device\\IPC",
+          "\\Device\\DiagCSI",
+          "\\DosDevices\\DiagCSI"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcdiagrouter8480_WHQL/qcdiagrouter8480.sys": {
+      "size": 235184,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F13"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcdiagrouter8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\USB_DIAG",
+          "\\Device\\RESOURCE_HUB",
+          "t\\Device\\DiagCSI",
+          "N\\Device\\IPC",
+          "\\Device\\DiagRouter",
+          "\\DosDevices\\DiagRouter"
+        ],
+        "reg_keys": [
+          "DCI_DISABLED"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcdx8480/qcdxkm8480.sys": {
+      "size": 6128200,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\VEN_QCOM&DEV_0F36",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0001",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0002",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0005",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0006",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0027",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0087",
+        "ACPI\\VEN_QCOM&DEV_0F36&REV_0088"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxPowerOnCrashdumpDevice",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterCrashdumpDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "chipId",
+          "processUniqueId",
+          "RunnableListProcessUnlink",
+          "Adreno8X",
+          "Venus familyId, chipId",
+          "vedInitPlatformConfigs Glymur R2 or Mahua Family",
+          "NON_FATAL:MmMapIoSpace for QTimer 8480 fail",
+          "NON_FATAL:MmMapIoSpace for QTimer 8480 fail 0x%.8x 0x%.8x ",
+          "QTimer freq 8480",
+          "Ved2Av1eHwlInit unsupported chip familyid chipid",
+          "Ved2Av1eHwlGetVcmRegInfo Hamoa familyid chipid",
+          "Ved2Av1eHwlGetVcmRegInfo unsupported chip  familyid chipid",
+          "Ved2Av1eHwlDeInit familyid chipid",
+          "Ved2Av1eHwlDeInit unsupported chip familyid chipid",
+          "qcav1e8480.mbn",
+          "qcdxkmsucpurwa.mbn",
+          "qcdxkmsuc8480.mbn",
+          "qcvss8480.mbn",
+          "qcdxkm8480.sys"
+        ],
+        "smmu_iommu": [
+          "FATAL:VedDeInitSMMU failed in VedStopEngine",
+          "FATAL:VedDeInitSMMU failed in VedStopEngine 0x%.8x 0x%.8x ",
+          "FATAL:VedVcmIdentifyCB Failed",
+          "FATAL:VedVcmIdentifyCB Failed 0x%.8x 0x%.8x ",
+          "FATAL:pVedVcmReserveMemory fail",
+          "FATAL:pVedVcmReserveMemory fail 0x%.8x 0x%.8x ",
+          "FATAL:VedVcmUnReserveMemory Failed",
+          "FATAL:VedVcmUnReserveMemory Failed 0x%.8x 0x%.8x ",
+          "FATAL:VedVcmMapMemory failed in VedMapMemRegion",
+          "FATAL:VedVcmMapMemory failed in VedMapMemRegion 0x%.8x 0x%.8x ",
+          "FATAL:VedVcmFree for seqHdrAlloc failed in VedSessionListDestroy",
+          "FATAL:VedVcmFree for seqHdrAlloc failed in VedSessionListDestroy 0x%.8x 0x%.8x ",
+          "Z:\\b\\WP\\direct3d_kmd\\rel\\11.1.4\\kmd\\driver\\vidLib\\src\\vedSmmuV3.c",
+          "FATAL:Invalid SMMU info in Engine",
+          "FATAL:Invalid SMMU info in Engine 0x%.8x 0x%.8x ",
+          "FATAL:VcmGetFaultInfo not supported",
+          "FATAL:VcmGetFaultInfo not supported 0x%.8x 0x%.8x ",
+          "FATAL:nVcmRegStart nVcmRegSize",
+          "FATAL:nVcmRegStart nVcmRegSize 0x%.8x 0x%.8x ",
+          "FATAL:Missing parameters to VedIOMMUPageFaultHandler",
+          "FATAL:Missing parameters to VedIOMMUPageFaultHandler 0x%.8x 0x%.8x ",
+          "FATAL:VedIOMMUPageFaultHandler ARID, Fault Type",
+          "FATAL:VedIOMMUPageFaultHandler ARID, Fault Type 0x%.8x 0x%.8x ",
+          "FATAL:VedIOMMUPageFaultHandler Fault flags, Addr",
+          "FATAL:VedIOMMUPageFaultHandler Fault flags, Addr 0x%.8x 0x%.8x "
+        ],
+        "fw_files": [
+          "sampleap.mbn",
+          "Load qcav1e8380.mbn on HA99 ",
+          "qcav1e8380.mbn",
+          "qcav1e8480.mbn",
+          "\\DosDevices\\C:\\data\\users\\public\\documents\\QdssTrace.bin",
+          "qcdxkmsuc850.mbn",
+          "qcdxkmsuc8180.mbn",
+          "qcdxkmsuc7180.mbn",
+          "qcdxkmsuc8280.mbn",
+          "qcdxkmsuc7280.mbn",
+          "qcdxkmsuc8380.mbn",
+          "qcdxkmsucpurwa.mbn",
+          "qcdxkmsuc8480.mbn",
+          "C:\\Data\\Test\\bin\\sampleap.mbn",
+          "qcvss850.mbn",
+          "qcvss8180.mbn",
+          "qcvss7180.mbn",
+          "qcvss8280.mbn",
+          "qcvss7280.mbn",
+          "qcvss8380.mbn",
+          "qcvss8380_pa.mbn",
+          "qcvss8480.mbn"
+        ],
+        "dev_links": [
+          "\\DosDevices\\C:\\data\\test\\ved\\memRead%04d@%08x.ram",
+          "\\DosDevices\\C:\\Data\\test\\regdump_%d_%lld.txt",
+          "\\DosDevices\\C:\\Data\\test\\%s",
+          "\\DosDevices\\C:\\Data\\test\\histogram.txt",
+          "\\DosDevices\\C:\\data\\test\\%s",
+          "\\DosDevices\\%s",
+          "\\REGISTRY\\MACHINE\\Software\\QCOM\\Drivers\\DxKMD",
+          "\\REGISTRY\\MACHINE\\Software\\QCOM\\Drivers\\DxKMD\\Miniport\\QDSS",
+          "\\Device\\DxgKrnl",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\DXGKrnl",
+          "\\Device\\RPEN",
+          "\\Callback\\FootswitchState",
+          "\\Callback\\BrightnessLevel#",
+          "\\Callback\\PowerState#",
+          "\\Callback\\DisplayOptimizationStateChange",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\GraphicsDrivers\\MemoryManager",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\bridgedriver",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\paneldriver",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\QCOM_PEPDriver"
+        ],
+        "reg_keys": [
+          "Ved2Av1eForceDestroyAllSessions",
+          "Ved2Av1eForceDestroyAbortSessions",
+          "Ved2Av1eEnableTDR",
+          "enabled",
+          "disabled",
+          "DisableExternal",
+          "DisableMPO",
+          "DisableMDPBLT",
+          "DisableRotator",
+          "Disable",
+          "Disabled",
+          "i2cBurstMode",
+          "enable",
+          "ENABLED",
+          "DISABLED",
+          "Enabled",
+          "DP_PHYMODE_REGS",
+          "Enable",
+          "IdleStateEnableNextState",
+          "EnableIsense",
+          "HAL_clk_ValidateRegTimeout",
+          "rex_autodog_enable",
+          "rex_autodog_disable",
+          "LogEventEnable",
+          "disableTimeoutDetection"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qceva8480/qceva8480.sys": {
+      "size": 229952,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FD7"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxPowerControl",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxSetComponentLatency",
+        "PoFxSetComponentResidency",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "EvaKMDISPParseACPIMethod: memory allocation failure for ChipIDList",
+          "%s : EVA_KMD: Stubbing on Makena",
+          "EVA familyId:0x%x, chipId:0x%x",
+          "qceva8480.sys"
+        ],
+        "smmu_iommu": [
+          "FATAL:EvaVcmDeInit failed in EvaDeInitCore:0x%x 0x%x",
+          "FATAL:VcmUnback failed for:,status:0x%x 0x%x",
+          "FATAL:VcmUnreserve failed for: ,resid:0x%x 0x%x",
+          "Unable to Reserve VCM memory:0x%x 0x%x",
+          "userAddr:0x%p, smmuAddr:0x%x",
+          "VCM back failed resId:0x%llx mdl:0x%p",
+          "Smmu address assignement failed:0x%x 0x%x",
+          "FATAL:Invalid SMMU info in EVA Driver:0x%x 0x%x",
+          "FATAL:VcmGetFaultInfo not supported:0x%x 0x%x",
+          "FATAL:nVcmRegStart: nVcmRegSize::0x%x 0x%x",
+          "FATAL:Missing parameters to EvaIOMMUPageFaultHandler:0x%x 0x%x",
+          "FATAL:EvaIOMMUPageFaultHandler ARID:, Fault Type::0x%x 0x%x",
+          "FATAL:EvaIOMMUPageFaultHandler Fault flags:, Addr::0x%x 0x%x",
+          "FATAL:EvaVcmInit failed in EvaInitHfiInterface:0x%x 0x%x",
+          "FATAL:VcmBack failed, session_id: :0x%x 0x%x",
+          "VcmUnback failed for:0x%x status:0x%x",
+          "VcmUnreserve failed for 0x%x: ,resid:0x%x",
+          "FATAL:EvaSmmuSetState failed in EvaInitCore :0x%x 0x%x",
+          "EvaSmmuSetState: %x pSmmuFuncTab:%x",
+          "VcmClearFault:0x%x 0x%x",
+          "EvaSmmuSetState:%x pEvaVcmClearFault:%x",
+          "FATAL:EvaVcmCreate failed in EvaInitCore:0x%x 0x%x",
+          "EvaSmmuSetState:%x pEvaVcmCreate:%x",
+          "FATAL:EvaVcmAlloc ucMemAlloc failed in EvaInitCore:0x%x 0x%x",
+          "FATAL:EvaVcmInit failed in EvaInitCore:0x%x 0x%x"
+        ],
+        "fw_files": [
+          "evass.mbn"
+        ],
+        "dev_links": [
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Qualcomm\\Eva\\",
+          "\\DosDevices\\",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\qceva\\Logging",
+          "\\Device\\RPEN",
+          "\\Device\\PIL"
+        ],
+        "reg_keys": [
+          "EvtDeviceD0ExitPreInterruptsDisabled",
+          "TraceEnable",
+          "TraceLogDumpEnable",
+          "EnableManualFlush",
+          "CrashDumpEnable",
+          "EnableContiguousARP",
+          "EnableSSR"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcfgbcl8480_WHQL/Qcfgbcl8480.sys": {
+      "size": 215856,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F77",
+        "ACPI\\VEN_QCOM&DEV_0F77"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "Qcfgbcl8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Callback\\BatteryManagerBCLCriticalCB",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\DosDevices\\Global\\QCOM_fgbclDriver"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcglink8480_WHQL/qcglink8480.sys": {
+      "size": 181040,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F84"
+      ],
+      "imports": [
+        "DLL:portcls.sys",
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcglink8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\IPCC",
+          "\\Device\\RPEN",
+          "\\Device\\GLINK",
+          "\\Callback\\DriverQCSMEMIF"
+        ],
+        "reg_keys": [
+          "Smp2pClientLbEnable"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcgpi8480_WHQL/qcgpi8480.sys": {
+      "size": 84272,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F88"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcgpi8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcgpio8480_WHQL/qcgpio.sys": {
+      "size": 81200,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F0C"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qchwnled8480_WHQL/qchwnled8480.sys": {
+      "size": 178480,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F68"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qci2c8480_WHQL/qci2c8480.sys": {
+      "size": 98096,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F10"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qci2c8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcice8480_WHQL/qcice8480.sys": {
+      "size": 292656,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM103D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcice8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "IceEnable",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qciommu8480_WHQL/qciommu8480.sys": {
+      "size": 668976,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FF9"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qciommu8480.sys"
+        ],
+        "smmu_iommu": [
+          "Z:\\b\\WP\\iommu\\rel\\11.1.4\\IOMMU\\Device.cpp",
+          "SMMU_DMF_DEVICE_CONTEXT",
+          "SMMU_CONFIG",
+          "SMMU_DRIVER_CONTEXT",
+          "Z:\\b\\WP\\iommu\\rel\\11.1.4\\ARM64\\Release\\qciommu8480.pdb",
+          "IoGetIommuInterface",
+          "qciommu8480.sys"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "EnableIOCoherentPTW",
+          "EnableFastResume",
+          "EnablePtCaching",
+          "EnableGuardPages",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcipcc8480_WHQL/qcipcc8480.sys": {
+      "size": 55600,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1046"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcipcc8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\IPCC"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcipcrouter8480_WHQL/qcipcrouter8480.sys": {
+      "size": 97584,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F0D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcipcrouter8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\GLINK",
+          "\\Device\\IPC",
+          "\\DosDevices\\IPC"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qckmbam8480_WHQL/qckmbam8480.sys": {
+      "size": 54064,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F0A"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qckmbam8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\BAM"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcnspmcdm8480/qcnspmcdm8480.sys": {
+      "size": 1209408,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\VEN_QCOM&DEV_0FF0",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_0030",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_0033",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_0048",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_0049",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_004A",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_004B",
+        "ACPI\\VEN_QCOM&DEV_0FF0&REV_004C"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcnspmcdm8480.sys"
+        ],
+        "smmu_iommu": [
+          "FastRPCVidMemoryLockAndReserveSmmu",
+          "FastRPCIOMMUCallback",
+          "FastRPCSmmuCallback",
+          "FastRPCGetSMMUAllocationRegistryInfo",
+          "FastRPCSMMUAtcuEvtModuleOnDeviceNotificationPostOpen",
+          "FastRPCSMMUAtcuEvtModuleOnDeviceNotificationPreClose",
+          "CreateSMMUAtcuDMFInterfaceModule",
+          "FastRPCVcmInit",
+          "FastRPCVcmDeinit",
+          "FastRPCVcmMap",
+          "FastRPCVcmUnmap",
+          "FastRPCVcmGetAddr",
+          "NSPM\\SMMU",
+          "FastRPCSMMUVABits"
+        ],
+        "fw_files": [
+          "*%X.00.elf"
+        ],
+        "dev_links": [
+          "\\Device\\DxgKrnl",
+          "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\DXGKrnl",
+          "\\Device\\SUBSYS_CDSP0",
+          "e\\DosDevices\\C:\\Windows\\System32\\drivers\\DriverData\\Qualcomm\\TFTP\\data\\vendor\\pddump\\rfs\\cdsp\\pd_dump_\\frpc",
+          "\\Device\\RPEN",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Registry\\MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\ACPI\\QCOM065C\\2&daba3ff&0\\Device Parameters"
+        ],
+        "reg_keys": [
+          "SetDeviceModelProperty",
+          "ForceRemovePacketFromList",
+          "MCDM_CAPS_DEFAULT_OPERATION_MODE",
+          "MCDM_CAPS_MCDM_JOB_SCHEDULING_MODE",
+          "MCDM_CAPS_HWSCHED_PERF_MODE",
+          "DxKmDdiResetFromTimeout",
+          "DxKmDdiRestartFromTimeout",
+          "EnableSignVerification",
+          "FastRPCEnableCRC",
+          "FastRPCPrivilegedModeAttrs",
+          "EnableIOCacheCoherency",
+          "EnableAppInitResetInfo",
+          "EnableMemoryPaging",
+          "FastRPCEnabledIPCMsg",
+          "FastRPCEnabledTGPriority",
+          "FastRPCDSPQueueEnabled",
+          "MCDMUserMultiContextDisable",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcpdsr8480_WHQL/qcpdsr8480.sys": {
+      "size": 306472,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFA"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcpdsr8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\IPC",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\PDSR",
+          "\\DosDevices\\PDSR",
+          "\\DosDevices\\"
+        ],
+        "reg_keys": [
+          "MODEM",
+          "IsCarrierFWUpdateDisabled",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcpep.wd8480_Fixabsd_WHQL/qcpep8480.sys": {
+      "size": 110878008,
+      "smc_count": 2,
+      "hwids": [
+        "ACPI\\QCOM0F17",
+        "ACPI\\QCOM0F37",
+        "ACPI\\QCOM0F38",
+        "ACPI\\QCOM0F39",
+        "ACPI\\QCOM0F3A",
+        "ACPI\\QCOM0F3B",
+        "ACPI\\QCOM0F3C",
+        "ACPI\\QCOM0F3D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxRegisterPluginEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "SocIdentifier"
+        ],
+        "smmu_iommu": [
+          "ICBID_SLAVE_PSS_SMMU_CFG",
+          "gcc_hlos1_vote_gpu_smmu_clk",
+          "gcc_hlos1_vote_all_smmu_mmu_clk",
+          "gcc_hlos1_vote_gpu_smmu_gds",
+          "gcc_hlos1_vote_all_smmu_mmu_gds",
+          "gcc_gpu_smmu_vote_clk",
+          "gpu_cc_gpu_smmu_vote_clk",
+          "gcc_gpu_smmu_vote_gds",
+          "gpu_cc_gpu_smmu_vote_gds",
+          "qhs_smmuv3_cfg",
+          "ICBID_SLAVE_SMMUV3_CFG"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\C:\\Data\\PepCpucpDebugLogs.txt",
+          "\\DosDevices\\C:\\Data\\",
+          "\\Callback\\FootswitchState",
+          "\\Callback\\DriverQCSMEMIF",
+          "k\\Callback\\pmicGlinkSMEMUpdatedCB",
+          "\\Callback\\QcModernStandby",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\MiniNT\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\",
+          "\\Callback\\BatteryManagerBCLCriticalCB",
+          "\\Device\\IPCC",
+          "\\DosDevices\\C:\\WINDOWS\\TestFramework.txt",
+          "\\DosDevices\\C:\\WINDOWS\\StressFramework.txt",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}",
+          "\\Device\\RPEN"
+        ],
+        "reg_keys": [
+          "Enabled",
+          "Disabled",
+          "PEP_PERF_MODE_VOTES",
+          "CLOCK_CALLBACK_EVENT_PRE_ENABLE",
+          "CLOCK_CALLBACK_EVENT_POST_ENABLE",
+          "CLOCK_CALLBACK_EVENT_PRE_DISABLE",
+          "CLOCK_CALLBACK_EVENT_POST_DISABLE",
+          "CLOCK_CONFIG_AUTOGATE_ENABLE",
+          "CLOCK_CONFIG_AUTOGATE_DISABLE",
+          "CLOCK_CONFIG_BRANCH_ONLY_ENABLE",
+          "CLOCK_CONFIG_BRANCH_ONLY_DISABLE",
+          "CLOCK_CONFIG_FORCE_MEM_CORE_ENABLED",
+          "CLOCK_CONFIG_FORCE_MEM_PERIPH_ENABLED",
+          "CLOCK_CONFIG_FOOTSWITCH_CORE_FORCE_ON",
+          "CLOCK_CONFIG_BRANCH_ONLY_RAW_ENABLE",
+          "CLOCK_CONFIG_BRANCH_ONLY_RAW_DISABLE",
+          "CLOCK_CONFIG_MEM_CORE_FORCE_ON",
+          "CLOCK_CONFIG_MEM_CORE_DONT_FORCE_ON",
+          "CLOCK_CONFIG_MEM_PERIPH_FORCE_ON",
+          "CLOCK_CONFIG_MEM_PERIPH_DONT_FORCE_ON",
+          "CLOCK_CONFIG_MEM_PERIPH_FORCE_OFF",
+          "CLOCK_CONFIG_MEM_PERIPH_DONT_FORCE_OFF",
+          "CLOCK_CONFIG_DFS_ENABLE",
+          "CLOCK_CONFIG_PARAM_INTERPOLATION_MODE",
+          "CLOCK_CONFIG_PARAM_DYNAMIC_CEILING_MODE"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcpil8480_WHQL/qcpil8480.sys": {
+      "size": 488240,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFB"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcpil8480.sys"
+        ],
+        "smmu_iommu": [
+          "MsHyperV"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "c\\DosDevices\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\PIL",
+          "\\DosDevices\\PIL",
+          "\\Callback\\DriverPILFTRUSTLET"
+        ],
+        "reg_keys": [
+          "MODEM",
+          "MODEM_DTB",
+          "IsCarrierFWUpdateDisabled",
+          "HypProtectionEnabled",
+          "isSSStateToDDREnabled",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcpilfilterext8480_WHQL/QCPILFilter8480.sys": {
+      "size": 47920,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FFB"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "QCPILFilter8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcpmic8480_WHQL/qcpmic8480.sys": {
+      "size": 343856,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F2B",
+        "ACPI\\QCOM0FC6"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "KeBugCheckEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcpmic8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\Global\\QCOMPMIC",
+          "\\Device\\RESOURCE_HUB\\",
+          "\\Device\\Spmi\\SUPERUSER",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcpmicgpio8480_WHQL/qcpmicgpio8480.sys": {
+      "size": 244016,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F2D"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcpmicgpio8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\Spmi\\SUPERUSER",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "PmicGpioClxEnableInterrupt",
+          "PmicGpioClxDisableInterrupt",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcppx8480/qcppx8480.sys": {
+      "size": 145352,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F96",
+        "PCI\\PARAMETERS"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxRegisterPlugin",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcppx8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\RESOURCE_HUB\\"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcqdss8480_WHQL/qcqdss8480.sys": {
+      "size": 975024,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F56",
+        "ACPI\\VEN_QCOM&DEV_0F56&REV_0001",
+        "ADSP\\IMAGE_1",
+        "ADSP\\IMAGE_2",
+        "ADSP\\IMAGE_3",
+        "ADSP\\IMAGE_4"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxPowerControl",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcqdss8480.sys"
+        ],
+        "smmu_iommu": [
+          "BYPASS",
+          "MsHyperV"
+        ],
+        "fw_files": [
+          "%s\\%s%d.bin",
+          "%s\\%s_%s_%s.bin",
+          "\\DosDevices\\C:\\DriverData\\qcqdss\\QdssTrace.bin",
+          "d%s\\%s.bin",
+          "\\DriverData\\qcqdss\\QdssTrace.bin"
+        ],
+        "dev_links": [
+          "\\DosDevices\\C:\\DriverData",
+          "\\DosDevices\\C:\\DriverData\\qcqdss",
+          "\\DosDevices\\C:\\DriverData\\qcqdss\\QdssTrace.bin",
+          "\\Device\\DiagRouter",
+          "\\Device\\RPEN",
+          "\\Device\\IPC",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\QDSS"
+        ],
+        "reg_keys": [
+          "BYPASS",
+          "OverrideToFixedOffset",
+          "ENABLED",
+          "Enabled",
+          "TransTimeOut",
+          "EUDBASE_MODE",
+          "EUDBASE_MODE_MGR2",
+          "enable",
+          "enable_datasets",
+          "bNPAProfileEnable",
+          "EnableWcssFunnel",
+          "EnableSscFunnel",
+          "EnableTitanFunnel",
+          "EnableGpuFunnel",
+          "EnableGpu1Funnel",
+          "EnableLpassLpiFunnel",
+          "EnableLpassLpi1Funnel",
+          "EnableDdrLpiFunnel",
+          "EnableNccFunnels",
+          "EnableEvaFunnel",
+          "EnableDlmmFunnel",
+          "TPIUMode",
+          "EnableLoggerIntegratorFeature",
+          "EnableQdssClocksVerifer",
+          "EtmEnableMask"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcrdbg8480_WHQL/qcrdbg8480.sys": {
+      "size": 280248,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1040"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\RemoteDebugger",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "rdbg_modem",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcrpen8480_WHQL/qcrpen8480.sys": {
+      "size": 300336,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM1000"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcrpen8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\RPEN",
+          "\\DosDevices\\RPEN",
+          "\\Callback\\PowerState"
+        ],
+        "reg_keys": [
+          "SubsystemNotificationTimeout",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcsbod8480/qcsbod8480.sys": {
+      "size": 75336,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM103C"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcsbod8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcscm8480/qcscm8480.sys": {
+      "size": 390728,
+      "smc_count": 3,
+      "hwids": [
+        "ACPI\\QCOM1001"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcscm8480.sys"
+        ],
+        "smmu_iommu": [
+          "GfxSmmuFaultCallback",
+          "ScmSmmuAllocBuff",
+          "ScmSmmuFreeBuff",
+          "IOCTL_SCM_SMMU_BUFF_ALLOC_COMMAND",
+          "CryptoSmmuVA"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\DiagRouter",
+          "s\\Callback\\TrEEdTPMStateNotifyCB",
+          "2\\DosDevices\\",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcsecapp_WHQL/qcsecapp.sys": {
+      "size": 332592,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FCC"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [
+          "MsHyperV"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "t\\Callback\\TrEEhibernateNotifyCB",
+          "\\Callback\\TzLogNotifyCB",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "EnableTzAppsInterface",
+          "DisableTzAppsInterface",
+          "GetLoggingEnabledStatus",
+          "Enabled",
+          "Disabled",
+          "EnableSecureLogs",
+          "BranchTrackEnabled",
+          "LogEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcslimbus8480_WHQL/qcslimbus8480.sys": {
+      "size": 467248,
+      "smc_count": 0,
+      "hwids": [
+        "ADSP\\QCOM0F0F"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcslimbus8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\Slimbus",
+          "\\Device\\Slimbus2",
+          "\\DosDevices\\",
+          "\\Device\\IPC",
+          "\\Device\\RPEN",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcsp8480/qcsp.sys": {
+      "size": 488512,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F87"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [
+          "ERR: [%s%s] SMMU device context is invalid!",
+          "DBG: [%s%s] m_is_ari=%d, m_is_ari_bypass: %d",
+          "DBG: [%s%s] updated file with m_counter=%u, m_is_ari_bypass=%d"
+        ],
+        "fw_files": [],
+        "dev_links": [
+          "\\Callback\\DriverPILFTRUSTLET",
+          "\\REGISTRY\\MACHINE\\HARDWARE\\DESCRIPTION\\System\\BIOS",
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel",
+          "\\Device\\spcom",
+          "\\DosDevices\\spcom"
+        ],
+        "reg_keys": [
+          "spcom_ion_alloc_with_access_mode",
+          "spcom_ion_free_user_mode",
+          "spcom_os_wait_for_event_with_timeout",
+          "spss_get_spu_disable_fuse",
+          "wpp_log_enable",
+          "spss_nvm_enable",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcspi8480_WHQL/qcspi8480.sys": {
+      "size": 169264,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F0E"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxQueryCurrentComponentPerfState",
+        "PoFxRegisterComponentPerfStates",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcspi8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcspmi8480_WHQL/qcspmi8480.sys": {
+      "size": 68400,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F0B"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcspmi8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Device\\Spmi",
+          "\\Device\\RESOURCE_HUB"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "qcsubsys8480/qcsubsys8480.sys": {
+      "size": 1355328,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F1B",
+        "ACPI\\QCOM0F20",
+        "ACPI\\QCOM0F8D",
+        "ACPI\\QCOM0FA6",
+        "ACPI\\QCOM1036",
+        "ACPI\\QCOM1037"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxIssueComponentPerfStateChange",
+        "PoFxRegisterComponentPerfStates",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcsubsys8480.sys"
+        ],
+        "smmu_iommu": [
+          "MsHyperV"
+        ],
+        "fw_files": [
+          "0:\\image\\soccp_dtb.mbn",
+          "0:\\image\\soccp.mbn",
+          "0:\\image\\oobmss_oem_dtb.mbn",
+          "0:\\image\\oobmss_ns.mbn",
+          "0:\\image\\oobmss_qc_dtb.mbn",
+          "0:\\image\\oobmss_tee.mbn"
+        ],
+        "dev_links": [
+          "\\DosDevices\\",
+          "\\Callback\\QcModernStandby",
+          "\\Device\\RPEN",
+          "\\Device\\IPC",
+          "\\Device\\SUBSYS_ADSP",
+          "\\DosDevices\\SUBSYS_ADSP",
+          "\\Device\\AMSSStats",
+          "\\DosDevices\\AMSSStats",
+          "\\Device\\SUBSYS_SCSS",
+          "\\DosDevices\\SUBSYS_SCSS",
+          "\\Device\\SUBSYS_WPSS",
+          "\\DosDevices\\SUBSYS_WPSS",
+          "\\Device\\SUBSYS_SPSS",
+          "\\DosDevices\\SUBSYS_SPSS",
+          "\\Device\\SUBSYS_CDSP0",
+          "\\DosDevices\\SUBSYS_CDSP0",
+          "\\Device\\SUBSYS_SOCCP",
+          "\\DosDevices\\SUBSYS_SOCCP",
+          "\\Device\\SUBSYS_OOB",
+          "\\DosDevices\\SUBSYS_OOB"
+        ],
+        "reg_keys": [
+          "DEVICE_STATE_COMP_FORCEFUL_HIBERNATING",
+          "DEVICE_STATE_COMP_FORCEFUL_SHUTDOWN",
+          "DEVICE_STATE_FORCE_LONG",
+          "DEVICE_EVENT_TEARDOWN_FORCEFULLY",
+          "DEVICE_EVENT_LOW_POWER_MODE_SENT",
+          "DEVICE_EVENT_LOW_POWER_MODE_SKIP",
+          "DEVICE_EVENT_LOW_POWER_MODE_IND",
+          "DEVICE_EVENT_FORCE_LONG",
+          "Disable",
+          "TestTimeout",
+          "AmssRestartEnabled",
+          "CdspRestartEnabled",
+          "ScssRestartEnabled",
+          "AdspRestartEnabled",
+          "WPSSRestartEnabled",
+          "SPSSRestartEnabled",
+          "SoccpRestartEnabled",
+          "OobRestartEnabled",
+          "IsCarrierFWUpdateDisabled",
+          "Force9fBugcheck",
+          "ChildRemovalTimeout",
+          "IsBugCheckEnabled",
+          "ForceSendPmicShutdownEnabled",
+          "SpuAriFuseWorkAroundEnabled",
+          "IgnoreWdogEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcsyscache8480_WHQL/qcsyscache8480.sys": {
+      "size": 263984,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F83"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "KeBugCheckEx",
+        "MmMapIoSpaceEx",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcsyscache8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\LKMDTel"
+        ],
+        "reg_keys": [
+          "LLccEccEnable",
+          "BranchTrackEnabled"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcuart8480/qcuart8480.sys": {
+      "size": 125504,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0F16"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "IoConnectInterruptEx",
+        "MmMapIoSpaceEx",
+        "PoFxActivateComponent",
+        "PoFxCompleteDevicePowerNotRequired",
+        "PoFxCompleteIdleCondition",
+        "PoFxCompleteIdleState",
+        "PoFxIdleComponent",
+        "PoFxPowerControl",
+        "PoFxRegisterDevice",
+        "PoFxReportDevicePoweredOn",
+        "PoFxStartDevicePowerManagement",
+        "PoFxUnregisterDevice",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "qcuart8480.sys"
+        ],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "\\DosDevices\\COM",
+          "\\Device\\RESOURCE_HUB",
+          "\\DosDevices\\"
+        ],
+        "reg_keys": [
+          "EnableDma"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcwlancol8480_Enable_WHQL/qcwlancol8480.sys": {
+      "size": 3998128,
+      "smc_count": 0,
+      "hwids": [
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_111017CB&REV_01",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_8EF3103C",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14B105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14C105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14E17AA",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14F105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E159105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E15A105B"
+      ],
+      "imports": [
+        "DLL:ndis.sys",
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoConnectInterruptEx",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpace",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "+ ni 0x%p Station with aid %d ni_associd_removed %d leaves (refcnt %u) iv_sta_assoc %d",
+          "capinfo %d, status %d, associd %d",
+          "invalid associd",
+          "Station kicked out due to excessive retries (refcnt %u) associd %d",
+          "%s: RsExpectedTS(%u), RespActualTS(%u), Underrun, RsUnderrunT(%u), RsRxDur(%u)"
+        ],
+        "smmu_iommu": [
+          "%s: Port=%d Bypass aggregating inactive port %d",
+          "bypass %d link addr: %02x:%02x:%02x:%02x:%02x:%02x freq: %d, link id: %d, boost score: %d, candidate pending: %d",
+          "bypass TPE IE ",
+          "[WARNING] Bypass the key installation for default keyID %d, persist %d, algoId %s, keyLen %d, mac = %s",
+          "Bypass HT CAP when FIPS is ON",
+          "Bypass HT INFO when FIPS is ON",
+          "Bypass VHT CAP when FIPS is ON",
+          "Bypass VHT OP when FIPS is ON",
+          "Bypass HE CAP when FIPS is ON",
+          "Bypass HE OP when FIPS is ON",
+          "PHY_MODE_DBG WAR, bypass chwidth change!",
+          "stac:%s:MLO: bypass beacon sync for MLO link connection",
+          "%s: NOTE: Port %d bypass to set key for standby link id %u",
+          "%s: NOTE: Port %d bypass to delete key for standby link id %u",
+          "[TMD]: TX Queue Advance bypassed due to thermal mitigation",
+          "WMI_PDEV_PARAM_SET_SAP_XLNA_BYPASS",
+          "to_tqm_bypass = %u",
+          "tqm_bypass_frame = %u",
+          "BypassTPE",
+          "bypassBigtkKey",
+          "ApXlnaBypass"
+        ],
+        "fw_files": [
+          "caldb.bin",
+          "fwsram.bin",
+          "paging.bin",
+          "rddmfull.bin",
+          "forcesram.bin",
+          "remote.bin",
+          "etr.bin",
+          "wlanhost.bin",
+          "blsram.bin",
+          "wlanhost%02d-%02d-%02d-%02d.bin",
+          "qdss_trace.bin",
+          "\\SystemRoot\\Temp\\wlfw_cal_%02d.bin",
+          "20.mbn",
+          "bdwlctl.bin",
+          "bdwlsar.bin",
+          "opc.bin",
+          "%sregdb.bin",
+          "%sphy_ucode20.elf",
+          "%sphy_ucode.elf",
+          "%saux_ucode20.elf",
+          "%saux_ucode.elf"
+        ],
+        "dev_links": [
+          "k\\Callback\\PowerState",
+          "\\DosDevices\\ATHAMPFL",
+          "\\DosDevices\\QcSOCPartitionDevice",
+          "\\Device\\IPC",
+          "\\Device\\QcomWifi",
+          "\\DosDevices\\QcomWifi"
+        ],
+        "reg_keys": [
+          "mhi_xprt_enable_event",
+          "mhi_xprt_disable_event",
+          "force_fw_sram",
+          "MHIForceWakeRequest",
+          "MHIForceWakeRelease",
+          "MHIEnableClients",
+          "MHIProcessDBBrstMode",
+          "MHIForceRDDMMode",
+          "MHIForceMHIM0",
+          "DISABLE",
+          "NICEvtInterruptEnable",
+          "NICEvtInterruptDisable",
+          "Ap11Enable80211bDevices",
+          "Sta11IsRoamOffloadEnabled",
+          "StaSetWlanOperationMode",
+          "Sta11SetOperationMode",
+          "StaEnableNLOInFW",
+          "MpAcpiGetFuncDisableFlag",
+          "MPQCWlanEtwEnableCallback",
+          "Mp11IncrementUapsdEnabledPortCount",
+          "Mp11DecrementUapsdEnabledPortCount",
+          "MpSetPowerSaveMode",
+          "WlanAllocateDMAEnabler",
+          "OID_DOT11_OPERATION_MODE_CAPABILITY",
+          "OID_DOT11_CURRENT_OPERATION_MODE"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcwlancol8480_Enable_WHQL/qcwlancol8480_1.sys": {
+      "size": 3998128,
+      "smc_count": 0,
+      "hwids": [
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_111017CB&REV_01",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_8EF3103C",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14B105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14C105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14E17AA",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E14F105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E159105B",
+        "PCI\\VEN_17CB&DEV_1112&SUBSYS_E15A105B"
+      ],
+      "imports": [
+        "DLL:ndis.sys",
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoConnectInterruptEx",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpace",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "+ ni 0x%p Station with aid %d ni_associd_removed %d leaves (refcnt %u) iv_sta_assoc %d",
+          "capinfo %d, status %d, associd %d",
+          "invalid associd",
+          "Station kicked out due to excessive retries (refcnt %u) associd %d",
+          "%s: RsExpectedTS(%u), RespActualTS(%u), Underrun, RsUnderrunT(%u), RsRxDur(%u)"
+        ],
+        "smmu_iommu": [
+          "%s: Port=%d Bypass aggregating inactive port %d",
+          "bypass %d link addr: %02x:%02x:%02x:%02x:%02x:%02x freq: %d, link id: %d, boost score: %d, candidate pending: %d",
+          "bypass TPE IE ",
+          "[WARNING] Bypass the key installation for default keyID %d, persist %d, algoId %s, keyLen %d, mac = %s",
+          "Bypass HT CAP when FIPS is ON",
+          "Bypass HT INFO when FIPS is ON",
+          "Bypass VHT CAP when FIPS is ON",
+          "Bypass VHT OP when FIPS is ON",
+          "Bypass HE CAP when FIPS is ON",
+          "Bypass HE OP when FIPS is ON",
+          "PHY_MODE_DBG WAR, bypass chwidth change!",
+          "stac:%s:MLO: bypass beacon sync for MLO link connection",
+          "%s: NOTE: Port %d bypass to set key for standby link id %u",
+          "%s: NOTE: Port %d bypass to delete key for standby link id %u",
+          "[TMD]: TX Queue Advance bypassed due to thermal mitigation",
+          "WMI_PDEV_PARAM_SET_SAP_XLNA_BYPASS",
+          "to_tqm_bypass = %u",
+          "tqm_bypass_frame = %u",
+          "BypassTPE",
+          "bypassBigtkKey",
+          "ApXlnaBypass"
+        ],
+        "fw_files": [
+          "caldb.bin",
+          "fwsram.bin",
+          "paging.bin",
+          "rddmfull.bin",
+          "forcesram.bin",
+          "remote.bin",
+          "etr.bin",
+          "wlanhost.bin",
+          "blsram.bin",
+          "wlanhost%02d-%02d-%02d-%02d.bin",
+          "qdss_trace.bin",
+          "\\SystemRoot\\Temp\\wlfw_cal_%02d.bin",
+          "20.mbn",
+          "bdwlctl.bin",
+          "bdwlsar.bin",
+          "opc.bin",
+          "%sregdb.bin",
+          "%sphy_ucode20.elf",
+          "%sphy_ucode.elf",
+          "%saux_ucode20.elf",
+          "%saux_ucode.elf"
+        ],
+        "dev_links": [
+          "k\\Callback\\PowerState",
+          "\\DosDevices\\ATHAMPFL",
+          "\\DosDevices\\QcSOCPartitionDevice",
+          "\\Device\\IPC",
+          "\\Device\\QcomWifi",
+          "\\DosDevices\\QcomWifi"
+        ],
+        "reg_keys": [
+          "mhi_xprt_enable_event",
+          "mhi_xprt_disable_event",
+          "force_fw_sram",
+          "MHIForceWakeRequest",
+          "MHIForceWakeRelease",
+          "MHIEnableClients",
+          "MHIProcessDBBrstMode",
+          "MHIForceRDDMMode",
+          "MHIForceMHIM0",
+          "DISABLE",
+          "NICEvtInterruptEnable",
+          "NICEvtInterruptDisable",
+          "Ap11Enable80211bDevices",
+          "Sta11IsRoamOffloadEnabled",
+          "StaSetWlanOperationMode",
+          "Sta11SetOperationMode",
+          "StaEnableNLOInFW",
+          "MpAcpiGetFuncDisableFlag",
+          "MPQCWlanEtwEnableCallback",
+          "Mp11IncrementUapsdEnabledPortCount",
+          "Mp11DecrementUapsdEnabledPortCount",
+          "MpSetPowerSaveMode",
+          "WlanAllocateDMAEnabler",
+          "OID_DOT11_OPERATION_MODE_CAPABILITY",
+          "OID_DOT11_CURRENT_OPERATION_MODE"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcwlanhmt8480_Enable_WHQL/qcwlanhmt8480.sys": {
+      "size": 4006824,
+      "smc_count": 0,
+      "hwids": [
+        "PCI\\VEN_17CB&DEV_1107",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_141400AB",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_337C17CB",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_65701A3B",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_65801A3B",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_65811A3B",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_80011EAC",
+        "PCI\\VEN_17CB&DEV_1107&SUBSYS_80041EAC"
+      ],
+      "imports": [
+        "DLL:ndis.sys",
+        "DLL:wdfldr.sys",
+        "ExCreateCallback",
+        "IoConnectInterruptEx",
+        "IoRegisterPlugPlayNotification",
+        "KeBugCheckEx",
+        "MmMapIoSpace",
+        "WdfVersionBind",
+        "ZwCreateFile"
+      ],
+      "strings": {
+        "chip_soc": [
+          "+ ni 0x%p Station with aid %d ni_associd_removed %d leaves (refcnt %u) iv_sta_assoc %d",
+          "capinfo %d, status %d, associd %d",
+          "invalid associd",
+          "Station kicked out due to excessive retries (refcnt %u) associd %d",
+          "%s: RsExpectedTS(%u), RespActualTS(%u), Underrun, RsUnderrunT(%u), RsRxDur(%u)"
+        ],
+        "smmu_iommu": [
+          "%s: Port=%d Bypass aggregating inactive port %d",
+          "bypass %d link addr: %02x:%02x:%02x:%02x:%02x:%02x freq: %d, link id: %d, boost score: %d, candidate pending: %d",
+          "bypass TPE IE ",
+          "[WARNING] Bypass the key installation for default keyID %d, persist %d, algoId %s, keyLen %d, mac = %s",
+          "Bypass HT CAP when FIPS is ON",
+          "Bypass HT INFO when FIPS is ON",
+          "Bypass VHT CAP when FIPS is ON",
+          "Bypass VHT OP when FIPS is ON",
+          "Bypass HE CAP when FIPS is ON",
+          "Bypass HE OP when FIPS is ON",
+          "PHY_MODE_DBG WAR, bypass chwidth change!",
+          "stac:%s:MLO: bypass beacon sync for MLO link connection",
+          "%s: NOTE: Port %d bypass to set key for standby link id %u",
+          "%s: NOTE: Port %d bypass to delete key for standby link id %u",
+          "[TMD]: TX Queue Advance bypassed due to thermal mitigation",
+          "WMI_PDEV_PARAM_SET_SAP_XLNA_BYPASS",
+          "to_tqm_bypass = %u",
+          "tqm_bypass_frame = %u",
+          "BypassTPE",
+          "bypassBigtkKey",
+          "ApXlnaBypass"
+        ],
+        "fw_files": [
+          "caldb.bin",
+          "fwsram.bin",
+          "paging.bin",
+          "rddmfull.bin",
+          "forcesram.bin",
+          "remote.bin",
+          "etr.bin",
+          "wlanhost.bin",
+          "blsram.bin",
+          "wlanhost%02d-%02d-%02d-%02d.bin",
+          "qdss_trace.bin",
+          "\\SystemRoot\\Temp\\wlfw_cal_%02d.bin",
+          "20.mbn",
+          "bdwlctl.bin",
+          "bdwlsar.bin",
+          "opc.bin",
+          "%sregdb.bin",
+          "%sphy_ucode20.elf",
+          "%sphy_ucode.elf"
+        ],
+        "dev_links": [
+          "\\Device\\GLINK",
+          "k\\Callback\\PowerState",
+          "\\DosDevices\\ATHAMPFL",
+          "\\DosDevices\\QcSOCPartitionDevice",
+          "\\Device\\IPC",
+          "\\Device\\QcomWifi",
+          "\\DosDevices\\QcomWifi"
+        ],
+        "reg_keys": [
+          "mhi_xprt_enable_event",
+          "mhi_xprt_disable_event",
+          "force_fw_sram",
+          "MHIForceWakeRequest",
+          "MHIForceWakeRelease",
+          "MHIEnableClients",
+          "MHIProcessDBBrstMode",
+          "MHIForceRDDMMode",
+          "MHIForceMHIM0",
+          "DISABLE",
+          "NICEvtInterruptEnable",
+          "NICEvtInterruptDisable",
+          "Ap11Enable80211bDevices",
+          "Sta11IsRoamOffloadEnabled",
+          "StaSetWlanOperationMode",
+          "Sta11SetOperationMode",
+          "StaEnableNLOInFW",
+          "MpAcpiGetFuncDisableFlag",
+          "MPQCWlanEtwEnableCallback",
+          "Mp11IncrementUapsdEnabledPortCount",
+          "Mp11DecrementUapsdEnabledPortCount",
+          "MpSetPowerSaveMode",
+          "WlanAllocateDMAEnabler",
+          "OID_DOT11_OPERATION_MODE_CAPABILITY",
+          "OID_DOT11_CURRENT_OPERATION_MODE"
+        ],
+        "err_fatal": []
+      }
+    },
+    "qcwwanpowerdown_WHQL/qcwwanpowerdown.sys": {
+      "size": 47408,
+      "smc_count": 0,
+      "hwids": [
+        "ACPI\\QCOM0FCA"
+      ],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [
+          "0\\DosDevices\\QcomWwanPowerDown"
+        ],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    },
+    "ufnserialcomposite_WHQL/ufnserialclass.sys": {
+      "size": 115896,
+      "smc_count": 0,
+      "hwids": [],
+      "imports": [
+        "DLL:wdfldr.sys",
+        "WdfVersionBind"
+      ],
+      "strings": {
+        "chip_soc": [],
+        "smmu_iommu": [],
+        "fw_files": [],
+        "dev_links": [],
+        "reg_keys": [],
+        "err_fatal": []
+      }
+    }
+  }
+}

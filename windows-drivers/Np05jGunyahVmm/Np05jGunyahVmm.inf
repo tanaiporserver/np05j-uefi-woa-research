@@ -1,0 +1,65 @@
+;
+; Np05jGunyahVmm.inf — NP05J SM8750P Gunyah EL2 Secondary-VM VMM Driver (KMDF 1.33)
+; Target: Nubia RedMagic Astra (NP05J, Qualcomm SM8750P "SunP", TZ.XF.5.29)
+; Binds: ROOT\Np05jGunyahVmm (live software-enumerated) and ACPI\NUBI0510 (DSDT GHY0)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jGunyahVmm.cat
+DriverVer   = 12/21/2026,2.2.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jGunyahVmm.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jGunyahVmm_Device, ROOT\Np05jGunyahVmm
+%DeviceDesc% = Np05jGunyahVmm_Device, ACPI\NUBI0510
+
+[Np05jGunyahVmm_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jGunyahVmm.sys
+
+[Np05jGunyahVmm_Device.NT.HW]
+AddReg = Np05jGunyahVmm_HW_AddReg
+
+[Np05jGunyahVmm_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jGunyahVmm_Device.NT.Services]
+AddService = Np05jGunyahVmm,%SPSVCINST_ASSOCSERVICE%,Np05jGunyahVmm_Service_Inst
+
+[Np05jGunyahVmm_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jGunyahVmm.sys
+
+[Np05jGunyahVmm_Device.NT.Wdf]
+KmdfService = Np05jGunyahVmm, Np05jGunyahVmm_wdfsect
+
+[Np05jGunyahVmm_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Gunyah EL2 VMM Driver Disk"
+DeviceDesc             = "NP05J SM8750P Gunyah EL2 VMM v2.2 (WHP/VirtIO/WSL2)"
+ServiceDesc            = "NP05J SM8750P Gunyah EL2 VMM Service"

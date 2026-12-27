@@ -1,0 +1,65 @@
+## @file
+#  Np05jDisplayDxe.inf — Open-Source Native SM8750 MDSS 11.0.0 Dual-DSI OLED
+#  Display DXE for nubia REDMAGIC Astra (NP05J).
+#
+#  Replaces retail DisplayDxe.patched.efi (376 KB + 19 byte patches) with a
+#  compact C implementation sharing FILE_GUID 4138022F-06C7-4F79-9C94-7E33B511A4E7.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jDisplayDxe
+  FILE_GUID                      = 4138022F-06C7-4F79-9C94-7E33B511A4E7
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jDisplayDxeInitialize
+
+[Sources]
+  Np05jDisplayDxe.c
+  Np05jDisplayBlt.c
+  Np05jDisplayHx8874.c
+  Np05jDisplayHw.h
+  Np05jDisplayEdid.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+  QcomPkg/QcomPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  MemoryMapHelperLib
+  PcdLib
+  TimerLib
+
+[FixedPcd]
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight
+
+[Guids]
+  gEfiEventBeforeExitBootServicesGuid
+  gEfiEventExitBootServicesGuid
+
+[Protocols]
+  gEfiDevicePathProtocolGuid             ## PRODUCES
+  gEfiGraphicsOutputProtocolGuid         ## PRODUCES
+  gEfiEdidActiveProtocolGuid             ## PRODUCES
+  gEfiEdidDiscoveredProtocolGuid         ## PRODUCES
+  gEfiDisplayPowerStateProtocolGuid      ## PRODUCES
+  gQcomDisplayUtilsProtocolGuid          ## PRODUCES
+  gEfiResetNotificationProtocolGuid      ## CONSUMES
+
+[Depex]
+  TRUE

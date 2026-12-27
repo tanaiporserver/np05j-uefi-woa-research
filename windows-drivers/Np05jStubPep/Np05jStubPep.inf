@@ -1,0 +1,59 @@
+;
+; Np05jStubPep.inf — nubia REDMAGIC Astra (NP05J, SM8750 EL1) Safe Stub PEP
+; Replaces stock SC8480XP qcpep8480.sys (ACPI\QCOM0F17)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jStubPep.cat
+DriverVer   = 12/14/2026,5.2.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jStubPep.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jStubPep_Device, ACPI\VEN_QCOM&DEV_0F17
+%DeviceDesc% = Np05jStubPep_Device, ACPI\QCOM0F17
+
+[Np05jStubPep_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jStubPep.sys
+
+[Np05jStubPep_Device.NT.Services]
+AddService = Np05jStubPep,%SPSVCINST_ASSOCSERVICE%,Np05jStubPep_Service_Inst
+
+[Np05jStubPep_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
+StartType      = 0               ; SERVICE_BOOT_START
+ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\Np05jStubPep.sys
+LoadOrderGroup = Base
+
+[Np05jStubPep_Device.NT.Wdf]
+KmdfService = Np05jStubPep, Np05jStubPep_wdfsect
+
+[Np05jStubPep_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Stub PEP Driver Disk"
+DeviceDesc             = "NP05J SM8750 EL1 Minimal Stub Power Engine Plug-in"
+ServiceDesc            = "NP05J SM8750 EL1 Stub PEP Service"

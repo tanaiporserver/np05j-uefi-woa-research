@@ -1,0 +1,41 @@
+##
+#  Np05jPmicGlinkDxe — Source-built WP PmicGlinkDxe for SM8750 NP05J WoA
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jPmicGlinkDxe
+  FILE_GUID                      = 6D4A9CF7-CC0C-42B0-AA89-F6A6A8D99273
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jPmicGlinkEntry
+
+[Sources]
+  Np05jGlinkAbi.h
+  Np05jPmicGlinkMsg.h
+  Np05jPmicGlinkDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  TimerLib
+  DebugLib
+
+[Protocols]
+  gEfiGLINKProtocolGuid
+  gQcomPmicGlinkProtocolGuid
+  gEfiResetNotificationProtocolGuid
+
+[Guids]
+  gEfiEventBeforeExitBootServicesGuid
+
+[Depex]
+  gEfiGLINKProtocolGuid

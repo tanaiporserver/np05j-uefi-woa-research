@@ -1,0 +1,65 @@
+;
+; qcspmi8750.inf — Native SM8750P SPMI PMIC Arbiter v7 Driver (EL1 EE0-Interlocked)
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P EL1, Windows 11 ARM64)
+;         ACPI\VEN_QCOM&DEV_0F0B&SUBSYS_NUBI8750 / ACPI\QCOM0F0B
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcspmi8750.cat
+DriverVer   = 12/22/2026,700.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcspmi8750.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcSpmi8750_Device, ACPI\VEN_QCOM&DEV_0F0B&SUBSYS_NUBI8750
+%DeviceDesc% = QcSpmi8750_Device, ACPI\QCOM0F0B
+
+[QcSpmi8750_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+qcspmi8750.sys
+
+[QcSpmi8750_Device.NT.HW]
+AddReg = QcSpmi8750_HW_AddReg
+
+[QcSpmi8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[QcSpmi8750_Device.NT.Services]
+AddService = qcspmi8750,%SPSVCINST_ASSOCSERVICE%,QcSpmi8750_Service_Inst
+
+[QcSpmi8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcspmi8750.sys
+
+[QcSpmi8750_Device.NT.Wdf]
+KmdfService = qcspmi8750, QcSpmi8750_wdfsect
+
+[QcSpmi8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P Native SPMI Driver Disk"
+DeviceDesc             = "NP05J SM8750P EL1 Native SPMI PMIC Arbiter v7 (qcspmi8750)"
+ServiceDesc            = "NP05J SM8750P Native SPMI PMIC Arbiter v7 Service"

@@ -1,0 +1,31 @@
+## @file
+#  S074 adaptation. Private extensions never replace native QCOM drivers.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION     = 0x0001001B
+  BASE_NAME       = Np05jScI2cDxe
+  FILE_GUID       = 9BD9608A-DC42-5B26-A033-0B1662AFD1A7
+  MODULE_TYPE     = DXE_DRIVER
+  VERSION_STRING  = 1.0
+  ENTRY_POINT     = ScI2cEntry
+
+[Sources]
+  I2c.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/Sc8750xV5/Np05jSc8.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  BaseLib
+
+[Protocols]
+  gNpScI2cProtocolGuid
+  gNpScGpiProtocolGuid
+
+[Depex]
+  TRUE

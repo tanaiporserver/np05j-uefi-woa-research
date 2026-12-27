@@ -1,0 +1,62 @@
+;
+; Np05jThermalPerf.inf — nubia REDMAGIC Astra (NP05J) EPSS DVFS + TSENS + Fan Control
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jThermalPerf.cat
+DriverVer   = 12/25/2026,5.5.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jThermalPerf.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jThermalPerf_Device, ACPI\NUBI0501
+
+[Np05jThermalPerf_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jThermalPerf.sys
+
+[Np05jThermalPerf_Device.NT.HW]
+AddReg = Np05jThermalPerf_HW_AddReg
+
+[Np05jThermalPerf_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jThermalPerf_Device.NT.Services]
+AddService = Np05jThermalPerf,%SPSVCINST_ASSOCSERVICE%,Np05jThermalPerf_Service_Inst
+
+[Np05jThermalPerf_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jThermalPerf.sys
+
+[Np05jThermalPerf_Device.NT.Wdf]
+KmdfService = Np05jThermalPerf, Np05jThermalPerf_wdfsect
+
+[Np05jThermalPerf_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Thermal & Fan Driver Disk"
+DeviceDesc             = "NP05J SM8750 EPSS DVFS & Active Cooling Fan Controller"
+ServiceDesc            = "NP05J Thermal & Fan Control Service"

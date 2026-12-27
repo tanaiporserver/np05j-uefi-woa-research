@@ -1,0 +1,63 @@
+##
+#  Np05jFastbootDxe — UEFI Android Fastboot Protocol DXE Driver (USB 2.0 High-Speed 480 Mbps)
+#  for nubia REDMAGIC Astra (NP05J, Qualcomm SM8750)
+#
+#  Features:
+#    - Binary-verified Qualcomm EFI_USB_DEVICE_PROTOCOL (UsbDeviceDxe) in USB 2.0 High-Speed mode
+#    - Coordinated with Np05jUsbCTypeCDxe (Device-mode lock + PD Sink charging + Auto-role restore)
+#    - Native 4Kn UFS GPT Partition Engine + Android Sparse v1.0 (0xED26FF3A) Decompressor
+#    - 512 MiB dynamic RAM download buffer (fast multi-GB sparse win.img / esp.img flashing)
+#    - Hard anti-brick protection for XBL/ABL/TZ/HYP/Modem EFS partitions
+#    - Live Dual-DSI GOP status UI + [Volume Up] Exit to Mu Boot Menu
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jFastbootDxe
+  FILE_GUID                      = 4E503035-4A46-4244-5845-464153548750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jFastbootDxeEntry
+
+[Sources]
+  Np05jFastbootDxe.c
+  SmmuProbeAsm.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  QcomPkg/QcomPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  ArmLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  MemoryAllocationLib
+  Np05jSmcLib
+  DebugLib
+  PrintLib
+  UefiLib
+
+[Protocols]
+  gSiliciumFastbootProtocolGuid
+  gNp05jUsbCTypeCProtocolGuid
+  gNp05jGunyahRmProtocolGuid
+  gEfiUsbDeviceProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiGraphicsOutputProtocolGuid
+  gEfiCpuArchProtocolGuid
+  gEfiClockProtocolGuid
+
+[Guids]
+  gEfiAcpi20TableGuid
+
+[Depex]
+  TRUE

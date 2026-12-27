@@ -1,0 +1,70 @@
+/** @file
+  DBG2.aslc — Qualcomm SM8750 (Pakala / Sun) Debug Port Table 2 (DBG2)
+  Qualcomm DWC3 USB Kernel Debugger (KD-USB / KDNET over USB @ 0x0A600000, \_SB.URS0).
+  Replaces unclocked UAR0 (0x00A9C000) which caused early KD hang when debug=on.
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+#include <IndustryStandard/DebugPort2Table.h>
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_DBG2_DEBUG_DEVICE_INFORMATION_STRUCT  Info;
+  EFI_ACPI_6_6_GENERIC_ADDRESS_STRUCTURE         BaseAddressRegister;
+  UINT32                                         AddressSize;
+  UINT8                                          NameSpaceString[10];
+} PAKALA_DBG2_DEVICE_INFO;
+
+typedef struct {
+  EFI_ACPI_DEBUG_PORT_2_DESCRIPTION_TABLE  Description;
+  PAKALA_DBG2_DEVICE_INFO                  Device;
+} PAKALA_DBG2_TABLE;
+#pragma pack()
+
+PAKALA_DBG2_TABLE Dbg2Table = {
+  .Description = {
+    .Header = {
+      .Signature       = EFI_ACPI_6_6_DEBUG_PORT_2_TABLE_SIGNATURE,
+      .Length          = sizeof (PAKALA_DBG2_TABLE),
+      .Revision        = EFI_ACPI_DEBUG_PORT_2_TABLE_REVISION,
+      .OemId           = {'Q', 'C', 'O', 'M', ' ', ' '},
+      .OemTableId      = FixedPcdGet64 (PcdAcpiDefaultOemTableId),
+      .OemRevision     = FixedPcdGet32 (PcdAcpiDefaultOemRevision),
+      .CreatorId       = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+      .CreatorRevision = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+    },
+    .OffsetDbgDeviceInfo = OFFSET_OF (PAKALA_DBG2_TABLE, Device),
+    .NumberDbgDeviceInfo = 1
+  },
+
+  .Device = {
+    .Info = {
+      .Revision                        = EFI_ACPI_DBG2_DEBUG_DEVICE_INFORMATION_STRUCT_REVISION,
+      .Length                          = sizeof (PAKALA_DBG2_DEVICE_INFO),
+      .NumberofGenericAddressRegisters = 1,
+      .NameSpaceStringLength           = sizeof ("\\_SB.URS0"),
+      .NameSpaceStringOffset           = OFFSET_OF (PAKALA_DBG2_DEVICE_INFO, NameSpaceString),
+      .OemDataLength                   = 0,
+      .OemDataOffset                   = 0,
+      .PortType                        = EFI_ACPI_DBG2_PORT_TYPE_NET,  /* 0x8003 */
+      .PortSubtype                     = 0x5143,                       /* Qualcomm DWC3 USB KD ("QC") */
+      .Reserved                        = {0x00, 0x00},
+      .BaseAddressRegisterOffset       = OFFSET_OF (PAKALA_DBG2_DEVICE_INFO, BaseAddressRegister),
+      .AddressSizeOffset               = OFFSET_OF (PAKALA_DBG2_DEVICE_INFO, AddressSize)
+    },
+
+    .BaseAddressRegister = {
+      .AddressSpaceId    = EFI_ACPI_6_6_SYSTEM_MEMORY,
+      .RegisterBitWidth  = 32,
+      .RegisterBitOffset = 0,
+      .AccessSize        = EFI_ACPI_6_6_DWORD,
+      .Address           = 0x000000000A600000ULL
+    },
+
+    .AddressSize     = 0x00100000U,
+    .NameSpaceString = {'\\', '_', 'S', 'B', '.', 'U', 'R', 'S', '0', '\0'}
+  }
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&Dbg2Table;

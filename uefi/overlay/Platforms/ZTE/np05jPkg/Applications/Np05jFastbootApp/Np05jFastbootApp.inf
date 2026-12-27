@@ -1,0 +1,29 @@
+##
+#  Np05jFastbootApp — Mu Boot Menu UEFI Application for USB 2.0 High-Speed Fastboot
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jFastbootApp
+  FILE_GUID                      = 4E503035-4A46-4241-5050-464153544254
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jFastbootAppEntry
+
+[Sources]
+  Np05jFastbootApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  UefiLib
+
+[Protocols]
+  gSiliciumFastbootProtocolGuid

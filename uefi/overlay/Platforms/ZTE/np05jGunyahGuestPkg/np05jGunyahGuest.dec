@@ -1,0 +1,13 @@
+## @file
+#  np05jGunyahGuest.dec — NP05J SM8750P Gunyah EL2 Guest EDK2 FV Package
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = np05jGunyahGuestPkg
+  PACKAGE_GUID                   = 9C71D4E2-8B10-4E77-A412-5F0C8E2B8750
+  PACKAGE_VERSION                = 1.0
+
+[Includes]
+  Include

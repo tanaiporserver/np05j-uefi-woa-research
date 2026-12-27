@@ -1,0 +1,29 @@
+## @file
+#  HwResetSystemLib instance using PSCI calls (eliminates BaseTools LIBRARY_CLASS warning
+#  when mapping HwResetSystemLib to ArmPsciResetSystemLib in np05j.dsc).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 1.29
+  BASE_NAME                      = ArmPsciHwResetSystemLib
+  FILE_GUID                      = 4E503035-4A48-5752-5354-505343498750
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = HwResetSystemLib
+  CONSTRUCTOR                    = ArmPsciResetSystemLibConstructor
+
+[Sources]
+  ArmPsciResetSystemLib.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  ArmMonitorLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib

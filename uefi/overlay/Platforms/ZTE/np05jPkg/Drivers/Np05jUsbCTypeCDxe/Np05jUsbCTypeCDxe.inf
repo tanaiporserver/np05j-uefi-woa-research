@@ -1,0 +1,65 @@
+##
+#  Np05jUsbCTypeCDxe — Unified USB-C Controller DXE for nubia REDMAGIC Astra (NP05J, SM8750)
+#    1. Automatic USB Role Switch (Host <-> Device + Simultaneous PD Dock Host/Sink)
+#    2. USB-C PD Charging (Sink PDO current negotiation + Source VBUS/VCONN safety)
+#    3. USB-C DisplayPort 1.4 Alt-Mode Output (MDSS DP 0x0AF54000 + QMP Combo PHY 0x088E8000)
+#    4. USB-C AUX Output:
+#         - DisplayPort Native & I2C-over-AUX Engine (0x0AF54200, DPCD + EDID read)
+#         - WCD939x USB-SS SBU / Analog Audio Headset AUX Switch (I2C 0x0E)
+#         - ON Semi NB7VPQ904M Redriver with NP05J PCB lane-swap & EQ tuning (I2C 0x1C)
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jUsbCTypeCDxe
+  FILE_GUID                      = 4E503035-4A05-5553-4243-545950458750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jUsbCTypeCEntry
+
+[Sources]
+  Np05jUsbCTypeCDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  QcomPkg/QcomPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  ArmLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  Np05jSmcLib
+  TimerLib
+
+[Guids]
+  gEfiEventReadyToBootGuid
+  gEfiEventBeforeExitBootServicesGuid
+  gEfiEventExitBootServicesGuid
+  gEfiGlobalVariableGuid
+  gFdtTableGuid
+
+[Protocols]
+  gNp05jUsbCTypeCProtocolGuid
+  gNp05jGunyahRmProtocolGuid
+  gQcomUsbPwrCtrlProtocolGuid
+  gQcomPmicGlinkProtocolGuid
+  gQcomI2cProtocolGuid
+  gEfiClockProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gChargerExProtocolGuid
+  gQcomDisplayUtilsProtocolGuid
+  gEfiGraphicsOutputProtocolGuid
+
+[Depex]
+  gEfiClockProtocolGuid AND gNp05jGunyahRmProtocolGuid AND gQcomPmicGlinkProtocolGuid AND gQcomUsbPwrCtrlProtocolGuid AND gQcomI2cProtocolGuid AND gQcomDisplayUtilsProtocolGuid

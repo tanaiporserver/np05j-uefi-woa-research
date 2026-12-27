@@ -1,0 +1,65 @@
+;
+; Np05jMicroPump.inf — AW86320 / BOS1921 Piezo Micro-Pump Controller Driver
+; Target: Nubia RedMagic Pad 3 Pro / Astra (NP05J, SM8750P)
+;         DSDT Device (BOS0): ACPI\NUBI0508 / _CID BOS1921 (I2C8 @ 0x44, GPIO 60 / GPIO 57)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jMicroPump.cat
+DriverVer   = 12/21/2026,1.3.1.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jMicroPump.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jMicroPump_Device, ACPI\NUBI0508
+%DeviceDesc% = Np05jMicroPump_Device, ACPI\BOS1921
+
+[Np05jMicroPump_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jMicroPump.sys
+
+[Np05jMicroPump_Device.NT.HW]
+AddReg = Np05jMicroPump_HW_AddReg
+
+[Np05jMicroPump_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jMicroPump_Device.NT.Services]
+AddService = Np05jMicroPump,%SPSVCINST_ASSOCSERVICE%,Np05jMicroPump_Service_Inst
+
+[Np05jMicroPump_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jMicroPump.sys
+
+[Np05jMicroPump_Device.NT.Wdf]
+KmdfService = Np05jMicroPump, Np05jMicroPump_wdfsect
+
+[Np05jMicroPump_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Piezo Micro-Pump Driver Disk"
+DeviceDesc             = "NP05J AW86320 / BOS1921 Piezo Micro-Pump Controller"
+ServiceDesc            = "NP05J AW86320 / BOS1921 Piezo Micro-Pump Service"

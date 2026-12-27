@@ -1,0 +1,13 @@
+LIBRARY ntoskrnl.exe
+EXPORTS
+    DbgPrintEx
+    ExAllocatePool2
+    ExFreePoolWithTag
+    KeAcquireSpinLockRaiseToDpc
+    KeInitializeSpinLock
+    KeReleaseSpinLock
+    MmMapIoSpaceEx
+    MmUnmapIoSpace
+    ZwClose
+    ZwOpenKey
+    ZwQueryValueKey

@@ -1,0 +1,62 @@
+;
+; Np05jChargeBypass.inf — nubia REDMAGIC Astra (NP05J) Charge Separation & 80% Limit Driver
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jChargeBypass.cat
+DriverVer   = 12/22/2026,3.6.2.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jChargeBypass.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jChargeBypass_Device, ACPI\NUBI0507
+
+[Np05jChargeBypass_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jChargeBypass.sys
+
+[Np05jChargeBypass_Device.NT.HW]
+AddReg = Np05jChargeBypass_HW_AddReg
+
+[Np05jChargeBypass_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jChargeBypass_Device.NT.Services]
+AddService = Np05jChargeBypass,%SPSVCINST_ASSOCSERVICE%,Np05jChargeBypass_Service_Inst
+
+[Np05jChargeBypass_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jChargeBypass.sys
+
+[Np05jChargeBypass_Device.NT.Wdf]
+KmdfService = Np05jChargeBypass, Np05jChargeBypass_wdfsect
+
+[Np05jChargeBypass_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Charge Separation Driver Disk"
+DeviceDesc             = "NP05J REDMAGIC Charge Separation & Battery Limit Controller"
+ServiceDesc            = "NP05J Charge Separation Service"

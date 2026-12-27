@@ -1,0 +1,81 @@
+;
+; qciommu8750.inf — nubia REDMAGIC Astra (NP05J, SM8750P EL1) Native ARM MMU-500 IOMMU Driver v1.0.0.6
+; Clean-room standalone replacement for qciommu8480.sys + np05j_smmu500.sys + qciommuext8480.inf
+; Targets ACPI\QCOM0FF9 directly with embedded 177-row SM8750P hyp.img VMID 0x03 HLOS policy.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qciommu8750.cat
+DriverVer   = 12/22/2026,1.0.0.6
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qciommu8750.sys = 1,,
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcIommu8750_Device, ACPI\QCOM0FF9
+
+[QcIommu8750_Device.NT]
+CopyFiles   = Drivers_Dir
+AddProperty = WDTFSOCDeviceCategory
+
+[Drivers_Dir]
+qciommu8750.sys
+
+[WDTFSOCDeviceCategory]
+{5D078032-6378-437B-8DA5-9B32B7CA3FDD},2,7,,2
+
+[QcIommu8750_Device.NT.HW]
+AddReg = QcIommu8750_HW_AddReg
+
+[QcIommu8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[QcIommu8750_Device.NT.Services]
+AddService = qciommu8750,%SPSVCINST_ASSOCSERVICE%,QcIommu8750_Service_Inst
+
+[QcIommu8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qciommu8750.sys
+AddReg         = QcIommu8750_Params_AddReg
+
+[QcIommu8750_Params_AddReg]
+; Default EnableMask 0x08DF = KGSL|DISPLAY|AUDIO|ADSP|CDSP|SENSORS|VIDEO|EVA (Crypto/Camera/QDSS/SOCCP opt-in)
+HKR,Parameters,EnableMask,0x00010003,0x000008DF
+HKR,Parameters,EnableIOCoherentPTW,0x00010003,1
+HKR,Parameters,EnablePtCaching,0x00010003,1
+HKR,Parameters,EnableGuardPages,0x00010003,1
+HKR,Parameters,EnableFastResume,0x00010003,1
+HKR,Parameters,MdpAridFromIORTData,0x00010003,0x00030000
+
+[QcIommu8750_Device.NT.Wdf]
+KmdfService = qciommu8750, QcIommu8750_wdfsect
+
+[QcIommu8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750 Native IOMMU Disk"
+DeviceDesc             = "NP05J SM8750P EL1 Native ARM MMU-500 IOMMU Driver (qciommu8750)"
+ServiceDesc            = "NP05J SM8750P Native IOMMU Service"

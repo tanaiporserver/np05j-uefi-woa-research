@@ -1,0 +1,34 @@
+{
+  "input": {
+    "name": "qcsubsys8480.sys",
+    "path": "extracted/hp_sc8480/unpacked/sp171771/src/Driver/qcsubsys8480/qcsubsys8480.sys",
+    "sha256": "27c7157ed17e1d61ee577cda7ab2549f080832d4b666bd152570348eab5b5fcd",
+    "machine": "0xAA64"
+  },
+  "output": {
+    "paths": [
+      "out/patchkit_built/qcsubsys8480.sys"
+    ],
+    "sign": "leaf",
+    "sign_desc": "NP05J SM8750 EL1 Ported qcsubsys8480.sys",
+    "timestamp": 1704067200
+  },
+  "patches": [
+    {
+      "id": "qcsubsys_el1_skip_hyp_assign",
+      "kind": "insn",
+      "rva": "0x145ec4",
+      "file_off": "0x1420c4",
+      "section": "INIT",
+      "allow_init_inplace": true,
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "e8179f1a",
+      "new_hex": "08008052",
+      "expect_asm": ["cset w8, eq"],
+      "asm_new": ["mov w8, #0"],
+      "context_sha256": "6d3d62710498015be710bd01d26935caaf36d71e8400902573052408360b84bb",
+      "desc": "Force EL1 HypAssign skip (w8=0) in qcsubsys8480 DriverEntry INIT path"
+    }
+  ]
+}

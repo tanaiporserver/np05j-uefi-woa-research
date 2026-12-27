@@ -1,0 +1,49 @@
+##
+#  Np05jFanInitDxe — nubia REDMAGIC Astra (NP05J) Active Cooling Fan & Peripheral
+#  Power/Clock/Pinmux Init UEFI DXE:
+#    - RPMh VRM votes: ldom7 (3008 mV Fan), ldob1 (1800 mV Hall), ldom3 (3300 mV I2C8 BOS0/TAG0)
+#    - QUPv3 I2C Hub clocks: gcc_qupv3_i2c_{s_ahb,core,s3,s4,s8}_clk @ 19.2 MHz + APCS vote fallback
+#      (SE3 0x0098C000, SE4 0x00990000, SE8 0x009A0000 BOS0/TAG0 + ExitBootServices re-assert)
+#    - TLMM Pinmux: GPIO70..73 (I2C3/4), GPIO206/207 (I2C8), GPIO173/174 (RGB),
+#                   GPIO171/177/178/182 (Haptics), GPIO183 (Fan TACH), GPIO198/199 (Game Switch),
+#                   GPIO65/66 (Hall Sensors)
+#    - PM8550@1 GPIO9 + LPG PWM Ch3 (25 kHz / 40,000 ns period, 0 RPM silent boot pre-armed before ldom7)
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jFanInitDxe
+  FILE_GUID                      = 4E503035-4A01-4641-4E00-000000008750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 2.1
+  ENTRY_POINT                    = Np05jFanInitEntry
+
+[Sources]
+  Np05jFanInitDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  Np05jSmcLib
+  DebugLib
+  IoLib
+  TimerLib
+
+[Protocols]
+  gEfiClockProtocolGuid
+  gEfiResetNotificationProtocolGuid
+
+[Guids]
+  gEfiEventBeforeExitBootServicesGuid
+  gEfiEventExitBootServicesGuid
+
+[Depex]
+  gEfiClockProtocolGuid

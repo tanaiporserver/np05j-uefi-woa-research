@@ -1,0 +1,82 @@
+;
+; Np05jIddDisplay.inf — nubia REDMAGIC Astra (NP05J) Path B UMDF 2.25 + IddCx 1.10 Display Driver
+; Binds ACPI\NUBI0506 (auto-enumerated via DSDT) and ROOT\Np05jIddDisplay (manual fallback)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Display
+ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
+ClassVer    = 2.0
+Provider    = %ManufacturerName%
+CatalogFile = Np05jIddDisplay.cat
+DriverVer   = 12/21/2026,1.0.10.0
+PnpLockdown = 1
+
+[DestinationDirs]
+UMDriverCopy = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jIddDisplay.dll = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64.10.0...22000
+
+[Standard.NTARM64.10.0...22000]
+%DeviceDesc% = Np05jIddDisplay_Install, ACPI\NUBI0506
+%DeviceDesc% = Np05jIddDisplay_Install, ROOT\Np05jIddDisplay
+
+[Np05jIddDisplay_Install.NT]
+CopyFiles = UMDriverCopy
+Include   = WUDFRD.inf
+Needs     = WUDFRD.NT
+AddReg    = Np05jIddDisplay_Install.NT.AddReg
+
+[Np05jIddDisplay_Install.NT.HW]
+AddReg  = Np05jIddDisplay_HW_AddReg
+Include = WUDFRD.inf
+Needs   = WUDFRD.NT.HW
+
+[Np05jIddDisplay_HW_AddReg]
+HKR, , "UpperFilters", %REG_MULTI_SZ%, "IndirectKmd"
+HKR, , Security, , "D:P(A;;GA;;;WD)"
+HKR, "WUDF", "DeviceGroupId", %REG_SZ%, "Np05jIddDisplayGroup"
+
+[Np05jIddDisplay_Install.NT.Services]
+Include = WUDFRD.inf
+Needs   = WUDFRD.NT.Services
+
+[Np05jIddDisplay_Install.NT.Wdf]
+UmdfService                = Np05jIddDisplay, Np05jIddDisplay_WdfInstall
+UmdfServiceOrder           = Np05jIddDisplay
+UmdfKernelModeClientPolicy = AllowKernelModeClients
+UmdfHostProcessSharing     = ProcessSharingDisabled
+UmdfImpersonationLevel     = Identification
+
+[Np05jIddDisplay_WdfInstall]
+UmdfLibraryVersion = 2.25.0
+ServiceBinary      = %13%\Np05jIddDisplay.dll
+UmdfExtensions     = IddCx0110
+AddReg             = Np05jIddDisplay_WdfInstall.AddReg
+
+[Np05jIddDisplay_WdfInstall.AddReg]
+HKR, "Parameters", "ArrEnabled", %REG_DWORD%, 1
+HKR, "WUDF", "DeviceGroupId", %REG_SZ%, "Np05jIddDisplayGroup"
+
+[Np05jIddDisplay_Install.NT.AddReg]
+HKLM, "SYSTEM\CurrentControlSet\Services\Np05jIddDisplay\Parameters", "ArrEnabled", %REG_DWORD%, 1
+
+[UMDriverCopy]
+Np05jIddDisplay.dll,,,0x100
+
+[Strings]
+ManufacturerName  = "NP05J-WoA Project"
+DiskName          = "NP05J Indirect Display Driver Disk"
+DeviceDesc        = "NP05J HX8874 9.06in OLED Indirect Display (60-165Hz ARR / HDR10)"
+REG_SZ            = 0x00000000
+REG_MULTI_SZ      = 0x00010000
+REG_DWORD         = 0x00010001
+

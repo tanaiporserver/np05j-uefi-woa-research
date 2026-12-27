@@ -1,0 +1,44 @@
+## @file
+#  S107 adaptation. Private extensions never replace native QCOM drivers.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION     = 0x0001001B
+  BASE_NAME       = Np05jScAcpiPlatformDxe
+  FILE_GUID       = A358D53F-97C7-57D9-B023-D213ECFA6279
+  MODULE_TYPE     = DXE_DRIVER
+  VERSION_STRING  = 1.0
+  ENTRY_POINT     = ScAcpiPlatformEntry
+
+[Sources]
+  AcpiPlatform.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/Sc8750xV5/Np05jSc8.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  BaseLib
+
+[Protocols]
+  gNpScAcpiPlatformProtocolGuid
+  gEfiAcpiTableProtocolGuid
+  gEfiWinAcpiUpdateProtocolGuid
+  gEfiAcpiSdtProtocolGuid
+  gNpScCmdDbProtocolGuid
+  gNpScPilProxyProtocolGuid
+  gNpScPilProtocolGuid
+  gNpScGpiProtocolGuid
+  gNpScI2cProtocolGuid
+  gNpScSpiProtocolGuid
+  gNpScWinAcpiUpdateProtocolGuid
+
+[Guids]
+  gEfiEventReadyToBootGuid
+  gEfiEndOfDxeEventGroupGuid
+
+[Depex]
+  gEfiAcpiTableProtocolGuid AND gEfiAcpiSdtProtocolGuid AND gNpScWinAcpiUpdateProtocolGuid

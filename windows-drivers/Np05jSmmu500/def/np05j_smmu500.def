@@ -1,0 +1,5 @@
+LIBRARY np05j_smmu500.sys
+EXPORTS
+    Np05jGetIommuInterface
+    DllInitialize PRIVATE
+    DllUnload PRIVATE

@@ -1,0 +1,76 @@
+;
+; qcsyscache8750.inf — Native SM8750P 6 MiB LLCC v6 System Cache Controller Driver
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P "Sun"/"Pakala", EL1 Gunyah)
+;         ACPI\VEN_QCOM&DEV_8783&SUBSYS_NUBI8750 / ACPI\QCOM8783
+;
+; Phase A default (EnableHwActivation = 0): zero MMIO writes, spinlock refcounted.
+; Demand Start (StartType = 3) — NEVER Boot Start (0).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcsyscache8750.cat
+DriverVer   = 12/22/2026,700.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcsyscache8750.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = qcsyscache8750_Device, ACPI\VEN_QCOM&DEV_8783&SUBSYS_NUBI8750
+%DeviceDesc% = qcsyscache8750_Device, ACPI\QCOM8783
+
+[qcsyscache8750_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+qcsyscache8750.sys
+
+[qcsyscache8750_Device.NT.HW]
+AddReg = qcsyscache8750_HW_AddReg
+
+[qcsyscache8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[qcsyscache8750_Device.NT.Services]
+AddService = qcsyscache8750,%SPSVCINST_ASSOCSERVICE%,qcsyscache8750_Service_Inst
+
+[qcsyscache8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcsyscache8750.sys
+AddReg         = qcsyscache8750_Service_AddReg
+
+[qcsyscache8750_Service_AddReg]
+HKR,Parameters,"EnableHwActivation",0x00010001,0
+HKR,Parameters,"ActCtrlBaseOff",0x00010001,0
+HKR,Parameters,"ActCtrlStride",0x00010001,0x1000
+HKR,Parameters,"PollTimeoutUs",0x00010001,200
+HKR,Parameters,"UseBcastAndComplete",0x00010001,1
+
+[qcsyscache8750_Device.NT.Wdf]
+KmdfService = qcsyscache8750, qcsyscache8750_wdfsect
+
+[qcsyscache8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P LLCC System Cache Driver Disk"
+DeviceDesc             = "NP05J SM8750P 6 MiB LLCC System Cache Controller"
+ServiceDesc            = "NP05J SM8750P 6 MiB LLCC System Cache Service"

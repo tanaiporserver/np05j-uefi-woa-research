@@ -1,0 +1,39 @@
+[BUILD+SIGN OK] qcpep8750.sys (230,896 B) | CheckSum=0x000431a9 | Entry=0x109f0 | KMDF=1.33 | osslsigncode=PASS (np05j_leaf_chain.pem)
+ARM64 qcpep8750 v6.1.1.0, one SYSTEM_RESET call at RVA 0xc470, no HVC
+  0xc454 mov w0, #9
+  0xc458 mov x1, xzr
+  0xc45c mov x2, xzr
+  0xc460 mov x3, xzr
+  0xc464 movk w0, #0x8400, lsl #16
+  0xc468 dsb sy
+  0xc46c isb 
+  0xc470 smc #0
+CAT signature, SYS catalog, INF SHA-1 and SHA-256 members verified
+PASS signed ARM64 PEP, one direct BL at 0xa3d4 to reset helper, stopped before SMC RVA 0xc470 (file offset 0xb870). x0=0x84000009, x1=x2=x3=0. No HVC.
+PASS reference fxppm!PepNotifyQueryProcessorIdleStatesV2, no _CST, CStateType=1, status=0xc000000d, name_query=False
+PASS reference fxppm!PepNotifyQueryProcessorIdleStatesV2, no _CST, CStateType=0, status=0x00000000, name_query=True
+PASS v31.1 PEP-native WFI, final restart once, no reset on sleep or power off, production CoordPep handlers, WDK 28000 layouts, ASan/UBSan, 8 dependencies, CPU D0, V2 idle execution, shutdown and restart broadcasts, vetoes, missing resources, counter wrap, invalid and torn records
+PASS QEMU EL1 coordinated PEP fixture, stage-2 read-only RPMh IPA, synthetic AOP samples
+PASS DEBUG.img FACP=0x300400 native DisplayDxe sha256=be400dd64ad4ee57fbc3aade25a1f0d02bcc80ea14d6a022021d1a3e13a44c53
+PASS RELEASE.img FACP=0x300400 native DisplayDxe sha256=7422f1d224d2d25a93e412dc7019064d722eccdfe7a9f5e3f38b7ea369f4dee5
+PASS qcpep8750 uses shared OLED worker and current sources, sys sha256=ec85b67dddafa4243b97eddbc5b2dfdd464c867cfbad41727e316620b624d598
+PASS 1111110 transitions plus 10000 standby cycles
+PASS 7 failed subscription combinations, synchronous callbacks, stats IOCTL and teardown
+PASS PEP worker with simulated WDF, SCMI and callback subscribers: 5000 ordinary + 5000 reentrant wakes, cancel, D0 exit, teardown
+PASS v31.1 restart option missing/0/1/2 independent from sleep
+PASS v31 registry missing/0/1/2, only DWORD 1 enables coordinated idle
+PASS qcpep8750 native core, pinned lab flags, 256 park masks, QMP suppressed, 10000 mocked GPU D/F cycles, UFS stays D0
+PASS PEP0._CRS contains only read-only RPMh v4, length 0x400
+CDOK 255 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 0 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 15 {'CDSS': 15, 'NSP0': 15, 'SOCS': 15, 'SYST': 15, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+PASS _DSM rev 0 mask, invalid inputs, 6 traces including wake intent and duplicate callbacks
+PASS all 8 CPU _LPI objects expose only NCC.C1 WFI
+PASS GPU0 native only, HX8874 two-link XML + bounds, sha256=7fcd168c975fc744f998253d2df2ea339bde4f1f527a7f0b5ca4ccc75e318298
+PASS native qcdx 45 ARM64 paths, mocked DSI write, sha256=1fefa7c6647052131aa3d5292d750ced46733223129badfd6fc6332c01f5ff4e
+PASS PowerShell parse (tree-sitter-powershell)
+PASS C# snapshot lab/control FACP, bad checksums, 64-bit counters, 4 mocked IOCTL layouts and bad versions
+  REQUIRED SCENARIOS: 60/60 PASSED | ADVISORY: 0
+a80ba7301464f2736ea5b17c9b860404b4093391f18e8866248fd1d1e287a2a0  out/qcpep8750_v311/stage/qcpep8750/qcpep8750.cat
+345539ff85687ebf6811be10e655cfa0f0923a688564dfc5679e57613f42f27f  out/qcpep8750_v311/stage/qcpep8750/qcpep8750.inf
+ec85b67dddafa4243b97eddbc5b2dfdd464c867cfbad41727e316620b624d598  out/qcpep8750_v311/stage/qcpep8750/qcpep8750.sys

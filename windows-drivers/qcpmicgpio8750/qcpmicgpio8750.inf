@@ -1,0 +1,65 @@
+;
+; qcpmicgpio8750.inf — Native SM8750P PMIC GPIO Driver (EE0 Allowlist-Guarded)
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P EL1, Windows 11 ARM64)
+;         ACPI\VEN_QCOM&DEV_0F2D&SUBSYS_NUBI8750 / ACPI\QCOM0F2D
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcpmicgpio8750.cat
+DriverVer   = 12/22/2026,700.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcpmicgpio8750.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcPmicGpio8750_Device, ACPI\VEN_QCOM&DEV_0F2D&SUBSYS_NUBI8750
+%DeviceDesc% = QcPmicGpio8750_Device, ACPI\QCOM0F2D
+
+[QcPmicGpio8750_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+qcpmicgpio8750.sys
+
+[QcPmicGpio8750_Device.NT.HW]
+AddReg = QcPmicGpio8750_HW_AddReg
+
+[QcPmicGpio8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[QcPmicGpio8750_Device.NT.Services]
+AddService = qcpmicgpio8750,%SPSVCINST_ASSOCSERVICE%,QcPmicGpio8750_Service_Inst
+
+[QcPmicGpio8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcpmicgpio8750.sys
+
+[QcPmicGpio8750_Device.NT.Wdf]
+KmdfService = qcpmicgpio8750, QcPmicGpio8750_wdfsect
+
+[QcPmicGpio8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P Native PMIC GPIO Driver Disk"
+DeviceDesc             = "NP05J SM8750P EL1 Native PMIC GPIO Controller (qcpmicgpio8750)"
+ServiceDesc            = "NP05J SM8750P Native PMIC GPIO Service"

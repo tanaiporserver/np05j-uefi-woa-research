@@ -1,0 +1,39 @@
+## @file
+#  GunyahGuestBdsLib — PlatformBootManagerLib for NP05J Gunyah EL2 Guest EDK2 FV
+#  Verifies UEFI Boot Services, GICv3, ArchTimer, HVC #0x6000, executes ExitBootServices(),
+#  jumps to Post-EBS executable ARM64 stage @ 0x82200000, and powers off cleanly via PSCI.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = GunyahGuestBdsLib
+  FILE_GUID                      = 7A219E04-6C55-4F31-9B18-4D92A0F68750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformBootManagerLib|DXE_DRIVER
+
+[Sources]
+  GunyahGuestBdsLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+  np05jGunyahGuestPkg/np05jGunyahGuest.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  MemoryAllocationLib
+  SerialPortLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+
+[Guids]
+  gEfiEventExitBootServicesGuid

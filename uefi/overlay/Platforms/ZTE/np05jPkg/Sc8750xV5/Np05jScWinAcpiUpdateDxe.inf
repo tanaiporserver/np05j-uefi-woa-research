@@ -1,0 +1,31 @@
+## @file
+#  S108 adaptation. Private extensions never replace native QCOM drivers.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION     = 0x0001001B
+  BASE_NAME       = Np05jScWinAcpiUpdateDxe
+  FILE_GUID       = 06A92520-6635-5E08-86D8-5BBEA48E7607
+  MODULE_TYPE     = DXE_DRIVER
+  VERSION_STRING  = 1.0
+  ENTRY_POINT     = ScWinAcpiUpdateEntry
+
+[Sources]
+  WinAcpiUpdate.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/Sc8750xV5/Np05jSc8.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  BaseLib
+
+[Protocols]
+  gNpScWinAcpiUpdateProtocolGuid
+  gEfiWinAcpiUpdateProtocolGuid
+
+[Depex]
+  TRUE

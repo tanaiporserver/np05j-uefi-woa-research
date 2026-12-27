@@ -1,0 +1,54 @@
+##
+#  Np05jAcpiPlatformDxe — Source-built EFI_QCOM_ACPIPLATFORM_PROTOCOL (Rev 4)
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jAcpiPlatformDxe
+  FILE_GUID                      = 4E503035-4A41-4350-4950-4C4154468750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jAcpiPlatformEntry
+
+[Sources]
+  Np05jAcpiPlatformCore.h
+  Np05jAcpiPlatformCore.c
+  Np05jAcpiPlatformDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  QcomPkg/QcomPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  IoLib
+  MemoryAllocationLib
+  DebugLib
+
+[Protocols]
+  gNp05jUsbCTypeCProtocolGuid
+  gQcomAcpiPlatformProtocolGuid
+  gEfiAcpiTableProtocolGuid
+  gEfiAcpiSdtProtocolGuid
+  gEfiChipInfoProtocolGuid
+  gEfiPlatformInfoProtocolGuid
+  gEfiSMEMProtocolGuid
+  gEfiDDRGetInfoProtocolGuid
+  gEfiMemCardInfoProtocolGuid
+  gEfiClockProtocolGuid
+
+[Guids]
+  gEfiEndOfDxeEventGroupGuid
+  gEfiEventReadyToBootGuid
+  gNp05jNvStoreGuid
+
+[Depex]
+  TRUE

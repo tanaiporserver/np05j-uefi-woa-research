@@ -1,0 +1,141 @@
+{
+  "input": {
+    "name": "qcpmicglink8480.sys",
+    "path": "extracted/hp_sc8480/unpacked/sp171771/src/Driver/QcPmicGlink8480_WHQL/qcpmicglink8480.sys",
+    "sha256": "2c7161093c74a830569cf6897a141cb5a0dffa2e4a2f155d2b123413e4f9a95e",
+    "machine": "0xAA64"
+  },
+  "output": {
+    "paths": [
+      "out/patchkit_built/qcpmicglink8480.sys"
+    ],
+    "sign": "leaf",
+    "sign_desc": "NP05J SM8750 ADSP ChargerPD + UCSI qcpmicglink8480.sys",
+    "timestamp": 1704067200
+  },
+  "patches": [
+    {
+      "id": "pmicglink_edge_soccp_to_lpass",
+      "kind": "string",
+      "rva": "0x23848",
+      "file_off": "0x22c48",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "736f63637000",
+      "new_hex": "6c7061737300",
+      "expect_count": 1,
+      "context_sha256": "8b8cbba6b4fdf39aa35835c4576b2e773143237b653557e50b3b12d99653c58d",
+      "desc": "Redirect GLink edge string soccp -> lpass (SM8750 ChargerPD runs on ADSP)"
+    },
+    {
+      "id": "pmicglink_ch_rtr_adsp",
+      "kind": "string",
+      "rva": "0x23850",
+      "file_off": "0x22c50",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "504d49435f5254525f534f4343505f4150505300",
+      "new_hex": "504d49435f5254525f414453505f415050530000",
+      "expect_count": 1,
+      "context_sha256": "df3388f7572e4e4881c8ba4c95216e92b9960419f82c9623b45486e7c237d2db",
+      "desc": "Redirect GLink channel PMIC_RTR_SOCCP_APPS -> PMIC_RTR_ADSP_APPS"
+    },
+    {
+      "id": "pmicglink_ch_logs_adsp",
+      "kind": "string",
+      "rva": "0x238c8",
+      "file_off": "0x22cc8",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "504d49435f4c4f47535f534f4343505f4150505300",
+      "new_hex": "504d49435f4c4f47535f414453505f415050530000",
+      "expect_count": 1,
+      "context_sha256": "6179e84c7340a479b05fb2137cd10d11d83399202a3a3f87244c462b8a540863",
+      "desc": "Redirect GLink logs channel PMIC_LOGS_SOCCP_APPS -> PMIC_LOGS_ADSP_APPS"
+    },
+    {
+      "id": "pmicglink_ucsi_size_compat",
+      "kind": "insn",
+      "rva": "0x5d88",
+      "file_off": "0x5188",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "60184cfa61360054",
+      "new_hex": "601844fa63360054",
+      "expect_asm": [
+        "ccmp x3, #0xc, #0, ne",
+        "b.ne #0x140006458"
+      ],
+      "asm_new": [
+        "ccmp x3, #4, #0, ne",
+        "b.lo #0x140006458"
+      ],
+      "context_sha256": "7cd6fad6d277a13962a93c93115262d48f39eef04d05eb15bb8d01597f55d152",
+      "desc": "Accept SM8750 ADSP UCSI payload sizes >= 4B (fixes SC8480XP 12B strict check dropping UCSI/PAN responses)"
+    },
+    {
+      "id": "pmicglink_charge_limit_size_fix",
+      "kind": "insn",
+      "rva": "0x5ccc",
+      "file_off": "0x50cc",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE", "MEM_DISCARDABLE"],
+      "expect_hex": "601844fa",
+      "new_hex": "60184cfa",
+      "expect_asm": ["ccmp x3, #4, #0, ne"],
+      "asm_new": ["ccmp x3, #0xc, #0, ne"],
+      "context_sha256": "2d32513ccc2f0fa3c2bc1b040538f07ce4c3413eb2267f36bf1db3129913992e",
+      "desc": "Allow 12-byte QCOM_CHARGE_LIMIT_REQ on IOCTL 0x80092044 (fixes Charge Separation / 80% Limit)"
+    },
+    {
+      "id": "pmicglink_pan_en_port_idx_0",
+      "kind": "insn",
+      "rva": "0x39ec",
+      "file_off": "0x2dec",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE", "MEM_DISCARDABLE"],
+      "expect_hex": "28190033",
+      "new_hex": "08008052",
+      "expect_asm": ["bfxil w8, w9, #0, #7"],
+      "asm_new": ["mov w8, #0"],
+      "context_sha256": "4fbd202f6921c34eb7192210b41bea1eea48f089657db24579285da5538fbdb0",
+      "desc": "Force PAN_EN port_index = 0 for SM8750 ADSP dpm_usbc_cmd_write compatibility"
+    },
+    {
+      "id": "pmicglink_ucsi_notify_receiver",
+      "kind": "insn",
+      "rva": "0x25d8",
+      "file_off": "0x19d8",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE", "MEM_DISCARDABLE"],
+      "expect_hex": "b8010034",
+      "new_hex": "0d000014",
+      "expect_asm": ["cbz w24, #0x14000260c"],
+      "asm_new": ["b #0x14000260c"],
+      "context_sha256": "b8c699514b828e1f1eb6d3a242dad3bf35112d9ea2d1eadf89ea89e65915b23f",
+      "desc": "Forward ADSP UCSI_NOTIFY (receiver=1 APSS) to ACPI PMGL.USBN"
+    },
+    {
+      "id": "pmicglink_batt_criteria_always_arm",
+      "kind": "insn",
+      "rva": "0x5aec",
+      "file_off": "0x4eec",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE", "MEM_DISCARDABLE"],
+      "expect_hex": "a0010054",
+      "new_hex": "0d000014",
+      "expect_asm": ["b.eq #0x140005b20"],
+      "asm_new": ["b #0x140005b20"],
+      "context_sha256": "f9aa92ba08657383ba4342be67ffd87e2e7b963a2b78c8063a79f2fad4ad99f1",
+      "desc": "Always transmit IOCTL 0x80092014 SET_STATUS_NOTIFY_CRITERIA to ADSP to re-arm battery notifications"
+    }
+  ]
+}

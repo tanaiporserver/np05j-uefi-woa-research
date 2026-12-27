@@ -1,0 +1,20 @@
+## @file
+#  MemoryMapLib for NP05J SM8750P Gunyah EL2 Guest EDK2 FV (64 MiB IPA @ 0x80000000)
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = GunyahGuestMemoryMapLib
+  FILE_GUID                      = 4D8B9E21-5A17-4C84-8F10-912B4E7D8750
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = MemoryMapLib
+
+[Sources]
+  MemoryMapLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  SiliciumPkg/SiliciumPkg.dec

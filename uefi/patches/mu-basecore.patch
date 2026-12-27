@@ -1,0 +1,817 @@
+diff --git a/ArmPkg/Drivers/ArmGicDxe/GicV3/ArmGicV3Dxe.c b/ArmPkg/Drivers/ArmGicDxe/GicV3/ArmGicV3Dxe.c
+index 5fd28e3f57..8c78564930 100644
+--- a/ArmPkg/Drivers/ArmGicDxe/GicV3/ArmGicV3Dxe.c
++++ b/ArmPkg/Drivers/ArmGicDxe/GicV3/ArmGicV3Dxe.c
+@@ -504,7 +504,10 @@ GicV3IrqInterruptHandler (
+     // Call the registered interrupt handler.
+     (*InterruptHandlerPtr)(GicInterrupt, SystemContext);
+   } else {
+-    DEBUG ((DEBUG_ERROR, "Spurious GIC interrupt: 0x%x\n", (UINT32)GicInterrupt));
++    DEBUG ((DEBUG_ERROR, "Spurious GIC interrupt: 0x%x (masking)\n", (UINT32)GicInterrupt));
++    if (GicInterrupt >= 16) {
++      ArmGicDisableInterrupt (GicInterrupt);
++    }
+     GicV3EndOfInterrupt (&gHardwareInterruptV3Protocol, GicInterrupt);
+   }
+ }
+diff --git a/ArmPkg/Drivers/CpuDxe/CpuDxe.c b/ArmPkg/Drivers/CpuDxe/CpuDxe.c
+index 664cf97370..a192f6b60a 100644
+--- a/ArmPkg/Drivers/CpuDxe/CpuDxe.c
++++ b/ArmPkg/Drivers/CpuDxe/CpuDxe.c
+@@ -210,6 +210,22 @@ CpuGetInterruptState (
+   @retval EFI_DEVICE_ERROR      The processor INIT failed.
+ 
+ **/
++#if defined (MDE_CPU_AARCH64)
++STATIC UINT64     mBootCoreMpidr = 0;
++STATIC EFI_EVENT  mCpuExitBootServicesEvent = NULL;
++
++STATIC
++VOID
++EFIAPI
++CpuExitBootServicesCallback (
++  IN EFI_EVENT  Event,
++  IN VOID       *Context
++  )
++{
++  Np05jArmCpuQuiesceAllGicrForExit ();
++}
++#endif
++
+ STATIC
+ EFI_STATUS
+ EFIAPI
+@@ -218,6 +234,12 @@ CpuInit (
+   IN EFI_CPU_INIT_TYPE      InitType
+   )
+ {
++#if defined (MDE_CPU_AARCH64)
++  if ((ArmReadMpidr () != mBootCoreMpidr) && (InitType == EfiCpuInit)) {
++    (VOID)Np05jArmCpuPsciCpuOff ();
++    return EFI_DEVICE_ERROR;
++  }
++#endif
+   return EFI_UNSUPPORTED;
+ }
+ 
+@@ -493,5 +515,17 @@ CpuDxeInitialize (
+     &mHardwareInterruptProtocolNotifyEventRegistration
+     );
+ 
++#if defined (MDE_CPU_AARCH64)
++  mBootCoreMpidr = ArmReadMpidr ();
++  (VOID)gBS->CreateEventEx (
++               EVT_NOTIFY_SIGNAL,
++               TPL_CALLBACK,
++               CpuExitBootServicesCallback,
++               NULL,
++               &gEfiEventExitBootServicesGuid,
++               &mCpuExitBootServicesEvent
++               );
++#endif
++
+   return EFI_SUCCESS;
+ }
+diff --git a/ArmPkg/Drivers/CpuDxe/CpuDxe.h b/ArmPkg/Drivers/CpuDxe/CpuDxe.h
+index fd1b6ba62b..2d955588d9 100644
+--- a/ArmPkg/Drivers/CpuDxe/CpuDxe.h
++++ b/ArmPkg/Drivers/CpuDxe/CpuDxe.h
+@@ -142,3 +142,18 @@ UINT64
+ RegionAttributeToGcdAttribute (
+   IN UINTN  PageAttributes
+   );
++
++#if defined (MDE_CPU_AARCH64)
++VOID
++EFIAPI
++Np05jArmCpuQuiesceAllGicrForExit (
++  VOID
++  );
++
++INT32
++EFIAPI
++Np05jArmCpuPsciCpuOff (
++  VOID
++  );
++#endif
++
+diff --git a/ArmPkg/Drivers/CpuDxe/CpuDxe.inf b/ArmPkg/Drivers/CpuDxe/CpuDxe.inf
+index 1dc49a37f7..907eebd0f9 100644
+--- a/ArmPkg/Drivers/CpuDxe/CpuDxe.inf
++++ b/ArmPkg/Drivers/CpuDxe/CpuDxe.inf
+@@ -27,6 +27,7 @@
+ 
+ [Sources.AARCH64]
+   AArch64/Mmu.c
++  AArch64/Np05jPsciGicrFix.c
+ 
+ [Packages]
+   ArmPkg/ArmPkg.dec
+@@ -45,6 +46,7 @@
+   DebugLib
+   DxeServicesTableLib
+   HobLib
++  IoLib
+   MemoryAllocationLib
+   PeCoffGetEntryPointLib
+   UefiDriverEntryPoint
+@@ -61,6 +63,7 @@
+   gArmMpCoreInfoGuid
+   gIdleLoopEventGuid
+   gEfiVectorHandoffTableGuid
++  gEfiEventExitBootServicesGuid
+ 
+ [Pcd.common]
+   # gEfiMdeModulePkgTokenSpaceGuid.PcdDxeNxMemoryProtectionPolicy # MU_CHANGE
+diff --git a/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.c b/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.c
+index fbbecdc528..9378c27017 100644
+--- a/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.c
++++ b/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.c
+@@ -59,7 +59,14 @@ ArmGenericTimerGetTimerFreq (
+   VOID
+   )
+ {
+-  return ArmReadCntFrq ();
++  UINTN Freq;
++
++  Freq = ArmReadCntFrq ();
++  if (!Freq) {
++    Freq = FixedPcdGet64 (PcdTimerFreqOverwrite);
++  }
++
++  return Freq;
+ }
+ 
+ UINTN
+diff --git a/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.inf b/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.inf
+index c37f2729b1..0462650680 100644
+--- a/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.inf
++++ b/ArmPkg/Library/ArmGenericTimerPhyCounterLib/ArmGenericTimerPhyCounterLib.inf
+@@ -22,7 +22,12 @@
+ [Packages]
+   MdePkg/MdePkg.dec
+   ArmPkg/ArmPkg.dec
++  SiliciumPkg/SiliciumPkg.dec
+ 
+ [LibraryClasses]
+   ArmLib
+   BaseLib
++  PcdLib
++
++[FixedPcd]
++  gSiliciumPkgTokenSpaceGuid.PcdTimerFreqOverwrite
+diff --git a/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c b/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c
+index 893125a111..4b1018b8dc 100644
+--- a/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c
++++ b/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c
+@@ -59,7 +59,14 @@ ArmGenericTimerGetTimerFreq (
+   VOID
+   )
+ {
+-  return ArmReadCntFrq ();
++  UINTN Freq;
++
++  Freq = ArmReadCntFrq ();
++  if (!Freq) {
++    Freq = FixedPcdGet64 (PcdTimerFreqOverwrite);
++  }
++
++  return Freq;
+ }
+ 
+ UINTN
+diff --git a/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.inf b/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.inf
+index 89fcb71c5f..5c29ece5a6 100644
+--- a/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.inf
++++ b/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.inf
+@@ -22,7 +22,12 @@
+ [Packages]
+   MdePkg/MdePkg.dec
+   ArmPkg/ArmPkg.dec
++  SiliciumPkg/SiliciumPkg.dec
+ 
+ [LibraryClasses]
+   ArmLib
+   BaseLib
++  PcdLib
++
++[FixedPcd]
++  gSiliciumPkgTokenSpaceGuid.PcdTimerFreqOverwrite
+diff --git a/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.c b/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.c
+index 2597afa5b4..3426c72d8a 100644
+--- a/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.c
++++ b/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.c
+@@ -51,8 +51,11 @@ ResetCold (
+ {
+   ARM_MONITOR_ARGS  Args;
+ 
+-  // Send a PSCI 0.2 SYSTEM_RESET command
++  // Send a PSCI 0.2 SYSTEM_RESET command (0x84000009) with clean zeroed args
+   Args.Arg0 = ARM_SMC_ID_PSCI_SYSTEM_RESET;
++  Args.Arg1 = 0;
++  Args.Arg2 = 0;
++  Args.Arg3 = 0;
+ 
+   ArmMonitorCall (&Args);
+ }
+@@ -69,28 +72,10 @@ ResetWarm (
+   VOID
+   )
+ {
+-  ARM_MONITOR_ARGS  Args;
+-
+-  Args.Arg0 = ARM_SMC_ID_PSCI_FEATURES;
+-  Args.Arg1 = ARM_SMC_ID_PSCI_SYSTEM_RESET2_AARCH64;
+-
+-  // Is SYSTEM_RESET2 supported?
+-  ArmMonitorCall (&Args);
+-  if (Args.Arg0 == ARM_SMC_PSCI_RET_SUCCESS) {
+-    // Send PSCI SYSTEM_RESET2 command
+-    Args.Arg0 = ARM_SMC_ID_PSCI_SYSTEM_RESET2_AARCH64;
+-    Args.Arg1 = 0; // Reset type
+-    // cookie does not matter with reset type 0
+-
+-    ArmMonitorCall (&Args);
+-  } else {
+-    // Map a warm reset into a cold reset
+-    DEBUG ((
+-      DEBUG_INFO,
+-      "Warm reboot not supported by platform, issuing cold reboot\n"
+-      ));
+-    ResetCold ();
+-  }
++  // NP05J / SM8750 (Gunyah EL2 + EL3 TZ): PSCI_FEATURES reports PSCI_SYSTEM_RESET2
++  // (0xC4000012) supported, yet EL3 TZ returns without resetting the SoC.
++  // Match OEM ResetRuntimeDxe by routing ResetWarm directly to PSCI_SYSTEM_RESET (0x84000009).
++  ResetCold ();
+ }
+ 
+ /**
+@@ -107,8 +92,11 @@ ResetShutdown (
+ {
+   ARM_MONITOR_ARGS  Args;
+ 
+-  // Send a PSCI 0.2 SYSTEM_RESET command
++  // Send a PSCI 0.2 SYSTEM_OFF command (0x84000008) with clean zeroed args
+   Args.Arg0 = ARM_SMC_ID_PSCI_SYSTEM_OFF;
++  Args.Arg1 = 0;
++  Args.Arg2 = 0;
++  Args.Arg3 = 0;
+ 
+   ArmMonitorCall (&Args);
+ }
+diff --git a/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.c b/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.c
+index 5bba6ea816..8ad07ceb59 100644
+--- a/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.c
++++ b/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.c
+@@ -6,6 +6,8 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ 
+ **/
+ 
++#include <Library/UefiRuntimeServicesTableLib.h>
++
+ #include "BootManagerMenu.h"
+ 
+ EFI_HII_HANDLE  gStringPackHandle;
+@@ -344,9 +346,9 @@ IgnoreBootOption (
+   }
+ 
+   //
+-  // Ignore the hidden/inactive boot option.
++  // Ignore "UEFI Misc Device" boot options.
+   //
+-  if (((BootOption->Attributes & LOAD_OPTION_HIDDEN) != 0) || ((BootOption->Attributes & LOAD_OPTION_ACTIVE) == 0)) {
++  if (BootOption->Description != NULL && StrnCmp (BootOption->Description, L"UEFI Misc Device", 16) == 0) {
+     return TRUE;
+   }
+ 
+@@ -379,7 +381,7 @@ InitializeBootMenuData (
+   }
+ 
+   BootMenuData->TitleToken[0] = STRING_TOKEN (STR_BOOT_POPUP_MENU_TITLE_STRING);
+-  BootMenuData->PtrTokens     = AllocateZeroPool (BootOptionCount * sizeof (EFI_STRING_ID));
++  BootMenuData->PtrTokens     = AllocateZeroPool ((BootOptionCount + 2) * sizeof (EFI_STRING_ID));
+   ASSERT (BootMenuData->PtrTokens != NULL);
+ 
+   //
+@@ -399,10 +401,19 @@ InitializeBootMenuData (
+                                             );
+   }
+ 
++  //
++  // Add Power Off Option
++  //
++  BootMenuData->PtrTokens[StrIndex++] = HiiSetString (gStringPackHandle, 0, L"Power Off", NULL);
++
++  //
++  // Add Exit Option
++  //
++  BootMenuData->PtrTokens[StrIndex++] = HiiSetString (gStringPackHandle, 0, L"Exit", NULL);
++
+   BootMenuData->ItemCount    = StrIndex;
+   BootMenuData->HelpToken[0] = STRING_TOKEN (STR_BOOT_POPUP_MENU_HELP1_STRING);
+   BootMenuData->HelpToken[1] = STRING_TOKEN (STR_BOOT_POPUP_MENU_HELP2_STRING);
+-  BootMenuData->HelpToken[2] = STRING_TOKEN (STR_BOOT_POPUP_MENU_HELP3_STRING);
+   InitializeBootMenuScreen (BootMenuData);
+   BootMenuData->SelectItem = 0;
+   return EFI_SUCCESS;
+@@ -468,7 +479,7 @@ BootMenuSelectItem (
+       BootMenuData->ScrollBarControl.LastItem  = WantSelectItem;
+     }
+ 
+-    gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLUE);
++    gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLACK);
+     FirstItem   = BootMenuData->ScrollBarControl.FirstItem;
+     LastItem    = BootMenuData->ScrollBarControl.LastItem;
+     TopShadeNum = 0;
+@@ -539,7 +550,7 @@ BootMenuSelectItem (
+   //
+   FirstItem = BootMenuData->ScrollBarControl.FirstItem;
+   if ((WantSelectItem != BootMenuData->SelectItem) && !RePaintItems) {
+-    gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLUE);
++    gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLACK);
+     String   = HiiGetString (gStringPackHandle, BootMenuData->PtrTokens[BootMenuData->SelectItem], NULL);
+     PrintCol = StartCol  + 1;
+     PrintRow = StartRow + 3 + BootMenuData->SelectItem - FirstItem;
+@@ -550,7 +561,7 @@ BootMenuSelectItem (
+   //
+   // Print want to select item
+   //
+-  gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLACK);
++  gST->ConOut->SetAttribute (gST->ConOut, EFI_BLACK | EFI_BACKGROUND_LIGHTGRAY);
+   String   = HiiGetString (gStringPackHandle, BootMenuData->PtrTokens[WantSelectItem], NULL);
+   PrintCol = StartCol  + 1;
+   PrintRow = StartRow + TITLE_TOKEN_COUNT + 2 + WantSelectItem - FirstItem;
+@@ -589,7 +600,7 @@ DrawBootPopupMenu (
+   gST->ConOut->ClearScreen (gST->ConOut);
+ 
+   SavedAttribute = gST->ConOut->Mode->Attribute;
+-  gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLUE);
++  gST->ConOut->SetAttribute (gST->ConOut, EFI_WHITE | EFI_BACKGROUND_BLACK);
+   Width              = BootMenuData->MenuScreen.Width;
+   StartCol           = BootMenuData->MenuScreen.StartCol;
+   StartRow           = BootMenuData->MenuScreen.StartRow;
+@@ -754,6 +765,16 @@ BootFromSelectOption (
+       break;
+     }
+   }
++
++  // Power Off
++  if (SelectItem == ItemNum) {
++    gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
++  }
++
++  // Exit
++  if (SelectItem == ItemNum + 1) {
++    gBS->Exit (gImageHandle, EFI_SUCCESS, 0, NULL);
++  }
+ }
+ 
+ /**
+diff --git a/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.h b/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.h
+index 697a44aeae..8b45ad193d 100644
+--- a/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.h
++++ b/MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenu.h
+@@ -22,7 +22,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ #include <Protocol/BootLogo.h>
+ 
+ #define TITLE_TOKEN_COUNT  1
+-#define HELP_TOKEN_COUNT   3
++#define HELP_TOKEN_COUNT   2
+ 
+ typedef struct _BOOT_MENU_SCREEN {
+   UINTN    StartCol;
+diff --git a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
+index b893275a41..eabb2c889d 100644
+--- a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
++++ b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
+@@ -133,10 +133,10 @@ typedef struct _USB_HUB_API    USB_HUB_API;
+ #define USB_CLEAR_FEATURE_REQUEST_TIMEOUT  10
+ 
+ //
+-// Bus raises TPL to TPL_NOTIFY to serialize all its operations
++// Bus raises TPL to TPL_CALLBACK to serialize all its operations
+ // to protect shared data structures.
+ //
+-#define  USB_BUS_TPL  TPL_NOTIFY
++#define  USB_BUS_TPL  TPL_CALLBACK
+ 
+ #define  USB_INTERFACE_SIGNATURE  SIGNATURE_32 ('U', 'S', 'B', 'I')
+ #define  USB_BUS_SIGNATURE        SIGNATURE_32 ('U', 'S', 'B', 'B')
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+index 3c20568655..1554224956 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
++++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+@@ -825,6 +825,8 @@ CoreExitBootServices (
+ 
+   MemoryProtectionExitBootServicesCallback ();
+ 
++  DEBUG ((DEBUG_WARN, "[EBS] All ExitBootServices callbacks done -> returning %r to OS loader\n", Status));
++
+   //
+   // Disable interrupt of Debug timer.
+   //
+diff --git a/MdeModulePkg/Core/Dxe/Mem/Page.c b/MdeModulePkg/Core/Dxe/Mem/Page.c
+index 6a4f7a17ce..c49bf167e4 100644
+--- a/MdeModulePkg/Core/Dxe/Mem/Page.c
++++ b/MdeModulePkg/Core/Dxe/Mem/Page.c
+@@ -685,7 +685,7 @@ CoreConvertPagesEx (
+     }
+ 
+     if ((Link == &gMemoryMap) || (Entry == NULL)) {
+-      DEBUG ((DEBUG_ERROR | DEBUG_PAGE, "ConvertPages: failed to find range %lx - %lx\n", Start, End));
++      DEBUG ((DEBUG_PAGE, "ConvertPages: failed to find range %lx - %lx\n", Start, End));
+       return EFI_NOT_FOUND;
+     }
+ 
+diff --git a/MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatform.c b/MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatform.c
+index 8b58b9e653..f99b14be9e 100644
+--- a/MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatform.c
++++ b/MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatform.c
+@@ -242,11 +242,24 @@ AcpiPlatformEntryPoint (
+       //
+       Instance++;
+       CurrentTable = NULL;
++    } else if (Status != EFI_NOT_FOUND) {
++      DEBUG ((
++        DEBUG_ERROR,
++        "[AcpiPlatform] ReadSection failed at ACPI table instance %d: %r\n",
++        (INT32)Instance,
++        Status
++        ));
++      return Status;
+     }
+   }
+ 
++  if (Instance == 0) {
++    DEBUG ((DEBUG_ERROR, "[AcpiPlatform] No ACPI RAW tables found in storage FFS!\n"));
++    return EFI_NOT_FOUND;
++  }
++
+   //
+-  // The driver does not require to be kept loaded.
++  // Return EFI_SUCCESS (avoid EFI_REQUEST_UNLOAD_IMAGE == ENCODE_ERROR(1) false "start failed: 00000001" log).
+   //
+-  return EFI_REQUEST_UNLOAD_IMAGE;
++  return EFI_SUCCESS;
+ }
+diff --git a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c
+index 72bb1d2be6..b266b19569 100644
+--- a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c
++++ b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.c
+@@ -154,6 +154,113 @@ RESET_NOTIFICATION_INSTANCE  mPlatformSpecificResetHandler = {
+   INITIALIZE_LIST_HEAD_VARIABLE (mPlatformSpecificResetHandler.ResetNotifies)
+ };
+ 
++//
++// NP05J / SM8750 MPM_POWER_STATE_HOLD (0x0C264000 = AOSS 0x0B000000 + 0x01264000, 4 KiB)
++// OEM ResetRuntimeDxe parity: mapped EFI_MEMORY_RUNTIME + converted on SetVirtualAddressMap,
++// written 0 ONLY as a last-resort fallback if PSCI SMC returns without resetting the SoC.
++//
++#define NP05J_MPM_PS_HOLD_PA  0x0C264000ULL
++
++STATIC UINTN      mPsHoldAddr         = 0;
++STATIC EFI_EVENT  mPsHoldVirtualEvent = NULL;
++
++STATIC
++VOID
++EFIAPI
++OnPsHoldVirtualAddressChange (
++  IN EFI_EVENT  Event,
++  IN VOID       *Context
++  )
++{
++  (VOID)Event;
++  (VOID)Context;
++
++  if (mPsHoldAddr != 0) {
++#ifdef NP05J_RUNTIME_RESET
++    if (EFI_ERROR (gRT->ConvertPointer (0, (VOID **)&mPsHoldAddr))) {
++      // A physical address must never be dereferenced after the VA switch.
++      mPsHoldAddr = 0;
++    }
++#else
++    (VOID)gRT->ConvertPointer (0, (VOID **)&mPsHoldAddr);
++#endif
++  }
++}
++
++STATIC
++VOID
++Np05jInitPsHoldRuntimeFallback (
++  VOID
++  )
++{
++  EFI_STATUS                       Status;
++  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Desc;
++
++  Status = gDS->GetMemorySpaceDescriptor (NP05J_MPM_PS_HOLD_PA, &Desc);
++  if (EFI_ERROR (Status) || (Desc.GcdMemoryType == EfiGcdMemoryTypeNonExistent)) {
++    Status = gDS->AddMemorySpace (
++                    EfiGcdMemoryTypeMemoryMappedIo,
++                    NP05J_MPM_PS_HOLD_PA,
++                    SIZE_4KB,
++                    EFI_MEMORY_UC | EFI_MEMORY_RUNTIME
++                    );
++    if (!EFI_ERROR (Status)) {
++      Status = gDS->GetMemorySpaceDescriptor (NP05J_MPM_PS_HOLD_PA, &Desc);
++    }
++  }
++
++  if (!EFI_ERROR (Status) && (Desc.GcdMemoryType == EfiGcdMemoryTypeMemoryMappedIo)) {
++    if ((Desc.Capabilities & (EFI_MEMORY_UC | EFI_MEMORY_RUNTIME)) != (EFI_MEMORY_UC | EFI_MEMORY_RUNTIME)) {
++      (VOID)gDS->SetMemorySpaceCapabilities (
++                   NP05J_MPM_PS_HOLD_PA,
++                   SIZE_4KB,
++                   Desc.Capabilities | EFI_MEMORY_UC | EFI_MEMORY_RUNTIME
++                   );
++    }
++
++    Status = gDS->SetMemorySpaceAttributes (
++                    NP05J_MPM_PS_HOLD_PA,
++                    SIZE_4KB,
++                    Desc.Attributes | EFI_MEMORY_UC | EFI_MEMORY_RUNTIME
++                    );
++    if (!EFI_ERROR (Status)) {
++      mPsHoldAddr = (UINTN)NP05J_MPM_PS_HOLD_PA;
++      Status = gBS->CreateEventEx (
++                      EVT_NOTIFY_SIGNAL,
++                      TPL_NOTIFY,
++                      OnPsHoldVirtualAddressChange,
++                      NULL,
++                      &gEfiEventVirtualAddressChangeGuid,
++                      &mPsHoldVirtualEvent
++                      );
++      if (EFI_ERROR (Status)) {
++        mPsHoldAddr = 0;
++      }
++    }
++  }
++
++  DEBUG ((
++    DEBUG_INFO,
++    "[ResetSystemRuntimeDxe] NP05J MPM_PS_HOLD runtime fallback @ 0x%lx (Status=%r)\n",
++    (UINT64)mPsHoldAddr,
++    Status
++    ));
++}
++
++STATIC
++VOID
++Np05jPsHoldFallback (
++  VOID
++  )
++{
++  if (mPsHoldAddr != 0) {
++    MmioWrite32 (mPsHoldAddr, 0U);
++    MemoryFence ();
++  }
++
++  CpuDeadLoop ();
++}
++
+ /**
+   The driver's entry point.
+ 
+@@ -181,6 +288,11 @@ InitializeResetSystem (
+   //
+   ASSERT_PROTOCOL_ALREADY_INSTALLED (NULL, &gEfiResetArchProtocolGuid);
+ 
++  //
++  // Map SM8750 MPM_PS_HOLD (0x0C264000, 4 KiB) as EFI_MEMORY_RUNTIME for PSCI-return fallback
++  //
++  Np05jInitPsHoldRuntimeFallback ();
++
+   //
+   // Hook the runtime service table
+   //
+@@ -234,6 +346,27 @@ RuntimeServiceResetSystem (
+   LIST_ENTRY          *Link;
+   RESET_NOTIFY_ENTRY  *Entry;
+ 
++#ifdef NP05J_RUNTIME_RESET
++  // At runtime the debug UART, framebuffer and status-code consumers may
++  // already be powered down. Do not walk boot pointers or wait on their locks.
++  // Both Windows restart types use PSCI_SYSTEM_RESET with MPM_PS_HOLD fallback;
++  // shutdown uses PSCI_SYSTEM_OFF ONLY (on SM8750 PMK8550 Gen3, MPM_PS_HOLD=0
++  // without TZ PON_MODE=2 triggers HARD_RESET/reboot instead of power-off!).
++  if (EfiAtRuntime ()) {
++    if ((ResetType == EfiResetWarm) || (ResetType == EfiResetCold) || (ResetType == EfiResetPlatformSpecific)) {
++      ResetCold ();
++      Np05jPsHoldFallback ();
++      return;
++    }
++
++    if (ResetType == EfiResetShutdown) {
++      ResetShutdown ();
++      CpuDeadLoop ();
++      return;
++    }
++  }
++#endif
++
+   //
+   // Only do REPORT_STATUS_CODE() on first call to RuntimeServiceResetSystem()
+   //
+@@ -310,18 +443,22 @@ RuntimeServiceResetSystem (
+     case EfiResetWarm:
+ 
+       ResetWarm ();
++      Np05jPsHoldFallback ();
+       break;
+ 
+     case EfiResetCold:
+       ResetCold ();
++      Np05jPsHoldFallback ();
+       break;
+ 
+     case EfiResetShutdown:
+       ResetShutdown ();
++      CpuDeadLoop ();
+       return;
+ 
+     case EfiResetPlatformSpecific:
+       ResetPlatformSpecific (DataSize, ResetData);
++      Np05jPsHoldFallback ();
+       return;
+ 
+     default:
+diff --git a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.h b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.h
+index 9c4a5a1dce..b97458a705 100644
+--- a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.h
++++ b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystem.h
+@@ -15,9 +15,12 @@
+ #include <Protocol/PlatformSpecificResetFilter.h>
+ #include <Protocol/PlatformSpecificResetHandler.h>
+ #include <Guid/CapsuleVendor.h>
++#include <Guid/EventGroup.h>
+ 
+ #include <Library/BaseLib.h>
+ #include <Library/DebugLib.h>
++#include <Library/DxeServicesTableLib.h>
++#include <Library/IoLib.h>
+ #include <Library/UefiLib.h>
+ #include <Library/UefiDriverEntryPoint.h>
+ #include <Library/UefiBootServicesTableLib.h>
+diff --git a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
+index 8f7484088b..fd976633ed 100644
+--- a/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
++++ b/MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
+@@ -42,9 +42,12 @@
+   BaseLib
+   ReportStatusCodeLib
+   MemoryAllocationLib
++  DxeServicesTableLib
++  IoLib
+ 
+ [Guids]
+   gEfiCapsuleVendorGuid                         ## SOMETIMES_CONSUMES   ## Variable:L"CapsuleUpdateData"
++  gEfiEventVirtualAddressChangeGuid             ## CONSUMES             ## Event
+ 
+ 
+ [Protocols]
+diff --git a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
+index 8c4e39849f..30c8caa8da 100644
+--- a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
++++ b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
+@@ -11,6 +11,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ **/
+ 
+ #include "Variable.h"
++#include "NpTransition.h"
+ 
+ #include <Protocol/VariablePolicy.h>
+ #include <Library/VariablePolicyLib.h>
+@@ -838,6 +839,12 @@ VariableServiceInitialize (
+     goto ErrorExit;
+   }
+ 
++  // Optional observer. Its failure must not undo an already published owner.
++  Status = NpInstall ();
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_WARN, "NpTransition unavailable %r\n", Status));
++  }
++
+   return EFI_SUCCESS;
+ 
+ ErrorExit:
+diff --git a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
+index 91dd722ebf..7a6f96f66b 100644
+--- a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
++++ b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
+@@ -36,6 +36,9 @@
+   Reclaim.c
+   Variable.c
+   VariableDxe.c
++  NpBackend.c
++  NpTransition.h
++  NpGate.h
+   Variable.h
+   VariableNonVolatile.c
+   VariableNonVolatile.h
+diff --git a/MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.c b/MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.c
+index 98bb905773..7ab6ebe26c 100644
+--- a/MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.c
++++ b/MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.c
+@@ -36,6 +36,24 @@ EFI_WATCHDOG_TIMER_NOTIFY  mWatchdogTimerNotifyFunction = NULL;
+ // The one-shot timer event that is armed when the watchdog timer is enabled
+ //
+ EFI_EVENT  mWatchdogTimerEvent;
++EFI_EVENT  mWatchdogExitBootServicesEvent = NULL;
++BOOLEAN    mWatchdogBootServicesExited    = FALSE;
++
++VOID
++EFIAPI
++WatchdogTimerOnExitBootServices (
++  IN EFI_EVENT  Event,
++  IN VOID       *Context
++  )
++{
++  (VOID)Event;
++  (VOID)Context;
++  mWatchdogBootServicesExited = TRUE;
++  mWatchdogTimerPeriod        = 0;
++  if (mWatchdogTimerEvent != NULL) {
++    (VOID)gBS->SetTimer (mWatchdogTimerEvent, TimerCancel, 0);
++  }
++}
+ 
+ /**
+   Notification function that is called if the watchdog timer is fired.
+@@ -59,6 +77,10 @@ WatchdogTimerDriverExpires (
+   IN VOID       *Context
+   )
+ {
++  if (mWatchdogBootServicesExited) {
++    return;
++  }
++
+   REPORT_STATUS_CODE (EFI_ERROR_CODE | EFI_ERROR_MINOR, (EFI_COMPUTING_UNIT_HOST_PROCESSOR | EFI_CU_HP_EC_TIMER_EXPIRED));
+ 
+   //
+@@ -152,6 +174,11 @@ WatchdogTimerDriverSetTimerPeriod (
+   IN UINT64                            TimerPeriod
+   )
+ {
++  if (mWatchdogBootServicesExited) {
++    mWatchdogTimerPeriod = 0;
++    return EFI_SUCCESS;
++  }
++
+   mWatchdogTimerPeriod = TimerPeriod;
+ 
+   return gBS->SetTimer (
+@@ -229,6 +256,18 @@ WatchdogTimerDriverInitialize (
+                   );
+   ASSERT_EFI_ERROR (Status);
+ 
++  //
++  // Native ExitBootServices watchdog disarm (zero touches to Gunyah-owned HW WDT 0x16410000)
++  //
++  Status = gBS->CreateEvent (
++                  EVT_SIGNAL_EXIT_BOOT_SERVICES,
++                  TPL_NOTIFY,
++                  WatchdogTimerOnExitBootServices,
++                  NULL,
++                  &mWatchdogExitBootServicesEvent
++                  );
++  ASSERT_EFI_ERROR (Status);
++
+   //
+   // Install the Watchdog Timer Arch Protocol onto a new handle
+   //
+diff --git a/SecurityPkg/Library/AuthVariableLib/AuthService.c b/SecurityPkg/Library/AuthVariableLib/AuthService.c
+index c60bb81939..3a333a1ca6 100644
+--- a/SecurityPkg/Library/AuthVariableLib/AuthService.c
++++ b/SecurityPkg/Library/AuthVariableLib/AuthService.c
+@@ -29,6 +29,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ 
+ #include <Protocol/VariablePolicy.h>
+ #include <Library/VariablePolicyLib.h>
++#include <Library/UefiRuntimeLib.h>
+ 
+ #define SHA_DIGEST_SIZE_MAX  SHA512_DIGEST_SIZE
+ 
+@@ -2632,6 +2633,10 @@ VerifyTimeBasedPayloadAndUpdate (
+   AUTH_VARIABLE_INFO             OrgVariableInfo;
+   BOOLEAN                        IsDel;
+ 
++  if (EfiAtRuntime ()) {
++    return EFI_WRITE_PROTECTED;
++  }
++
+   ZeroMem (&OrgVariableInfo, sizeof (OrgVariableInfo));
+   FindStatus = mAuthVarLibContextIn->FindVariable (
+                                        VariableName,
+diff --git a/SecurityPkg/Library/AuthVariableLib/AuthVariableLib.inf b/SecurityPkg/Library/AuthVariableLib/AuthVariableLib.inf
+index 1c8421cfa5..0ee7f6a31d 100644
+--- a/SecurityPkg/Library/AuthVariableLib/AuthVariableLib.inf
++++ b/SecurityPkg/Library/AuthVariableLib/AuthVariableLib.inf
+@@ -45,6 +45,7 @@
+   VariablePolicyLib
+   CryptoIndicatorRegistrationLib  # MU_CHANGE
+   EcitEncodingLib  # MU_CHANGE
++  UefiRuntimeLib
+ 
+ # MU_CHANGE [BEGIN] - TCBZ2506
+ [FeaturePcd]

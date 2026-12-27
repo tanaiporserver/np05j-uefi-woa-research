@@ -1,0 +1,60 @@
+/** @file
+  FADT.aslc — Qualcomm SM8750 (Pakala / Sun) Fixed ACPI Description Table (FACP)
+  Hardware-Reduced ARM64 Tablet (PM Profile = 8), SMC PSCI Compliant, QCOM Hypervisor ID.
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+#include "AcpiBuildConfig.h"
+
+#ifndef NP05J_FADT_RESET_REG_SUP
+#define NP05J_FADT_RESET_REG_SUP  0
+#endif
+
+#if NP05J_FADT_RESET_REG_SUP
+#define PAKALA_FADT_RESET_FLAG    EFI_ACPI_6_6_RESET_REG_SUP
+#else
+#define PAKALA_FADT_RESET_FLAG    0
+#endif
+
+#if NP05J_ACPI_S0IX
+#define PAKALA_FADT_FLAGS  (PAKALA_FADT_RESET_FLAG | EFI_ACPI_6_6_HW_REDUCED_ACPI | EFI_ACPI_6_6_LOW_POWER_S0_IDLE_CAPABLE)
+#else
+#define PAKALA_FADT_FLAGS  (PAKALA_FADT_RESET_FLAG | EFI_ACPI_6_6_HW_REDUCED_ACPI)
+#endif
+
+EFI_ACPI_6_6_FIXED_ACPI_DESCRIPTION_TABLE FadtTable = {
+  .Header = {
+    .Signature              = EFI_ACPI_6_6_FIXED_ACPI_DESCRIPTION_TABLE_SIGNATURE,
+    .Length                 = sizeof (EFI_ACPI_6_6_FIXED_ACPI_DESCRIPTION_TABLE),
+    .Revision               = EFI_ACPI_6_6_FIXED_ACPI_DESCRIPTION_TABLE_REVISION,
+    .OemId                  = {'Q', 'C', 'O', 'M', ' ', ' '},
+    .OemTableId             = FixedPcdGet64 (PcdAcpiDefaultOemTableId),
+    .OemRevision            = FixedPcdGet32 (PcdAcpiDefaultOemRevision),
+    .CreatorId              = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+    .CreatorRevision        = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+  },
+
+  .PreferredPmProfile       = EFI_ACPI_6_6_PM_PROFILE_TABLET,
+  .Flags                    = PAKALA_FADT_FLAGS,
+#if NP05J_FADT_RESET_REG_SUP
+  .ResetReg                 = {
+    .AddressSpaceId         = EFI_ACPI_6_6_SYSTEM_MEMORY,
+    .RegisterBitWidth       = 32,
+    .RegisterBitOffset      = 0,
+    .AccessSize             = EFI_ACPI_6_6_DWORD,
+    .Address                = 0x0C264000ULL
+  },
+#else
+  /* Glymur SC8480XP FACP parity: disable ACPI ResetReg so Windows HAL never writes
+   * MPM_PS_HOLD (0x0C264000) ahead of PSCI_SYSTEM_RESET (0x84000009); post-PSCI
+   * MPM_PS_HOLD fallback remains inside ResetSystem.c & qcpep8750.c for Cold/Warm only. */
+  .ResetReg                 = { 0 },
+#endif
+  .ResetValue               = 0x00,
+  .ArmBootArch              = EFI_ACPI_6_6_ARM_PSCI_COMPLIANT,
+  .MinorVersion             = EFI_ACPI_6_6_FIXED_ACPI_DESCRIPTION_TABLE_MINOR_REVISION,
+  .HypervisorVendorIdentity = 0x4D4F4351ULL
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&FadtTable;

@@ -1,0 +1,50 @@
+;
+; np05j_wcn7861_bt_overlay.inf — Extension INF supplying NP05J authentic WCN7861
+; Bluetooth firmware (brhbtfw20.tlv / brhbtfw10.tlv) to qcbluetooth8480 (QCOM0F6B).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+ExtensionId = {87500501-4E50-3035-4A42-544E564D0001}
+Provider    = %ManufacturerName%
+CatalogFile = np05j_wcn7861_bt_overlay.cat
+DriverVer   = 12/05/2026,1.0.0.1
+PnpLockdown = 1
+
+[DestinationDirs]
+Firmware_Dir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+brhbtfw20.tlv = 1,,
+brhbtfw10.tlv = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = NP05J_BT_Ext, ACPI\VEN_QCOM&DEV_0F6B&SUBSYS_CRD08480
+%DeviceDesc% = NP05J_BT_Ext, ACPI\QCOM0F6B
+
+[NP05J_BT_Ext.NT]
+CopyFiles = Firmware_Dir
+
+[Firmware_Dir]
+brhbtfw20.tlv
+brhbtfw10.tlv
+
+[NP05J_BT_Ext.NT.HW]
+AddReg = NP05J_BT_Reg
+
+[NP05J_BT_Reg]
+HKR,,"FirmwareFileName",0x00000000,"brhbtfw20.tlv"
+HKR,,"UartBaudRate",0x00010001,3200000
+
+[Strings]
+ManufacturerName = "NP05J-WoA Project"
+DiskName         = "NP05J WCN7861 Bluetooth NVM Disk"
+DeviceDesc       = "NP05J WCN7861 Bluetooth Firmware Extension (SM8750)"

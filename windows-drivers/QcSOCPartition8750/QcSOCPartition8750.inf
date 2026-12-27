@@ -1,0 +1,68 @@
+;
+; QcSOCPartition8750.inf — Native Read-Only Virtual QcSOCPartition Driver
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P "Sun"/"Pakala", EL1 Gunyah)
+;         ACPI\VEN_QCOM&DEV_0FFD&SUBSYS_NUBI8750 / ACPI\QCOM0FFD
+;
+; Outranks stock QcSOCPartition8480 (685.x) with DriverVer 700.1.0.0.
+; NEVER opens \Device\Harddisk* — 100% compatible with SanPolicy = 3 UFS EDL protection.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = QcSOCPartition8750.cat
+DriverVer   = 12/22/2026,700.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+QcSOCPartition8750.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcSOCPartition8750_Device, ACPI\VEN_QCOM&DEV_0FFD&SUBSYS_NUBI8750
+%DeviceDesc% = QcSOCPartition8750_Device, ACPI\QCOM0FFD
+
+[QcSOCPartition8750_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+QcSOCPartition8750.sys
+
+[QcSOCPartition8750_Device.NT.HW]
+AddReg = QcSOCPartition8750_HW_AddReg
+
+[QcSOCPartition8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;UD)"
+
+[QcSOCPartition8750_Device.NT.Services]
+AddService = QcSOCPartition8750,%SPSVCINST_ASSOCSERVICE%,QcSOCPartition8750_Service_Inst
+
+[QcSOCPartition8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\QcSOCPartition8750.sys
+
+[QcSOCPartition8750_Device.NT.Wdf]
+KmdfService = QcSOCPartition8750, QcSOCPartition8750_wdfsect
+
+[QcSOCPartition8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Read-Only Virtual SOC Partition Driver Disk"
+DeviceDesc             = "NP05J Read-Only Virtual SOC Partition / DPP Interface"
+ServiceDesc            = "NP05J Read-Only Virtual SOC Partition Service"

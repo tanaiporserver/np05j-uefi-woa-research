@@ -1,0 +1,62 @@
+;
+; Np05jDisplayCtrl.inf — nubia REDMAGIC Astra (NP05J) Path B Direct DPU + Dual-DSI Display Helper
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jDisplayCtrl.cat
+DriverVer   = 12/21/2026,1.6.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jDisplayCtrl.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jDisplayCtrl_Device, ACPI\NUBI0505
+
+[Np05jDisplayCtrl_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+Np05jDisplayCtrl.sys
+
+[Np05jDisplayCtrl_Device.NT.HW]
+AddReg = Np05jDisplayCtrl_HW_AddReg
+
+[Np05jDisplayCtrl_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;LS)"
+
+[Np05jDisplayCtrl_Device.NT.Services]
+AddService = Np05jDisplayCtrl,%SPSVCINST_ASSOCSERVICE%,Np05jDisplayCtrl_Service_Inst
+
+[Np05jDisplayCtrl_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jDisplayCtrl.sys
+
+[Np05jDisplayCtrl_Device.NT.Wdf]
+KmdfService = Np05jDisplayCtrl, Np05jDisplayCtrl_wdfsect
+
+[Np05jDisplayCtrl_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J Direct Display Control Driver Disk"
+DeviceDesc             = "NP05J SM8750 HX8874 OLED Direct Display & Brightness Controller"
+ServiceDesc            = "NP05J Direct Display Control Service"

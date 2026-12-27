@@ -1,0 +1,58 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ManufacturerName%
+CatalogFile = Np05jButtonsHall.cat
+DriverVer   = 12/22/2026,2.21.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jButtonsHall.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = Np05jButtonsHall_Install, ACPI\NUBI0504
+
+[Np05jButtonsHall_Install.NT]
+CopyFiles = Np05jButtonsHall_CopyFiles
+
+[Np05jButtonsHall_CopyFiles]
+Np05jButtonsHall.sys
+
+[Np05jButtonsHall_Install.NT.HW]
+AddReg = Np05jButtonsHall_HW_AddReg
+
+[Np05jButtonsHall_HW_AddReg]
+HKR,,"LowerFilters",0x00010008,"vhf"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[Np05jButtonsHall_Install.NT.Services]
+AddService = Np05jButtonsHall, 0x00000002, Np05jButtonsHall_Service_Inst
+
+[Np05jButtonsHall_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\Np05jButtonsHall.sys
+
+[Np05jButtonsHall_Install.NT.Wdf]
+KmdfService = Np05jButtonsHall, Np05jButtonsHall_wdfsect
+
+[Np05jButtonsHall_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ManufacturerName = "NP05J WoA Project (SM8750)"
+DiskName         = "NP05J REDMAGIC Astra Buttons & Hall Sensors Driver Disk"
+DeviceDesc       = "NP05J REDMAGIC Astra Game Space Switch, Hall Cover & Hardware Keys"
+ServiceDesc      = "NP05J REDMAGIC Astra Buttons & Hall Service"

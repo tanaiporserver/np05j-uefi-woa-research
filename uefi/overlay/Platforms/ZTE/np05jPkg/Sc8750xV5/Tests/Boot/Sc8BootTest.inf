@@ -1,0 +1,50 @@
+## @file
+#  AArch64 QEMU fixture. Never included in SC8.Fv.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION  = 0x0001001B
+  BASE_NAME    = Sc8BootTest
+  FILE_GUID    = FAD29DD3-8731-41F8-97F9-5DE0778825C8
+  MODULE_TYPE  = UEFI_APPLICATION
+  ENTRY_POINT  = UefiMain
+
+[Sources]
+  Test.c
+  Fixtures.c
+  Test.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/Sc8750xV5/Np05jSc8.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  BaseLib
+  PrintLib
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiAcpiSdtProtocolGuid
+  gEfiAcpiTableProtocolGuid
+  gEfiWinAcpiUpdateProtocolGuid
+  gNpScCmdDbProtocolGuid
+  gNpScPilProxyProtocolGuid
+  gNpScPilProtocolGuid
+  gNpScGpiProtocolGuid
+  gNpScI2cProtocolGuid
+  gNpScSpiProtocolGuid
+  gNpScWinAcpiUpdateProtocolGuid
+  gNpScAcpiPlatformProtocolGuid
+
+[Guids]
+  gEfiAcpiTableGuid
+  gEfiDxeServicesTableGuid
+  gFdtTableGuid
+  gEfiEventReadyToBootGuid
+  gEfiEndOfDxeEventGroupGuid

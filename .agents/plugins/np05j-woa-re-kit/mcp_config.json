@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "re": {
+      "command": "python3",
+      "args": [
+        "mcp_server/np05j_re_mcp.py"
+      ]
+    }
+  }
+}

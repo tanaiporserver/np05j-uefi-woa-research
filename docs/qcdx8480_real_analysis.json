@@ -1,0 +1,299 @@
+{
+  "file": "/home/antigravity/np05j-woa/extracted/hp_sc8480/unpacked/sp171771/src/Driver/qcdx8480/qcdxkm8480.sys",
+  "size_bytes": 6128200,
+  "sha256": "23745b265e4268b23d04b9a02b15b66693ee79e7dbff9cf2535d3b8c6ad23a4f",
+  "machine": "0xaa64 (ARM64)",
+  "image_base": "0x140000000",
+  "checksum_header": "0x005dbf58",
+  "checksum_valid": true,
+  "authenticode_signed": true,
+  "sections": [
+    {
+      "name": "DxKmdAto",
+      "va": "0x1000",
+      "vsize": "0xcc",
+      "raw_off": "0x400",
+      "raw_size": "0x200",
+      "chars": "0x68000020"
+    },
+    {
+      "name": ".text",
+      "va": "0x2000",
+      "vsize": "0x21dd78",
+      "raw_off": "0x600",
+      "raw_size": "0x21de00",
+      "chars": "0x68000020"
+    },
+    {
+      "name": "fothk",
+      "va": "0x220000",
+      "vsize": "0x1000",
+      "raw_off": "0x21e400",
+      "raw_size": "0x1000",
+      "chars": "0x68000020"
+    },
+    {
+      "name": ".rdata",
+      "va": "0x221000",
+      "vsize": "0x14d5f8",
+      "raw_off": "0x21f400",
+      "raw_size": "0x14d600",
+      "chars": "0x48000040"
+    },
+    {
+      "name": ".data",
+      "va": "0x36f000",
+      "vsize": "0x1b1240",
+      "raw_off": "0x36ca00",
+      "raw_size": "0x83200",
+      "chars": "0xc8000040"
+    },
+    {
+      "name": ".pdata",
+      "va": "0x521000",
+      "vsize": "0xacf8",
+      "raw_off": "0x3efc00",
+      "raw_size": "0xae00",
+      "chars": "0x48000040"
+    },
+    {
+      "name": ".CRT",
+      "va": "0x52c000",
+      "vsize": "0x8",
+      "raw_off": "0x3faa00",
+      "raw_size": "0x200",
+      "chars": "0x48000040"
+    },
+    {
+      "name": "PAGE",
+      "va": "0x52d000",
+      "vsize": "0x1d1d50",
+      "raw_off": "0x3fac00",
+      "raw_size": "0x1d1e00",
+      "chars": "0x60000020"
+    },
+    {
+      "name": "PAGEDATA",
+      "va": "0x6ff000",
+      "vsize": "0x1414",
+      "raw_off": "0x5cca00",
+      "raw_size": "0x1600",
+      "chars": "0x40000040"
+    },
+    {
+      "name": "INIT",
+      "va": "0x701000",
+      "vsize": "0x1926",
+      "raw_off": "0x5ce000",
+      "raw_size": "0x1a00",
+      "chars": "0x62000020"
+    },
+    {
+      "name": ".rsrc",
+      "va": "0x703000",
+      "vsize": "0x548",
+      "raw_off": "0x5cfa00",
+      "raw_size": "0x600",
+      "chars": "0x48000040"
+    },
+    {
+      "name": ".reloc",
+      "va": "0x704000",
+      "vsize": "0x317c",
+      "raw_off": "0x5d0000",
+      "raw_size": "0x3200",
+      "chars": "0x42000040"
+    }
+  ],
+  "key_imports": {
+    "ntoskrnl.exe": [
+      "PoFxRegisterCrashdumpDevice",
+      "PoFxRegisterComponentPerfStates",
+      "PoFxIssueComponentPerfStateChange",
+      "ZwOpenKey",
+      "MmMapIoSpaceEx",
+      "PoFxPowerOnCrashdumpDevice",
+      "ExAllocatePool2",
+      "ExAllocatePoolWithTag",
+      "ExAllocatePoolWithQuotaTag",
+      "ExAllocateTimer"
+    ]
+  },
+  "string_hits": {
+    "qcdxkm": [
+      {
+        "encoding": "ascii",
+        "file_off": "0x36125a",
+        "text": "qcdxkm8480.pdb"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x5a4cc0",
+        "text": "qcdxkmd_blackscreen"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5438",
+        "text": "qcdxkmsuc850.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5460",
+        "text": "qcdxkmsuc8180.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5488",
+        "text": "qcdxkmsuc7180.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a54b0",
+        "text": "qcdxkmsuc8280.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a54d8",
+        "text": "qcdxkmsuc7280.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5500",
+        "text": "qcdxkmsuc8380.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5528",
+        "text": "qcdxkmsucpurwa.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a5550",
+        "text": "qcdxkmsuc8480.mbn"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5cfcb0",
+        "text": "qcdxkm8480.sys"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5cfdf4",
+        "text": "qcdxkm8480.sys"
+      }
+    ],
+    "SystemMemoryCommitLimit": [
+      {
+        "encoding": "utf16le",
+        "file_off": "0x2253b0",
+        "text": "SystemMemoryCommitLimit"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x2253ee",
+        "text": "SystemMemoryCommitLimit"
+      }
+    ],
+    "Adreno": [
+      {
+        "encoding": "ascii",
+        "file_off": "0x35d658",
+        "text": "Adreno6X"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x35d668",
+        "text": "Adreno7X"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x35d678",
+        "text": "Adreno8X"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a4a80",
+        "text": "Adreno(TM) Graphics"
+      },
+      {
+        "encoding": "utf16le",
+        "file_off": "0x5a4ae8",
+        "text": "Adreno %i"
+      }
+    ],
+    "MDSS": [
+      {
+        "encoding": "ascii",
+        "file_off": "0x21b020",
+        "text": "MDSS_RSCC_REGS"
+      }
+    ],
+    "MDP": [
+      {
+        "encoding": "ascii",
+        "file_off": "0x218dbf",
+        "text": "MDPBLT"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x21afb0",
+        "text": "MDP_REGS"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x35be21",
+        "text": "MDP"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x35bfac",
+        "text": "MDPBLT"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x5a46b7",
+        "text": "MDPBLT"
+      },
+      {
+        "encoding": "ascii",
+        "file_off": "0x5c962b",
+        "text": "MDP"
+      }
+    ]
+  },
+  "chip_id_table_hits": [
+    {
+      "label": "Adreno830_v1 (0x44050000)",
+      "value": "0x44050000",
+      "file_offsets": [
+        "0x25ccc8",
+        "0x25cd54",
+        "0x25fe00",
+        "0x2698d8",
+        "0x269964",
+        "0x26c9d4",
+        "0x2873dc",
+        "0x287478",
+        "0x28ca7c",
+        "0x28cab4"
+      ]
+    },
+    {
+      "label": "Adreno880_X2 (0x44010000)",
+      "value": "0x44010000",
+      "file_offsets": [
+        "0x2b9e85",
+        "0x2b9ec5",
+        "0x2b9f15",
+        "0x30a215",
+        "0x30a24d",
+        "0x30a285",
+        "0x30f6de",
+        "0x379a25",
+        "0x379be9",
+        "0x38f345"
+      ]
+    }
+  ],
+  "arm64_chip_id_movk_hits": []
+}

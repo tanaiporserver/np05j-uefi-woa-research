@@ -1,0 +1,68 @@
+;
+; qcadc8750.inf — Native SM8750P PMK8550 ADC5-Gen3 SDAM Driver
+; Target: nubia REDMAGIC Astra (NP05J, Qualcomm SM8750P EL1, Windows 11 ARM64)
+;         ACPI\VEN_QCOM&DEV_0F11&SUBSYS_NUBI8750 / ACPI\QCOM0F11
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = qcadc8750.cat
+DriverVer   = 12/22/2026,700.1.0.2
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+qcadc8750.sys = 1,,
+ADC1.bin      = 1
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc% = QcAdc8750_Device, ACPI\VEN_QCOM&DEV_0F11&SUBSYS_NUBI8750
+%DeviceDesc% = QcAdc8750_Device, ACPI\QCOM0F11
+
+[QcAdc8750_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+qcadc8750.sys
+ADC1.bin
+
+[QcAdc8750_Device.NT.HW]
+AddReg = QcAdc8750_HW_AddReg
+
+[QcAdc8750_HW_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+HKR,Parameters,"BinaryPath",0x00000000,"%13%\ADC1.bin"
+
+[QcAdc8750_Device.NT.Services]
+AddService = qcadc8750,%SPSVCINST_ASSOCSERVICE%,QcAdc8750_Service_Inst
+
+[QcAdc8750_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcadc8750.sys
+
+[QcAdc8750_Device.NT.Wdf]
+KmdfService = qcadc8750, QcAdc8750_wdfsect
+
+[QcAdc8750_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "NP05J-WoA Project"
+DiskName               = "NP05J SM8750P Native ADC5-Gen3 Driver Disk"
+DeviceDesc             = "NP05J SM8750P EL1 Native PMK8550 ADC5-Gen3 SDAM (qcadc8750)"
+ServiceDesc            = "NP05J SM8750P Native PMK8550 ADC5-Gen3 Service"

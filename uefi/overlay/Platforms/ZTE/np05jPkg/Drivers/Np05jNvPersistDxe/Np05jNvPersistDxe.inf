@@ -1,0 +1,49 @@
+##
+#  Np05jNvPersistDxe — Zero-Repartition A/B CRC32 Persistent NV Store
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jNvPersistDxe
+  FILE_GUID                      = 4E503035-4A4E-5650-4552-534953548750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jNvPersistEntry
+
+[Sources]
+  Np05jNvPersistCore.h
+  Np05jNvPersistCore.c
+  Np05jNvPersistDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DebugLib
+
+[Protocols]
+  gNp05jNvPersistProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiPartitionInfoProtocolGuid
+  gEfiResetNotificationProtocolGuid
+
+[Guids]
+  gEfiGlobalVariableGuid
+  gNp05jNvStoreGuid
+  gEfiFileInfoGuid
+  gEfiEventReadyToBootGuid
+  gEfiEventBeforeExitBootServicesGuid
+  gEfiEventExitBootServicesGuid
+
+[Depex]
+  gEfiVariableWriteArchProtocolGuid AND gEfiVariableArchProtocolGuid

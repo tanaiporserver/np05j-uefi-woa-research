@@ -1,0 +1,14 @@
+{
+  "name": "np05j-woa-re-kit",
+  "displayName": "NP05J WoA Reverse Engineering Kit",
+  "version": "1.0.0",
+  "description": "Cross-platform (macOS + Linux) 3-Tier Reverse Engineering toolkit for Nubia RedMagic Pad 3 Pro / Astra (NP05J, Qualcomm SM8750P) Windows on ARM64: 7 modular RE skills, schema-compliant guardrail hooks, and an 8-tool zero-dependency ARM64/PE/MBN/Sahara stdio MCP server.",
+  "author": {
+    "name": "NP05J WoA Engineering"
+  },
+  "suggestedPrompts": [
+    "Triage the latest NP05J Sahara ramdump and map the crashing GIC INTID to DTB/DSDT",
+    "Scan qcdxkm8480.sys for DSIDynamicRefreshRates XREFs and preflight-audit a patch RVA",
+    "Compare stock ZTE kernel .ko and DTBO nodes against DSDT.asl for SM8750 WoA parity"
+  ]
+}

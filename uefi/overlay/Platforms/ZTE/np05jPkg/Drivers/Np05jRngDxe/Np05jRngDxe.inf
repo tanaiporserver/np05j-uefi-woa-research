@@ -1,0 +1,45 @@
+##
+#  Np05jRngDxe — Native ARM DEN0098 Firmware TRNG UEFI Protocol Driver
+#  for nubia REDMAGIC Astra (NP05J / Qualcomm SM8750P EL1 under Gunyah).
+#
+#  Installs gEfiRngProtocolGuid backed by Gunyah EL2 ARM TRNG SMC 0xC4000053
+#  (192 bits/call via Np05jSmcLib), supporting gEfiRngAlgorithmRaw and
+#  gEfiRngAlgorithmSp80090Ctr256Guid. Fails closed cleanly if ARM TRNG
+#  (TRNG_VERSION / TRNG_FEATURES(0xC4000053)) is absent.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jRngDxe
+  FILE_GUID                      = 4E503035-4A52-4E47-4458-450000008750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jRngDxeEntry
+
+[Sources]
+  Np05jRngDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseMemoryLib
+  DebugLib
+  Np05jSmcLib
+
+[Guids]
+  gEfiRngAlgorithmRaw
+  gEfiRngAlgorithmSp80090Ctr256Guid
+  gEfiEventBeforeExitBootServicesGuid
+
+[Protocols]
+  gEfiRngProtocolGuid            ## PRODUCES
+
+[Depex]
+  TRUE

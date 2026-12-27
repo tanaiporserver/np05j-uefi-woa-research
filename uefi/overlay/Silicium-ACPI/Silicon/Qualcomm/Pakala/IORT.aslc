@@ -1,0 +1,266 @@
+/** @file
+  IORT.aslc — Qualcomm SM8750 (Pakala / Sun, nubia REDMAGIC Astra NP05J)
+  IO Remapping Table (IORT)
+
+  STRICT EL1 SAFETY + NATIVE HAL SMMU-500 GPU SUPPORT:
+    - Node 0: kgsl_smmu @ 0x03DA0000 (Span 0x40000, ARM MMU-500, NSgIrpt=0x2C2,
+      25 SM8750 context bank interrupts 0x2C6..0x2DC level-triggered) — owned natively
+      by Windows hal.dll (ntoskrnl!IoGetIommuInterface) and consumed by genuine WHQL
+      qciommu8480.sys + Adreno 830 GPU_WORK KMD (v32.0.181.35).
+    - Node 1: Named Component \_SB.GPU0 (AddressSizeLimit=0x31 = 49-bit, _CCA=1 / CacheCoherent=1)
+      with exact 5 SM8750 HLOS ARID->SID mappings (excluding non-HLOS CP_P 0x030A0000 -> SID 2):
+        0x03030000 -> SID 0, 0x03030020 -> SID 7, 0x03030040 -> SID 4,
+        0x03030060 -> SID 5, 0x03030080 -> SID 1.
+    - Node 2/3: PCI0 Root Complex (Seg 0, CacheCoherent=1, MemorySizeLimit=0x24).
+      GICv3 ITS node is strictly gated behind NP05J_ENABLE_GIC_ITS (0 by default so
+      MADT/IORT stay 100% consistent with no EL1 Gunyah winload ITS hang).
+    - apps_smmu (0x15000000) is NEVER exposed in IORT on EL1 Gunyah (Display uses
+      PlatformSec ArmSmmuDetach identity-map bypass).
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+#include <IndustryStandard/IoRemappingTable.h>
+#include "AcpiBuildConfig.h"
+
+#ifndef NP05J_ACPI_STAGE
+#define NP05J_ACPI_STAGE  5
+#endif
+
+#ifndef NP05J_ENABLE_GIC_ITS
+#define NP05J_ENABLE_GIC_ITS  0
+#endif
+
+/* ARM IORT Rev E (DEN0049E): Table Revision 0x03 supports PCI RC Rev 1 (36B) & unique node Identifiers.
+ * (Mu_Basecore MdePkg IoRemappingTable.h defines _00/_04/_05/_06 and omits _03.) */
+#ifndef EFI_ACPI_IO_REMAPPING_TABLE_REVISION_03
+#define EFI_ACPI_IO_REMAPPING_TABLE_REVISION_03  0x03
+#endif
+
+#pragma pack(1)
+/* Revision 1 PCI Root Complex node (36 bytes = 0x24: adds MemoryAddressSize, PASID, Reserved1) */
+typedef struct {
+  EFI_ACPI_6_0_IO_REMAPPING_NODE  Node;
+  UINT32                          CacheCoherent;
+  UINT8                           AllocationHints;
+  UINT16                          Reserved;
+  UINT8                           MemoryAccessFlags;
+  UINT32                          AtsAttribute;
+  UINT32                          PciSegmentNumber;
+  UINT8                           MemoryAddressSize;
+  UINT16                          PasidCapabilities;
+  UINT8                           Reserved1;
+} PAKALA_IORT_RC_NODE_REV1;
+
+typedef struct {
+  EFI_ACPI_6_0_IO_REMAPPING_SMMU_NODE  Smmu;
+  EFI_ACPI_6_0_IO_REMAPPING_SMMU_INT   ContextInterrupts[25];
+} PAKALA_IORT_KGSL_SMMU_NODE;
+
+typedef struct {
+  EFI_ACPI_6_0_IO_REMAPPING_NAMED_COMP_NODE  Named;
+  CHAR8                                      ObjectName[11]; /* "\\_SB.GPU0\0" + 1B align pad -> IdRef=0x28 */
+  EFI_ACPI_6_0_IO_REMAPPING_ID_TABLE         IdMappings[5];
+} PAKALA_IORT_GPU0_NODE;
+
+typedef struct {
+  EFI_ACPI_6_0_IO_REMAPPING_ITS_NODE  Its;
+  UINT32                              ItsId;
+} PAKALA_IORT_ITS_NODE;
+
+typedef struct {
+  PAKALA_IORT_RC_NODE_REV1            Rc;
+  EFI_ACPI_6_0_IO_REMAPPING_ID_TABLE  IdMappings[2];
+} PAKALA_IORT_PCIE0_RC_ITS_NODE;
+
+typedef struct {
+  EFI_ACPI_6_0_IO_REMAPPING_TABLE  Iort;
+#if NP05J_ACPI_STAGE >= 5
+  PAKALA_IORT_KGSL_SMMU_NODE       KgslSmmu;
+  PAKALA_IORT_GPU0_NODE            Gpu0Node;
+#endif
+#if NP05J_ACPI_STAGE >= 3
+#if NP05J_ENABLE_GIC_ITS
+  PAKALA_IORT_ITS_NODE             ItsNode;
+  PAKALA_IORT_PCIE0_RC_ITS_NODE    Pci0Rc;
+#else
+  PAKALA_IORT_RC_NODE_REV1         Pci0Rc;
+#endif
+#endif
+} PAKALA_IORT_TABLE;
+#pragma pack()
+
+#define KGSL_CTX_IRQ(Gsiv)  { (Gsiv), EFI_ACPI_IORT_SMMUv1v2_INT_FLAG_LEVEL }
+
+PAKALA_IORT_TABLE IortTable = {
+  .Iort = {
+    .Header = {
+      .Signature       = EFI_ACPI_6_6_IO_REMAPPING_TABLE_SIGNATURE,
+      .Length          = sizeof (PAKALA_IORT_TABLE),
+      .Revision        = EFI_ACPI_IO_REMAPPING_TABLE_REVISION_03,
+      .OemId           = {'N', 'U', 'B', 'I', 'A', ' '},
+      .OemTableId      = 0x5550474A3530504EULL, /* "NP05JGPU" */
+      .OemRevision     = 0x00008755U,
+      .CreatorId       = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+      .CreatorRevision = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+    },
+#if NP05J_ACPI_STAGE >= 5
+#if NP05J_ENABLE_GIC_ITS
+    .NumNodes   = 4,
+#else
+    .NumNodes   = 3,
+#endif
+    .NodeOffset = OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu),
+#elif NP05J_ACPI_STAGE >= 3
+#if NP05J_ENABLE_GIC_ITS
+    .NumNodes   = 2,
+    .NodeOffset = OFFSET_OF (PAKALA_IORT_TABLE, ItsNode),
+#else
+    .NumNodes   = 1,
+    .NodeOffset = OFFSET_OF (PAKALA_IORT_TABLE, Pci0Rc),
+#endif
+#else
+    .NumNodes   = 0,
+    .NodeOffset = 0,
+#endif
+    .Reserved   = 0
+  },
+
+#if NP05J_ACPI_STAGE >= 5
+  /* Node 0 @ 0x030 (0x114 B): SM8750 kgsl_smmu (ARM MMU-500 @ 0x03DA0000) */
+  .KgslSmmu = {
+    .Smmu = {
+      .Node = {
+        .Type          = EFI_ACPI_IORT_TYPE_SMMUv1v2,
+        .Length        = sizeof (PAKALA_IORT_KGSL_SMMU_NODE),
+        .Revision      = 0x00,
+        .Identifier    = 0,
+        .NumIdMappings = 0,
+        .IdReference   = 0
+      },
+      .Base                     = 0x0000000003DA0000ULL,
+      .Span                     = 0x0000000000040000ULL, /* 256 KiB: 128 KiB Global + 128 KiB CB0..CB24 @ +0x20000 (NFDT_LIVE reg=<0x3da0000 0x40000>; 0x20000 clips CBs -> black screen) */
+      .Model                    = EFI_ACPI_IORT_SMMUv1v2_MODEL_MMU500,
+      .Flags                    = 0x00000003U, /* COHACC_OVERRIDE | DVM (SM8750 DTS kgsl_smmu dma-coherent) */
+      .GlobalInterruptArrayRef  = OFFSET_OF (EFI_ACPI_6_0_IO_REMAPPING_SMMU_NODE, SMMU_NSgIrpt),
+      .NumContextInterrupts     = 25,
+      .ContextInterruptArrayRef = OFFSET_OF (PAKALA_IORT_KGSL_SMMU_NODE, ContextInterrupts),
+      .NumPmuInterrupts         = 0,
+      .PmuInterruptArrayRef     = 0,
+      .SMMU_NSgIrpt             = 0x000002C2U,
+      .SMMU_NSgIrptFlags        = EFI_ACPI_IORT_SMMUv1v2_INT_FLAG_LEVEL,
+      .SMMU_NSgCfgIrpt          = 0x000002C2U,
+      .SMMU_NSgCfgIrptFlags     = EFI_ACPI_IORT_SMMUv1v2_INT_FLAG_LEVEL
+    },
+    .ContextInterrupts = {
+      KGSL_CTX_IRQ (0x02C6U), KGSL_CTX_IRQ (0x02C7U), KGSL_CTX_IRQ (0x02C8U),
+      KGSL_CTX_IRQ (0x02C9U), KGSL_CTX_IRQ (0x02CAU), KGSL_CTX_IRQ (0x02CBU),
+      KGSL_CTX_IRQ (0x02CCU), KGSL_CTX_IRQ (0x02CDU), KGSL_CTX_IRQ (0x02CEU),
+      KGSL_CTX_IRQ (0x02CFU), KGSL_CTX_IRQ (0x02D0U), KGSL_CTX_IRQ (0x01C6U),
+      KGSL_CTX_IRQ (0x01FCU), KGSL_CTX_IRQ (0x025EU), KGSL_CTX_IRQ (0x025FU),
+      KGSL_CTX_IRQ (0x0260U), KGSL_CTX_IRQ (0x0261U), KGSL_CTX_IRQ (0x02B4U),
+      KGSL_CTX_IRQ (0x02B6U), KGSL_CTX_IRQ (0x02B9U), KGSL_CTX_IRQ (0x02BAU),
+      KGSL_CTX_IRQ (0x02BBU), KGSL_CTX_IRQ (0x02BDU), KGSL_CTX_IRQ (0x02BEU),
+      KGSL_CTX_IRQ (0x02DCU)
+    }
+  },
+
+  /* Node 1 @ 0x144 (0x8C B): Named Component \_SB.GPU0 -> kgsl_smmu (5 HLOS SIDs; CP_P SID 2 excluded) */
+  .Gpu0Node = {
+    .Named = {
+      .Node = {
+        .Type          = EFI_ACPI_IORT_TYPE_NAMED_COMP,
+        .Length        = sizeof (PAKALA_IORT_GPU0_NODE),
+        .Revision      = 0x00,
+        .Identifier    = 1,
+        .NumIdMappings = 5,
+        .IdReference   = OFFSET_OF (PAKALA_IORT_GPU0_NODE, IdMappings)
+      },
+      .Flags             = 0,
+      .CacheCoherent     = 1,
+      .AllocationHints   = 0,
+      .Reserved          = 0,
+      .MemoryAccessFlags = 1,
+      .AddressSizeLimit  = 0x31 /* 49-bit IOVA matching SM8750 gpu_qtb qcom,iova-width */
+    },
+    .ObjectName = {'\\', '_', 'S', 'B', '.', 'G', 'P', 'U', '0', '\0', '\0'},
+    .IdMappings = {
+      { 0x03030000U, 0U, 0U, OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu), 0U },
+      { 0x03030020U, 0U, 7U, OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu), 0U },
+      { 0x03030040U, 0U, 4U, OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu), 0U },
+      { 0x03030060U, 0U, 5U, OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu), 0U },
+      { 0x03030080U, 0U, 1U, OFFSET_OF (PAKALA_IORT_TABLE, KgslSmmu), 0U }
+    }
+  },
+#endif
+
+#if NP05J_ACPI_STAGE >= 3
+#if NP05J_ENABLE_GIC_ITS
+  /* GICv3 ITS Group */
+  .ItsNode = {
+    .Its = {
+      .Node = {
+        .Type          = EFI_ACPI_IORT_TYPE_ITS_GROUP,
+        .Length        = sizeof (PAKALA_IORT_ITS_NODE),
+        .Revision      = 0x00,
+        .Identifier    = 2,
+        .NumIdMappings = 0,
+        .IdReference   = 0
+      },
+      .NumItsIdentifiers = 1
+    },
+    .ItsId = 0
+  },
+
+  /* PCI0 Root Complex -> ITS (0x0000->0x1400, 0x0100->0x1401), Revision 1 (36-byte base) */
+  .Pci0Rc = {
+    .Rc = {
+      .Node = {
+        .Type          = EFI_ACPI_IORT_TYPE_ROOT_COMPLEX,
+        .Length        = sizeof (PAKALA_IORT_PCIE0_RC_ITS_NODE),
+        .Revision      = 0x01,
+        .Identifier    = 3,
+        .NumIdMappings = 2,
+        .IdReference   = OFFSET_OF (PAKALA_IORT_PCIE0_RC_ITS_NODE, IdMappings)
+      },
+      .CacheCoherent     = 1,
+      .AllocationHints   = 0,
+      .Reserved          = 0,
+      .MemoryAccessFlags = 1,
+      .AtsAttribute      = EFI_ACPI_IORT_ROOT_COMPLEX_ATS_UNSUPPORTED,
+      .PciSegmentNumber  = 0,
+      .MemoryAddressSize = 0x24,
+      .PasidCapabilities = 0,
+      .Reserved1         = 0
+    },
+    .IdMappings = {
+      { 0x00000000U, 0U, 0x00001400U, OFFSET_OF (PAKALA_IORT_TABLE, ItsNode), 0U },
+      { 0x00000100U, 0U, 0x00001401U, OFFSET_OF (PAKALA_IORT_TABLE, ItsNode), 0U }
+    }
+  }
+#else
+  /* PCI0 Root Complex (Revision 1, 36 bytes, no dangling ITS when MADT has no ITS) */
+  .Pci0Rc = {
+    .Node = {
+      .Type          = EFI_ACPI_IORT_TYPE_ROOT_COMPLEX,
+      .Length        = sizeof (PAKALA_IORT_RC_NODE_REV1),
+      .Revision      = 0x01,
+      .Identifier    = 2,
+      .NumIdMappings = 0,
+      .IdReference   = 0
+    },
+    .CacheCoherent     = 1,
+    .AllocationHints   = 0,
+    .Reserved          = 0,
+    .MemoryAccessFlags = 1,
+    .AtsAttribute      = EFI_ACPI_IORT_ROOT_COMPLEX_ATS_UNSUPPORTED,
+    .PciSegmentNumber  = 0,
+    .MemoryAddressSize = 0x24,
+    .PasidCapabilities = 0,
+    .Reserved1         = 0
+  }
+#endif
+#endif
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&IortTable;

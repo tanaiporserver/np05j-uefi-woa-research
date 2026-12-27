@@ -1,0 +1,33 @@
+/*
+ * Np05jUsbFnFilter.rc — Windows Version Resource (VS_FIXEDFILEINFO 2.2.1.0)
+ * Compiled via llvm-rc and linked into Np05jUsbFnFilter.sys.
+ */
+#include <verrsrc.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    2,2,1,0
+ PRODUCTVERSION 2,2,1,0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0x0L
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DRV
+ FILESUBTYPE    VFT2_DRV_SYSTEM
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "NP05J WoA"
+            VALUE "FileDescription",  "NP05J SM8750 USB 3.2 Gen 2 Host + Function Filter Driver"
+            VALUE "FileVersion",      "2.2.1.0"
+            VALUE "InternalName",     "Np05jUsbFnFilter.sys"
+            VALUE "OriginalFilename", "Np05jUsbFnFilter.sys"
+            VALUE "ProductName",      "NP05J-WoA SM8750 EL1 Drivers"
+            VALUE "ProductVersion",   "2.2.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END

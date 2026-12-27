@@ -1,0 +1,199 @@
+==== scratch/v31/stock.log ====
+PASS unmodified stock vendor_boot.img a297386f29a77887bfca8eef1394ee70588d7aca9a3aab5e6c3f0339b88af591
+PASS stock qcom_stats.ko from ramdisk 1bce5f515ea22c7061670a7d512926ed4df27213351894489048460b5c594d30
+PASS NP05J vendor_boot_5.dts RPMh-v4, XO clock and apps-pc parameters
+PASS rpmh_v4_data .rodata+0xac0, fixed start 0x48, three records
+==== scratch/v31/acpi0.log ====
+  [PASS] DSDT Stage 0 (2604 bytes) — 0 errors, 0 warnings, round-trip verified
+==== scratch/v31/acpi.log ====
+=== Compiling Pakala Native .aslc Fixed ACPI Tables (stage=5, s0ix=True, its=False, msi_frame=True, qtmr=False) ===
+  [PASS] FADT.aslc  -> FACP.aml (276 B) + Decompiled/FACP.dsl synced & verified
+  [PASS] MADT.aslc  -> APIC.aml (748 B) + Decompiled/APIC.dsl synced & verified
+  [PASS] GTDT.aslc  -> GTDT.aml (104 B) + Decompiled/GTDT.dsl synced & verified
+  [PASS] PPTT.aslc  -> PPTT.aml (832 B) + Decompiled/PPTT.dsl synced & verified
+  [PASS] DBG2.aslc  -> DBG2.aml ( 92 B) + Decompiled/DBG2.dsl synced & verified
+  [PASS] MCFG.aslc  -> MCFG.aml ( 60 B) + Decompiled/MCFG.dsl synced & verified
+  [PASS] IORT.aslc  -> IORT.aml (520 B) + Decompiled/IORT.dsl synced & verified
+=== Compiling NP05J Staged DSDT (Stages 1-6) ===
+  [PASS] DSDT Stage 1 (6504 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 2 (7653 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 3 (8442 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 4 (10043 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 5 (18376 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 6 (19448 bytes) — 0 errors, 0 warnings, round-trip verified
+[PASS] All ACPI tables compiled cleanly! Active default DSDT.aml = Stage 5 (s0ix=True, its=False, msi_frame=True, qtmr=False).
+==== scratch/v31/memory.log ====
+[INFO] Parsed 78 memory descriptors from /home/antigravity/np05j-woa/Mu-Silicium/Platforms/ZTE/np05jPkg/Library/MemoryMapLib/MemoryMapLib.c
+[PASS] Zero overlaps & 100% reserved HOB coverage across all 47 NP05J no-map regions!
+==== scratch/v31/final/build.log ====
+DEBUG rc=0
+INFO - Generating FVMAIN FV
+INFO - FVMAIN [99%Full] 7319552 (0x6fb000) total, 7317192 (0x6fa6c8) used, 2360 (0x938) free
+INFO - FVMAIN_COMPACT [44%Full] 3145728 (0x300000) total, 1402376 (0x156608) used, 1743352 (0x1a99f8) free
+PROGRESS - Success
+RELEASE rc=0
+INFO - Generating FVMAIN FV
+INFO - FVMAIN [99%Full] 6275072 (0x5fc000) total, 6273736 (0x5fbac8) used, 1336 (0x538) free
+INFO - FVMAIN_COMPACT [40%Full] 3145728 (0x300000) total, 1265656 (0x134ff8) used, 1880072 (0x1cb008) free
+PROGRESS - Success
+==== scratch/v31/driver.log ====
+[BUILD+SIGN OK] qcpep8750.sys (230,896 B) | CheckSum=0x00039c7a | Entry=0x108d0 | KMDF=1.33 | osslsigncode=PASS (np05j_leaf_chain.pem)
+ARM64 qcpep8750 v6.1.0.0, no SMC/HVC in executable sections
+CAT signature, SYS catalog, INF SHA-1 and SHA-256 members verified
+==== scratch/v31/final/handoff.log ====
+DEBUG 1925120 be400dd64ad4ee57fbc3aade25a1f0d02bcc80ea14d6a022021d1a3e13a44c53 matched BootShim, FD, FVMAIN, 4 DXEs, 7 fixed tables, Stage 5 DSDT
+RELEASE 1798144 7422f1d224d2d25a93e412dc7019064d722eccdfe7a9f5e3f38b7ea369f4dee5 matched BootShim, FD, FVMAIN, 4 DXEs, 7 fixed tables, Stage 5 DSDT
+CDOK 255 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 0 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 15 {'CDSS': 15, 'NSP0': 15, 'SOCS': 15, 'SYST': 15, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+==== scratch/v31/verification.log ====
+PASS DEBUG.img FACP=0x300400 native DisplayDxe sha256=be400dd64ad4ee57fbc3aade25a1f0d02bcc80ea14d6a022021d1a3e13a44c53
+PASS RELEASE.img FACP=0x300400 native DisplayDxe sha256=7422f1d224d2d25a93e412dc7019064d722eccdfe7a9f5e3f38b7ea369f4dee5
+PASS qcpep8750 uses shared OLED worker and current sources, sys sha256=cd1d522b4cd27462ff59d7569d42a88dd0a49eae864de2c6234e85c5df72437d
+PASS 1111110 transitions plus 10000 standby cycles
+PASS 7 failed subscription combinations, synchronous callbacks, stats IOCTL and teardown
+PASS PEP worker with simulated WDF, SCMI and callback subscribers: 5000 ordinary + 5000 reentrant wakes, cancel, D0 exit, teardown
+PASS v31 registry missing/0/1/2, only DWORD 1 enables coordinated idle
+PASS qcpep8750 native core, pinned lab flags, 256 park masks, QMP suppressed, 10000 mocked GPU D/F cycles, UFS stays D0
+PASS PEP0._CRS contains only read-only RPMh v4, length 0x400
+CDOK 255 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 0 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 15 {'CDSS': 15, 'NSP0': 15, 'SOCS': 15, 'SYST': 15, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+PASS _DSM rev 0 mask, invalid inputs, 6 traces including wake intent and duplicate callbacks
+PASS all 8 CPU _LPI objects expose only NCC.C1 WFI
+PASS GPU0 native only, HX8874 two-link XML + bounds, sha256=7fcd168c975fc744f998253d2df2ea339bde4f1f527a7f0b5ca4ccc75e318298
+PASS native qcdx 45 ARM64 paths, mocked DSI write, sha256=1fefa7c6647052131aa3d5292d750ced46733223129badfd6fc6332c01f5ff4e
+==== scratch/v31/artifacts.log ====
+PASS previous qcpep8750 SYS, CAT, INF, RC and Stage 1 unchanged
+dedb41c442e365d35b08fd52d27a5f775bc33af6f8a9912b9266665877d1b73c qcpep8750.cat
+cd1d522b4cd27462ff59d7569d42a88dd0a49eae864de2c6234e85c5df72437d qcpep8750.sys
+b4198a4f49693db1636d80c42b39a7fb395a09b075a3544bacc497bdc4c1ec84 qcpep8750.inf
+PASS native DPM, PPM, worker, Qualcomm callback symbols in ARM64 object
+PASS checked every aligned instruction for SMC/HVC in .text
+PASS checked every aligned instruction for SMC/HVC in INIT
+PASS osslsigncode signed SYS, signed CAT, SYS catalog
+PASS signed catalog includes both INF digests
+==== scratch/v31/coord.log ====
+PASS production CoordPep handlers, WDK 28000 layouts, ASan/UBSan, 8 dependencies, CPU D0, V2 idle execution, shutdown and restart broadcasts, vetoes, missing resources, counter wrap, invalid and torn records
+PASS QEMU EL1 coordinated PEP fixture, stage-2 read-only RPMh IPA, synthetic AOP samples
+==== scratch/v31/reset.log ====
+PASS DEBUG runtime reset type 0, mocked PSCI SYSTEM_RESET, VA conversion True, fallback writes 1
+PASS DEBUG runtime reset type 0, mocked PSCI SYSTEM_RESET, VA conversion False, fallback writes 0
+PASS DEBUG runtime reset type 1, mocked PSCI SYSTEM_RESET, VA conversion True, fallback writes 1
+PASS DEBUG runtime reset type 1, mocked PSCI SYSTEM_RESET, VA conversion False, fallback writes 0
+PASS RELEASE runtime reset type 0, mocked PSCI SYSTEM_RESET, VA conversion True, fallback writes 1
+PASS RELEASE runtime reset type 0, mocked PSCI SYSTEM_RESET, VA conversion False, fallback writes 0
+PASS RELEASE runtime reset type 1, mocked PSCI SYSTEM_RESET, VA conversion True, fallback writes 1
+PASS RELEASE runtime reset type 1, mocked PSCI SYSTEM_RESET, VA conversion False, fallback writes 0
+==== scratch/v31/diagnostic.log ====
+PASS PowerShell parse (tree-sitter-powershell)
+PASS C# snapshot lab/control FACP, bad checksums, 64-bit counters, 4 mocked IOCTL layouts and bad versions
+==== scratch/v31/mismatch.log ====
+usage: build_acpi.py [-h] [--stage {0,1,2,3,4,5,6}] [--oled-standby]
+                     [--coord-s0ix] [--s0ix] [--enable-its] [--no-its]
+                     [--enable-msi-frame] [--no-msi-frame] [--enable-qtmr]
+                     [--no-qtmr] [--verify-all]
+build_acpi.py: error: --coord-s0ix requires --stage 5 --oled-standby --s0ix
+==== scratch/v31/regression.log ====
+[BUILD+SIGN OK] qcpep8750.sys (237,552 B) | CheckSum=0x00044300 | Entry=0x11f90 | KMDF=1.33 | osslsigncode=PASS (np05j_leaf_chain.pem)
+PASS isolated compilation only default
+[BUILD+SIGN OK] qcpep8750.sys (224,240 B) | CheckSum=0x0003c05d | Entry=0xf130 | KMDF=1.33 | osslsigncode=PASS (np05j_leaf_chain.pem)
+PASS isolated compilation only oled
+==== scratch/v31/control-test.log ====
+PASS DEBUG.img FACP=0x100400 native DisplayDxe sha256=2e0fb3f7fac19d7f9c62f6e73095c21f3fc46c0ccd82100a8f95cd7934c05f93
+PASS RELEASE.img FACP=0x100400 native DisplayDxe sha256=433a8dc4aace6da0e683e894d066579bf7d08ece4ddcff0da579610b45befd09
+PASS 1111110 transitions plus 10000 standby cycles
+PASS 7 failed subscription combinations, synchronous callbacks, stats IOCTL and teardown
+PASS PEP worker with simulated WDF, SCMI and callback subscribers: 5000 ordinary + 5000 reentrant wakes, cancel, D0 exit, teardown
+CDOK 255 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 0 {'CDSS': 0, 'NSP0': 0, 'SOCS': 0, 'SYST': 0, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+CDOK 15 {'CDSS': 15, 'NSP0': 15, 'SOCS': 15, 'SYST': 15, 'ADSS': 15, 'SENS': 15, 'GPU0': 15, 'UFS0': 15, 'TREE': 0, 'PIL0': 0, 'SCM0': 0}
+PASS _DSM rev 0 mask, invalid inputs, 6 traces including wake intent and duplicate callbacks
+PASS all 8 CPU _LPI objects expose only NCC.C1 WFI
+PASS GPU0 native only, HX8874 two-link XML + bounds, sha256=7fcd168c975fc744f998253d2df2ea339bde4f1f527a7f0b5ca4ccc75e318298
+PASS native qcdx 45 ARM64 paths, mocked DSI write, sha256=1fefa7c6647052131aa3d5292d750ced46733223129badfd6fc6332c01f5ff4e
+==== scratch/v31/control-restore.log ====
+  REQUIRED SCENARIOS: 60/60 PASSED | ADVISORY: 0
+=== Compiling Pakala Native .aslc Fixed ACPI Tables (stage=5, s0ix=False, its=False, msi_frame=True, qtmr=False) ===
+  [PASS] FADT.aslc  -> FACP.aml (276 B) + Decompiled/FACP.dsl synced & verified
+  [PASS] MADT.aslc  -> APIC.aml (748 B) + Decompiled/APIC.dsl synced & verified
+  [PASS] GTDT.aslc  -> GTDT.aml (104 B) + Decompiled/GTDT.dsl synced & verified
+  [PASS] PPTT.aslc  -> PPTT.aml (832 B) + Decompiled/PPTT.dsl synced & verified
+  [PASS] DBG2.aslc  -> DBG2.aml ( 92 B) + Decompiled/DBG2.dsl synced & verified
+  [PASS] MCFG.aslc  -> MCFG.aml ( 60 B) + Decompiled/MCFG.dsl synced & verified
+  [PASS] IORT.aslc  -> IORT.aml (520 B) + Decompiled/IORT.dsl synced & verified
+=== Compiling NP05J Staged DSDT (Stages 1-6) ===
+  [PASS] DSDT Stage 1 (6504 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 2 (7653 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 3 (8442 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 4 (10043 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 5 (18353 bytes) — 0 errors, 0 warnings, round-trip verified
+  [PASS] DSDT Stage 6 (19448 bytes) — 0 errors, 0 warnings, round-trip verified
+[PASS] All ACPI tables compiled cleanly! Active default DSDT.aml = Stage 5 (s0ix=False, its=False, msi_frame=True, qtmr=False).
+PASS restored active control FACP, Stage 5 DSDT, and Mu-np05j.img byte-for-byte
+INFO - /home/antigravity/np05j-woa/Mu-Silicium/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc(211): warning: /home/antigravity/np05j-woa/Mu-Silicium/Mu_Basecore/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.inf does not support LIBRARY_CLASS HwResetSystemLib
+DEBUG ignored optional PDB copy misses = 0
+INFO - /home/antigravity/np05j-woa/Mu-Silicium/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc(211): warning: /home/antigravity/np05j-woa/Mu-Silicium/Mu_Basecore/ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.inf does not support LIBRARY_CLASS HwResetSystemLib
+RELEASE ignored optional PDB copy misses = 62
+==== QEMU boot and handoff, scratch/v31/final ====
+[PASS    ] 1_ABL_REAL_HIGH_0xA8000000     (0.94s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 2_ABL_LOW_HLOS_0x89F00000      (0.42s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0x89e00000 x1=0x89f00400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 3_ABL_OVERLAP_BWD_0xA7000000   (0.50s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 4_ABL_INPLACE_0xA70FFC00       (0.35s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7100000 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 5_ABL_CACHED_MMU_ON            (0.49s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa8000400 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 6_GUNYAH_HYP_FAIL_FALLBACK     (0.53s) -> [PROBE_RESULT] pass=1 mode=1 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=0 hypm_crc=1 hypm_err_idx=0 hypm_err_x0=-2 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=2 dxe_fb_x0=0 smc_cnt=2 owners=0x40000008
+[PASS    ] 7_EL2_DIRECT_SKIP_SMC          (0.53s) -> [PROBE_RESULT] pass=1 mode=3 el=2 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa8000400 sctlr=0xc50838 crc=0x5b9a88f5 hypm_el=2 hypm_tot=0 hypm_ok=0 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=2 dxe_fb_x0=0 smc_cnt=0 owners=0x8
+[PASS    ] 8a_BAD_DTB_NULL                (0.38s) -> [PROBE_RESULT] pass=1 mode=4 el=1 entry_pc=0xa7100000 x0=0x0 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x0 nfdt_ok=0 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 8b_BAD_DTB_BELOW_DDR           (0.41s) -> [PROBE_RESULT] pass=1 mode=4 el=1 entry_pc=0xa7100000 x0=0x70000000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x0 nfdt_ok=0 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 8c_BAD_DTB_UNALIGNED           (0.57s) -> [PROBE_RESULT] pass=1 mode=4 el=1 entry_pc=0xa7100000 x0=0x89e00004 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x0 nfdt_ok=0 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 8d_BAD_DTB_MAGIC               (0.55s) -> [PROBE_RESULT] pass=1 mode=4 el=1 entry_pc=0xa7100000 x0=0x89e00000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x0 nfdt_ok=0 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 8e_BAD_DTB_OVERSIZE_32MB       (0.45s) -> [PROBE_RESULT] pass=1 mode=4 el=1 entry_pc=0xa7100000 x0=0x89e00000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x0 nfdt_ok=0 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9a_SELF_OVERLAP_FD_BASE        (0.41s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7100400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9b_SCM_INTERRUPTED             (0.44s) -> [PROBE_RESULT] pass=1 mode=2 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa8000400 sctlr=0x30d00800 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=0 hypm_crc=1 hypm_err_idx=0 hypm_err_x0=1 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=2 dxe_fb_x0=0 smc_cnt=2 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa7100000           (0.48s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7100400 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa7200000           (0.86s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7200400 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa73ff000           (0.41s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa73ff400 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa70ffe00           (0.36s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7100200 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa7000000           (0.31s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7000400 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 9c_CACHED_0xa70ffc00           (0.33s) -> [PROBE_RESULT] pass=1 mode=0 el=1 entry_pc=0xa7100000 x0=0xaa000000 x1=0xa7100000 sctlr=0x30d01805 crc=0x5b9a88f5 hypm_el=1 hypm_tot=1 hypm_ok=1 hypm_crc=1 hypm_err_idx=-1 hypm_err_x0=0 nfdt_magic=0x5444464e nfdt_ok=1 dxe_dec=1 dxe_fb_x0=0 smc_cnt=1 owners=0x40000008
+[PASS    ] 10a_REAL_UEFI_final_DEBUG      (2.08s) -> [REAL_UEFI_RESULT] pass=1 debug=1 fault_ipa=0x16802030 elr=0xd3e8bfd0 sctlr_el1=0x30d0180d vbar_el1=0xd3fe1000 ttbr0_el1=0xd4e22000 hypm_ok=1 nfdt_ok=1 hob_ok=1 iort_ufs=1 hyp_cnt=1 smc_cnt=3 smmu_reads=359 smmu_writes=564 detached=1 strict_blk=8 mdp_kept=1 fb_nonzero=46288 fb_cur=0,17 owners=0x40000008
+[PASS    ] 10b_REAL_UEFI_final_RELEASE    (1.20s) -> [REAL_UEFI_RESULT] pass=1 debug=0 fault_ipa=0x16802030 elr=0xd409bfd0 sctlr_el1=0x30d0180d vbar_el1=0xd41e8000 ttbr0_el1=0xd4e22000 hypm_ok=1 nfdt_ok=1 hob_ok=1 iort_ufs=1 hyp_cnt=1 smc_cnt=3 smmu_reads=359 smmu_writes=564 detached=1 strict_blk=8 mdp_kept=1 fb_nonzero=0 fb_cur=0,0 owners=0x40000008
+[PASS    ] 11_GUNYAH_STAGE2_HW_ENFORCE    (0.25s) -> [S2_ENFORCE_RESULT] pass=1 rw_init=1 ro_read=1 ro_wr_dfsc=0xf unmap_rd_dfsc=0x7 reclaim_rw=1 leg_x1=0x4c shm_h=1 stub_x0=-3 hvc_rm_x0=0x5100000000008001 strict_blk=1 gfx_faults=1 gfx_dfsc=0x5
+[PASS    ] 12a_REAL_DXE_CHAIN_BOOTSHIM_OK (0.36s) -> [REAL_DXE_RESULT] pass=1 mode=7 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=0 tx=0 rx=0 wdt_clr=3 hypm_wiped=1 test=1 pmic=0 cdok=256 initial=256 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,6 owners=0x40000008
+[PASS    ] 12b_REAL_DXE_CHAIN_HYP_FAIL_REC (0.78s) -> [REAL_DXE_RESULT] pass=1 mode=8 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=2 hvc_id=0 tx=0 rx=0 wdt_clr=3 hypm_wiped=1 test=1 pmic=0 cdok=256 initial=256 rollback=0 valid=1 wait=0 diag_flags=0x4e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,7 owners=0x40000008
+[PASS    ] 12c_REAL_DXE_CHAIN_BOTH_FAIL   (0.39s) -> [REAL_DXE_RESULT] pass=1 mode=9 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=2 hvc_id=0 tx=0 rx=0 wdt_clr=3 hypm_wiped=1 test=1 pmic=0 cdok=256 initial=256 rollback=0 valid=0 wait=0 diag_flags=0x2 hyp_st=0x80000007 qmp_st=0xffffffff npa=0x0 pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,4 owners=0x8
+[PASS    ] 13_REAL_GUNYAH_RM_AND_USBC_CHAIN (0.70s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=1 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_USB_FIRST             (3.24s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=3 hypm_wiped=1 test=2 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,18 owners=0x40000008
+[PASS    ] 14_DEBUG_MISSING94             (0.65s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=3 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x0 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_ZERO_VALID            (0.49s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=4 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=1500 diag_flags=0xae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_BAD_COUNT             (0.51s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=5 pmic=1 cdok=0 initial=255 rollback=0 valid=2 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_BAD_VERSION           (0.53s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=6 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x20000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_MISSING480            (0.51s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=7 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xaa hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x0/0 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_SHORT94               (0.45s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=8 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_STALE                 (0.58s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=9 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0x1ae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_QMP_TIMEOUT           (0.45s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=10 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x80000012 npa=0x0 pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,14 owners=0x40000008
+[PASS    ] 14_DEBUG_PARTIAL_NPA           (0.43s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=11 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0xf pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,15 owners=0x40000008
+[PASS    ] 14_DEBUG_PIL_DTB_FAIL          (1.11s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=12 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x80000007 pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,16 owners=0x40000008
+[PASS    ] 14_DEBUG_PIL_FW_FAIL           (0.53s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=13 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x80000007 smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,16 owners=0x40000008
+[PASS    ] 14_DEBUG_ADSP_FAIL             (0.67s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=14 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_DEBUG_DSDT_ROLLBACK         (1.18s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=15 pmic=1 cdok=255 initial=255 rollback=1 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,18 owners=0x40000008
+[PASS    ] 14_DEBUG_PREEXISTING_IMEM      (0.72s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=16 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x101 hyp_st=0xffffffff qmp_st=0xffffffff npa=0x0 pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x70736463 fb_cur=0,13 owners=0x40000008
+[PASS    ] 15_DEBUG_EL1_MMU_STAGE2        (0.44s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d01805 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=1 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,17 owners=0x40000008
+[PASS    ] 14_RELEASE_ACPI_FIRST          (0.86s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=1 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_USB_FIRST           (2.37s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=3 hypm_wiped=1 test=2 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_MISSING94           (0.42s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=3 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x0 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_ZERO_VALID          (0.38s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=4 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=1500 diag_flags=0xae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_BAD_COUNT           (0.42s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=5 pmic=1 cdok=0 initial=255 rollback=0 valid=2 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_BAD_VERSION         (0.40s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=6 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x20000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_MISSING480          (0.37s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=7 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xaa hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x0/0 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_SHORT94             (0.98s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=8 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0xa6 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_STALE               (0.36s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=9 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=1500 diag_flags=0x1ae hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_QMP_TIMEOUT         (0.50s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=10 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x80000012 npa=0x0 pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_PARTIAL_NPA         (0.44s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=11 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0xf pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_PIL_DTB_FAIL        (0.36s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=12 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x80000007 pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_PIL_FW_FAIL         (0.36s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=13 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x22 hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x80000007 smem480=0x0/0 smem94=0x0 imem=0x0 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_ADSP_FAIL           (0.38s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=14 pmic=1 cdok=0 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_DSDT_ROLLBACK       (0.42s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=15 pmic=1 cdok=255 initial=255 rollback=1 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 14_RELEASE_PREEXISTING_IMEM    (0.37s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d00800 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=16 pmic=1 cdok=0 initial=255 rollback=0 valid=0 wait=0 diag_flags=0x101 hyp_st=0xffffffff qmp_st=0xffffffff npa=0x0 pil25=0xffffffff pil12=0xffffffff smem480=0x0/0 smem94=0x0 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+[PASS    ] 15_RELEASE_EL1_MMU_STAGE2      (0.41s) -> [REAL_DXE_RESULT] pass=1 mode=10 el=1 s2=1 vttbr=0x40600000 sctlr=0x30d01805 hyp_cnt=1 hvc_id=1 tx=2 rx=2 wdt_clr=4 hypm_wiped=1 test=1 pmic=1 cdok=15 initial=255 rollback=0 valid=1 wait=0 diag_flags=0x6e hyp_st=0x0 qmp_st=0x0 npa=0x1f pil25=0x0 pil12=0x0 smem480=0x10000/7 smem94=0x504d5324 imem=0x70736463 fb_cur=0,0 owners=0x40000008
+  REQUIRED SCENARIOS: 60/60 PASSED | ADVISORY: 0

@@ -1,0 +1,95 @@
+;
+; Np05jUsbFnFilter.inf — nubia REDMAGIC Astra (NP05J, SM8750 EL1) USB 3.2 Gen 2 Function Filter Driver v2.2.1.0
+; Lower filter for Windows inbox ufxsynopsys.sys (URS Function mode: URS\VEN_PNP&DEV_0CA1&FUNCTION / URS\PNP0CA1&FUNCTION / URS\QCOMFFE1&FUNCTION).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = USBDevice
+ClassGuid   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider    = %Company%
+DriverVer   = 12/21/2026,2.2.1.0
+CatalogFile = Np05jUsbFnFilter.cat
+PnpLockDown = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[DestinationDirs]
+Np05jUsbFnFilter_CopyFiles = 13
+DefaultDestDir             = 13
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+Np05jUsbFnFilter.sys = 1,,
+
+[Manufacturer]
+%Company% = Standard,NTARM64.10.0...16299
+
+[Standard.NTARM64.10.0...16299]
+%DeviceDesc% = Np05jUsbFnFilter_Install, URS\VEN_PNP&DEV_0CA1&FUNCTION
+%DeviceDesc% = Np05jUsbFnFilter_Install, URS\PNP0CA1&FUNCTION
+%DeviceDesc% = Np05jUsbFnFilter_Install, URS\QCOMFFE1&FUNCTION
+
+[Np05jUsbFnFilter_Install.NT]
+Include      = ufxsynopsys.inf
+Needs        = ufxsynopsys.Install.NT
+CopyFiles    = Np05jUsbFnFilter_CopyFiles
+FeatureScore = 0x80
+
+[Np05jUsbFnFilter_Install.NT.HW]
+AddReg = Np05jUsbFnFilter_HW_AddReg, Np05jUsbFn_MobileDefault_AddReg
+
+[Np05jUsbFnFilter_Install.NT.Services]
+Include    = ufxsynopsys.inf
+Needs      = ufxsynopsys.Install.NT.Services
+AddService = Np05jUsbFnFilter, , Np05jUsbFnFilter_Service_Inst
+
+[Np05jUsbFnFilter_Install.NT.Wdf]
+KmdfService = Np05jUsbFnFilter, Np05jUsbFnFilter_wdfsect
+
+[Np05jUsbFnFilter_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Np05jUsbFnFilter_CopyFiles]
+Np05jUsbFnFilter.sys
+
+[Np05jUsbFnFilter_HW_AddReg]
+HKR,,"LowerFilters",0x00010008,"Np05jUsbFnFilter"
+HKR,,"Np05jFilterRole",0x00010001,2
+HKR,,"D3ColdSupported",0x00010001,0
+HKR,"WDF","IdleInWorkingState",0x00010001,0
+
+[Np05jUsbFn_MobileDefault_AddReg]
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","idVendor",0x00010001,0x19D2
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","idProduct",0x00010001,0x0509
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","bcdDevice",0x00010001,0x0100
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","iSerialNumber",0x00010001,1
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","IncludeDefaultCfg",0x00010001,1
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","ManufacturerString",0x00000000,"nubia"
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","ProductString",0x00000000,"REDMAGIC Astra (NP05J)"
+HKLM,"SYSTEM\CurrentControlSet\Control\USBFN","CurrentConfiguration",0x00000002,"Default"
+
+[Np05jUsbFnFilter_Service_Inst]
+DisplayName   = %ServiceDesc%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+Group         = filter
+ServiceBinary = %13%\Np05jUsbFnFilter.sys
+AddReg        = Np05jUsbFnFilter_Service_AddReg
+
+[Np05jUsbFnFilter_Service_AddReg]
+HKR,Parameters,"EnableGen2Ssp",0x00010001,1
+HKR,Parameters,"DisableU1U2",0x00010001,1
+HKR,Parameters,"DisableLpm",0x00010001,1
+HKR,Parameters,"ManageRepeater",0x00010001,1
+HKR,Parameters,"ManageQmpPhy",0x00010001,1
+
+[Strings]
+Company     = "NP05J WoA"
+DiskName    = "NP05J USB 3.2 Gen 2 Host + Function Filter Installation Disk"
+DeviceDesc  = "NP05J SM8750 USB 3.2 Gen 2 Function Controller (Filter)"
+ServiceDesc = "NP05J SM8750 USB 3.2 Gen 2 Host + Function Filter Service"

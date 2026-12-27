@@ -1,0 +1,126 @@
+/** @file
+  MADT.aslc — Qualcomm SM8750 (Pakala / Sun) Multiple APIC Description Table (APIC)
+  Verified from NP05J vendor_boot_5.dts & real NP05J EL1 silicon:
+    - GICD = 0x16000000 (GICv3, trapped/virtualized by Gunyah EL2)
+    - GICA = 0x16010000 (GIC-600/700 MBI Alias Frame; +0x40 = 0x16010040 GICA_SETSPI_NSR)
+    - GICR = 0x16080000, stride 0x40000 across 8 Oryon Gen 2 cores
+    - GIC MSI Frame (Type 0x0D, Base=0x16010000 -> Doorbell 0x16010040, Flags=1
+      SPI_COUNT_BASE_SELECT, SPIBase=0x0340 [832], SPICount=32 [832..863]) when
+      NP05J_ENABLE_GIC_MSI_FRAME=1 & !NP05J_ENABLE_GIC_ITS — 100% EL1-safe (zero
+      MMIO probe at boot, zero ITS/LPI stall, zero tsens0..3 803..806 collision),
+      supplies 32 64-aligned MSI vectors for WCN7861!
+    - GICv3 ITS = 0x16040000 (disabled on EL1 Gunyah: stalls GITS_CREADR -> BSOD 0x101)
+    - Cluster 0 (6x Perf):  MPIDR 0x00000..0x00500, EfficiencyClass = 0
+    - Cluster 1 (2x Prime): MPIDR 0x10000..0x10100, EfficiencyClass = 1
+    - PMU = GSIV 23 (PPI 7), VGIC Maintenance = GSIV 25 (PPI 9)
+**/
+
+#include <Library/PcdLib.h>
+#include <IndustryStandard/Acpi.h>
+#include "AcpiBuildConfig.h"
+
+#ifndef NP05J_ENABLE_GIC_ITS
+#define NP05J_ENABLE_GIC_ITS  0
+#endif
+
+#ifndef NP05J_ENABLE_GIC_MSI_FRAME
+/* Real NP05J A/B proof (v13):
+ *   - v13-vits (ITS 0x16040000): freezes in Windows boot (hal.dll GITS_CREADR stall).
+ *   - v13-intx (no ITS, no MSI Frame): boots cleanly but WCN7861 hits Code 12 (needs 16 MSIs).
+ *   - GIC MSI Frame (Type 0x0D, Flags=SPI_COUNT_BASE_SELECT=1, SPI 832..863): CPU never reads
+ *     0x16010000 (excluded from UEFI MemoryMapLib), while WCN7861 PCIe DMA writes directly over
+ *     NoC to physical GICA_SETSPI_NSR (0x16010040) -> 100% EL1-safe + Wi-Fi 7 MSI works! */
+#define NP05J_ENABLE_GIC_MSI_FRAME  1
+#endif
+
+#define PAKALA_GICR_STRIDE  0x40000ULL
+
+#define PAKALA_GICC_ENTRY(Idx, MpidrVal, EffClass)                            \
+  {                                                                           \
+    .Type                          = EFI_ACPI_6_6_GIC,                        \
+    .Length                        = sizeof (EFI_ACPI_6_6_GIC_STRUCTURE),     \
+    .CPUInterfaceNumber            = (Idx),                                   \
+    .AcpiProcessorUid              = (Idx),                                   \
+    .Flags                         = EFI_ACPI_6_6_GIC_ENABLED,                \
+    .PerformanceInterruptGsiv      = 23,                                      \
+    .VGICMaintenanceInterrupt      = 25,                                      \
+    .GICRBaseAddress               = FixedPcdGet64 (PcdGicRedistributorsBase) \
+                                     + ((UINT64)(Idx) * PAKALA_GICR_STRIDE),  \
+    .MPIDR                         = (MpidrVal),                              \
+    .ProcessorPowerEfficiencyClass = (EffClass)                               \
+  }
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_6_6_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER  MadtHeader;
+  EFI_ACPI_6_6_GIC_STRUCTURE                           GicC[8];
+  EFI_ACPI_6_6_GIC_DISTRIBUTOR_STRUCTURE               GicD;
+#if NP05J_ENABLE_GIC_ITS
+  EFI_ACPI_6_6_GIC_ITS_STRUCTURE                       GicIts;
+#elif NP05J_ENABLE_GIC_MSI_FRAME
+  EFI_ACPI_6_6_GIC_MSI_FRAME_STRUCTURE                 GicMsiFrame;
+#endif
+} PAKALA_MADT_TABLE;
+#pragma pack()
+
+PAKALA_MADT_TABLE MadtTable = {
+  .MadtHeader = {
+    .Header = {
+      .Signature       = EFI_ACPI_6_6_MULTIPLE_APIC_DESCRIPTION_TABLE_SIGNATURE,
+      .Length          = sizeof (PAKALA_MADT_TABLE),
+      .Revision        = EFI_ACPI_6_6_MULTIPLE_APIC_DESCRIPTION_TABLE_REVISION,
+      .OemId           = {'Q', 'C', 'O', 'M', ' ', ' '},
+      .OemTableId      = FixedPcdGet64 (PcdAcpiDefaultOemTableId),
+      .OemRevision     = FixedPcdGet32 (PcdAcpiDefaultOemRevision),
+      .CreatorId       = FixedPcdGet32 (PcdAcpiDefaultCreatorId),
+      .CreatorRevision = FixedPcdGet32 (PcdAcpiDefaultCreatorRevision)
+    },
+    .LocalApicAddress  = 0,
+    .Flags             = 0
+  },
+
+  .GicC = {
+    PAKALA_GICC_ENTRY (0, 0x00000ULL, 0),
+    PAKALA_GICC_ENTRY (1, 0x00100ULL, 0),
+    PAKALA_GICC_ENTRY (2, 0x00200ULL, 0),
+    PAKALA_GICC_ENTRY (3, 0x00300ULL, 0),
+    PAKALA_GICC_ENTRY (4, 0x00400ULL, 0),
+    PAKALA_GICC_ENTRY (5, 0x00500ULL, 0),
+    PAKALA_GICC_ENTRY (6, 0x10000ULL, 1),
+    PAKALA_GICC_ENTRY (7, 0x10100ULL, 1)
+  },
+
+  .GicD = {
+    .Type                = EFI_ACPI_6_6_GICD,
+    .Length              = sizeof (EFI_ACPI_6_6_GIC_DISTRIBUTOR_STRUCTURE),
+    .GicId               = 0,
+    .PhysicalBaseAddress = FixedPcdGet64 (PcdGicDistributorBase),
+    .SystemVectorBase    = 0,
+    .GicVersion          = EFI_ACPI_6_6_GIC_V3
+  }
+#if NP05J_ENABLE_GIC_ITS
+  ,
+  .GicIts = {
+    .Type                = EFI_ACPI_6_6_GIC_ITS,
+    .Length              = sizeof (EFI_ACPI_6_6_GIC_ITS_STRUCTURE),
+    .Reserved            = 0,
+    .GicItsId            = 0,
+    .PhysicalBaseAddress = 0x0000000016040000ULL,
+    .Reserved2           = 0
+  }
+#elif NP05J_ENABLE_GIC_MSI_FRAME
+  ,
+  .GicMsiFrame = {
+    .Type                = EFI_ACPI_6_6_GIC_MSI_FRAME,
+    .Length              = sizeof (EFI_ACPI_6_6_GIC_MSI_FRAME_STRUCTURE),
+    .Reserved1           = 0,
+    .GicMsiFrameId       = 0,
+    .PhysicalBaseAddress = 0x0000000016010000ULL,                 /* GICA MBI Alias Frame (+0x40 = 0x16010040 GICA_SETSPI_NSR) */
+    .Flags               = EFI_ACPI_6_6_SPI_COUNT_BASE_SELECT,    /* Skip MSI_TYPER MMIO probe at boot */
+    .SPICount            = 0x0020U,                               /* 32 MSI vectors (2x WCN7861 16 limit) */
+    .SPIBase             = 0x0340U                                /* GSIV 832..863 (64-aligned, 100% free in SM8750 DT) */
+  }
+#endif
+};
+
+VOID *ReferenceAcpiTable = (VOID *)&MadtTable;

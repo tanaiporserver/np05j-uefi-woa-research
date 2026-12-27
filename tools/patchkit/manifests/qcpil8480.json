@@ -1,0 +1,78 @@
+{
+  "input": {
+    "name": "qcpil8480.sys",
+    "path": "extracted/hp_sc8480/unpacked/sp171771/src/Driver/qcpil8480_WHQL/qcpil8480.sys",
+    "sha256": "8aaabe56a5f5e4a568e0552b010dc71735c23272214a9297496a784e24713003",
+    "machine": "0xAA64"
+  },
+  "output": {
+    "paths": [
+      "out/patchkit_built/qcpil8480.sys"
+    ],
+    "sign": "leaf",
+    "sign_desc": "NP05J SM8750 EL1 Ported qcpil8480.sys",
+    "timestamp": 1704067200
+  },
+  "patches": [
+    {
+      "id": "qcpil_el1_skip_hyp_assign",
+      "kind": "insn",
+      "rva": "0x2e1c",
+      "file_off": "0x221c",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "e8179f1a",
+      "new_hex": "08008052",
+      "expect_asm": ["cset w8, eq"],
+      "asm_new": ["mov w8, #0"],
+      "context_sha256": "409a1f1d06eb8756de7b9470968b86ee5ec5ce0c14167fb235d7878d0e77d7d6",
+      "desc": "Force EL1 HypAssign skip (w8=0) so qcpil8480 never invokes EL2-only hypervisor assign"
+    },
+    {
+      "id": "qcpil_bypass_lcp_regions_info",
+      "kind": "insn",
+      "rva": "0x13a78",
+      "file_off": "0x12e78",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "7f2303d5fd7bbaa9",
+      "new_hex": "00008052c0035fd6",
+      "expect_asm": ["pacibsp", "stp x29, x30, [sp, #-0x60]!"],
+      "asm_new": ["mov w0, #0", "ret"],
+      "context_sha256": "ae1b6f730db0cc55f04001d30dc40798fef5de34f67b74166efcc2da068b27e6",
+      "desc": "Stub TreeGetLcpRegionsInfo to return STATUS_SUCCESS (0) before pacibsp so qcpil8480 never invokes SMC 0x3200ff02/0x7200ff02 (LLCC SCID query) into SM8750 TZ"
+    },
+    {
+      "id": "qcpil_bypass_lcp_call_passthrough",
+      "kind": "insn",
+      "rva": "0x581e0",
+      "file_off": "0x51be0",
+      "section": "PAGE",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "26eefe97",
+      "new_hex": "00008052",
+      "expect_asm": ["bl #0x140013a78"],
+      "asm_new": ["mov w0, #0"],
+      "context_sha256": "43d4a0bb10d03bedb1e035c196c465ac93685dc3ea30dae5ee95c0b459a34996",
+      "desc": "Bypass BL TreeGetLcpRegionsInfo in PilPassThroughEvtModuleOnDeviceNotificationPostOpen (fn 0x57dc0)"
+    },
+    {
+      "id": "qcpil_bypass_lcp_call_memshare",
+      "kind": "insn",
+      "rva": "0x58748",
+      "file_off": "0x52148",
+      "section": "PAGE",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "ccecfe97",
+      "new_hex": "00008052",
+      "expect_asm": ["bl #0x140013a78"],
+      "asm_new": ["mov w0, #0"],
+      "context_sha256": "62675843c2dc0e70998f9c626ded3977465685ca874fe86dee41ea34fa98a48b",
+      "desc": "Bypass BL TreeGetLcpRegionsInfo in PilMemShareServiceEvtModuleOnDeviceNotificationPostOpen (fn 0x58520)"
+    }
+  ]
+}

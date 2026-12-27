@@ -1,0 +1,1403 @@
+--- a/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
++++ b/Mu-Silicium/Silicium-ACPI/Platforms/ZTE/np05j/DSDT.asl
+@@ -394,6 +394,49 @@
+             Name (_HID, "QCOM0F17")
+             Name (_UID, 0x00)
+             Method (_STA, 0, NotSerialized) { Return (0x0F) }
++#if NP05J_ACPI_STAGE == 5 && NP05J_OLED_STANDBY
++            /* Microsoft Modern Standby firmware notifications, revision 0.
++             * PEP0 keeps its QCOM0F17 function driver. No GPU MMIO or DCS
++             * here: the native miniport owns both halves of the OLED.
++             * PHAS bits: displays off, sleep, software idle, wake intent.
++             * Software idle is not a hardware residency measurement. */
++            Name (_CID, EisaId ("PNP0D80"))
++            Name (PHAS, Zero)
++            Method (_DSM, 4, Serialized)
++            {
++                If ((Arg0 != ToUUID ("11e00d56-ce64-47ce-837b-1f898f9aa461")) ||
++                    (Arg1 != Zero))
++                {
++                    Return (Buffer () { 0x00 })
++                }
++                If (Arg2 == Zero) { Return (Buffer () { 0xF9, 0x03 }) }
++                Local0 = PHAS
++                If (Arg2 == 0x03) {
++                    If (PHAS == Zero) { PHAS = One }
++                } ElseIf (Arg2 == 0x04) {
++                    PHAS = Zero
++                } ElseIf (Arg2 == 0x07) {
++                    If (PHAS == One) { PHAS = 0x03 }
++                } ElseIf (Arg2 == 0x08) {
++                    PHAS &= 0x09
++                } ElseIf (Arg2 == 0x09) {
++                    If (PHAS != Zero) { PHAS = 0x09 }
++                } ElseIf (Arg2 == 0x05) {
++                    /* Avoid waking a worker at every activator transition. */
++                    If (PHAS == 0x03) { PHAS = 0x07 }
++                    Return (Zero)
++                } ElseIf (Arg2 == 0x06) {
++                    PHAS &= 0x0B
++                    Return (Zero)
++                } Else {
++                    Return (Buffer () { 0x00 })
++                }
++                If (PHAS != Local0) {
++                    Notify (\_SB.PEP0, (0x80 + Arg2))
++                }
++                Return (Zero)
++            }
++#endif
+         }
+ 
+         /* =====================================================================
+@@ -2059,7 +2102,12 @@
+             /* Native HX8874 9.06in 2400x1504 DSC CMD OLED Panel XML for qcdxkm8480 QDI.
+              * Qualcomm qcdxkm8480.sys evaluates _ROM (when bit 16 set) or ROM_ (fallback)
+              * with 3 args (Offset, Length, PanelId) in 0x1000 chunks -> Buffer. */
++#if NP05J_ACPI_STAGE == 5 && NP05J_OLED_STANDBY
++            /* Resume can read the same named PCFG/RBUF through both aliases. */
++            Method (_ROM, 3, Serialized)
++#else
+             Method (_ROM, 3, NotSerialized)
++#endif
+             {
+                 Name (PCFG, Buffer (0x16FD)
+                 {
+@@ -2432,6 +2480,9 @@
+                     0x68, 0x74, 0x6E, 0x65, 0x73, 0x73, 0x52, 0x61, 0x6E, 0x67, 0x65, 0x4C, 0x65, 0x76, 0x65, 0x6C,
+                     0x30, 0x3E, 0x0A, 0x3C, 0x2F, 0x47, 0x72, 0x6F, 0x75, 0x70, 0x3E, 0x0A, 0x00
+                 })
++#if NP05J_ACPI_STAGE == 5 && NP05J_OLED_STANDBY
++                If (Arg1 == Zero) { Return (Buffer (Zero) {}) }
++#endif
+                 If ((Arg0 >= SizeOf (PCFG)))
+                 {
+                     Return (Buffer (One) { 0x00 })
+--- a/windows-drivers/Np05jStubPep/Np05jStubPep.c
++++ b/windows-drivers/Np05jStubPep/Np05jStubPep.c
+@@ -39,6 +39,21 @@
+ #include <ntddk.h>
+ #include <wdf.h>
+ #include <pepfx.h>
++#ifdef NP05J_OLED_STANDBY
++#include "Np05jOledStandby.h"
++/* GUID_ACPI_INTERFACE_STANDARD2 from WDK wdmguid.h. */
++static const GUID NpAcpiStandard2 =
++    { 0xe8695f63, 0x1831, 0x4870, { 0xa8, 0xcf, 0x9c, 0x2f, 0x03, 0xf9, 0xdc, 0xb5 } };
++#define NP05J_OLED_STATS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x875, METHOD_BUFFERED, FILE_READ_ACCESS)
++typedef struct {
++    ULONG Version, Size, Subscriptions, LastEvent;
++    NP05J_OLED_PHASE Phase;
++    ULONG OffCount, OnCount, SleepCount, ExitCount, IntentCount;
++    ULONG Target, Applied;
++} NP05J_OLED_STATS_V1;
++C_ASSERT(sizeof(NP05J_OLED_STATS_V1) == 60);
++C_ASSERT(NP05J_OLED_STATS == 0x002261D4U);
++#endif
+ 
+ #define NP05J_PEP_TAG          'PEPN'
+ #define SM8750_SMEM_PHYS_BASE    0x81D00000ULL
+@@ -168,9 +183,9 @@
+ typedef struct _NP05J_PEP_STANDBY_STATS {
+     ULONG Version;               /* +0x00: 1 */
+     ULONG StructSize;            /* +0x04: sizeof(NP05J_PEP_STANDBY_STATS) == 72 */
+-    ULONG ModernStandbyActive;   /* +0x08: 1 while Display Off / S0ix engaged */
+-    ULONG StandbyEnterCount;     /* +0x0C: Display On -> Off transitions */
+-    ULONG StandbyExitCount;      /* +0x10: Display Off -> On transitions */
++    ULONG ModernStandbyActive;   /* +0x08: standby policy, not hardware DRIPS */
++    ULONG StandbyEnterCount;     /* +0x0C: standby policy entries */
++    ULONG StandbyExitCount;      /* +0x10: standby policy exits */
+     ULONG PsciC4Enabled;         /* +0x14: Registry EnablePsciC4Retention (0/1) */
+     ULONG PsciC4AutoDisabled;    /* +0x18: 1 if C4 auto-fallback triggered after >=16 PSCI errors */
+     ULONG PsciC4SuccessCount;    /* +0x1C: Clean PSCI C4 returns (x0 == 0) */
+@@ -1913,6 +1928,15 @@
+     PVOID            ModernStandbyPowerReg;
+     PCALLBACK_OBJECT ThermalCapCallbackObj;
+     PVOID            ThermalCapCallbackReg;
++#ifdef NP05J_OLED_STANDBY
++    ACPI_INTERFACE_STANDARD2 Acpi;
++    KSPIN_LOCK StandbyLock;
++    WDFWORKITEM StandbyWork;
++    NP05J_OLED_STATS_V1 Oled;
++    BOOLEAN StandbyStopping;
++    BOOLEAN StandbyInD0;
++    BOOLEAN StandbyQueued;
++#endif
+     BOOLEAN          ShutdownNotifRegistered;
+ } NP05J_PEP_CONTEXT, *PNP05J_PEP_CONTEXT;
+ 
+@@ -1986,6 +2010,104 @@
+     }
+ }
+ 
++static VOID NpApplyStandby(ULONG engaged)
++{
++    PCALLBACK_OBJECT cb = gModernStandbyCbGlobal;
++    LONG prev = InterlockedExchange(&gModernStandbyActive, (LONG)engaged);
++    if (engaged != 0U && prev == 0L) {
++        InterlockedIncrement(&gStandbyEnterCount);
++    } else if (engaged == 0U && prev != 0L) {
++        InterlockedIncrement(&gStandbyExitCount);
++    }
++    gModernStandbyPayload.Version   = 1U;
++    gModernStandbyPayload.Reserved0 = 0U;
++    gModernStandbyPayload.Reserved1 = 0U;
++    InterlockedExchange((volatile LONG *)&gModernStandbyPayload.State, (LONG)engaged);
++    /* Request minimum OPP on entry and restore the OS request on wake. */
++    if (gDisablePpmForCpc == 0U && InterlockedCompareExchange(&gScmiPepReady, 0, 0) != 0) {
++        for (ULONG d = 0U; d < NP05J_SCMI_DOMAINS; d++) {
++            NP05J_SCMI_DOMAIN_STATE *ds = &gDom[d];
++            if (ds->Ready && ds->SetReg != NULL) {
++                ULONG targetMhz;
++                if (engaged != 0U) {
++                    targetMhz = ds->MinFreqMhz;
++                } else {
++                    LONG osReq = InterlockedCompareExchange(&ds->OsRequestedMhz, 0, 0);
++                    targetMhz = (osReq > 0) ? (ULONG)osReq : ds->NominalFreqMhz;
++                }
++                Np05jApplyScmiDomainFreqMhz(d, targetMhz);
++            }
++        }
++    }
++    if (engaged != (ULONG)(prev != 0L ? 1U : 0U)) {
++        Np05jTriggerDdrRescanImmediate();
++    }
++    /* Restore OS-requested clocks before any subscriber can delay wake. */
++    if (cb != NULL && KeGetCurrentIrql() <= DISPATCH_LEVEL) {
++        /* Authentic qcpep8480 ABI (0x146969168): Argument1 is a 16-byte QC_PEP_MODERN_STANDBY_PAYLOAD*,
++         * NOT a scalar 0/1! Passing NULL/1 crashed qcpmicglink8480+0xDBC8 (ldr w5, [x1, #4]) with 0x7E. */
++        ExNotifyCallback(cb, &gModernStandbyPayload, NULL);
++    }
++    Np05jPublishPldPepLimits();
++}
++
++#ifdef NP05J_OLED_STANDBY
++/* Never call third-party listeners, SCMI or WDF waits under a callback lock.
++ * One passive worker drains the latest request, including a wake racing entry. */
++static VOID NpStandbyWorker(WDFWORKITEM Work)
++{
++    PNP05J_PEP_CONTEXT ctx = GetPepContext(WdfWorkItemGetParentObject(Work));
++    KIRQL old;
++    for (;;) {
++        KeAcquireSpinLock(&ctx->StandbyLock, &old);
++        ULONG target = ctx->Oled.Target;
++        if (ctx->StandbyStopping || !ctx->StandbyInD0 || ctx->Oled.Applied == target ||
++            InterlockedCompareExchange(&gSystemShutdownActive, 0, 0)) {
++            ctx->StandbyQueued = FALSE;
++            KeReleaseSpinLock(&ctx->StandbyLock, old);
++            return;
++        }
++        KeReleaseSpinLock(&ctx->StandbyLock, old);
++        NpApplyStandby(target);
++        KeAcquireSpinLock(&ctx->StandbyLock, &old);
++        ctx->Oled.Applied = target;
++        KeReleaseSpinLock(&ctx->StandbyLock, old);
++    }
++}
++
++static VOID NpStandbyEvent(PNP05J_PEP_CONTEXT ctx, ULONG code)
++{
++    KIRQL old;
++    KeAcquireSpinLock(&ctx->StandbyLock, &old);
++    if (code == NpStandbyReset)
++        ctx->StandbyInD0 = TRUE;
++    if (!ctx->StandbyStopping) {
++        NP05J_OLED_STATS_V1 *st = &ctx->Oled;
++        st->LastEvent = code;
++        switch (code) {
++        case NpAllDisplaysOff: ++st->OffCount; break;
++        case NpDisplayOn: ++st->OnCount; break;
++        case NpSleepEntry: ++st->SleepCount; break;
++        case NpSleepExit: ++st->ExitCount; break;
++        case NpWakeIntent: ++st->IntentCount; break;
++        }
++        st->Target = NpOledUpdate(&st->Phase, code);
++        if (ctx->StandbyInD0 && st->Target != st->Applied && !ctx->StandbyQueued) {
++            ctx->StandbyQueued = TRUE;
++            WdfWorkItemEnqueue(ctx->StandbyWork);
++        }
++    }
++    KeReleaseSpinLock(&ctx->StandbyLock, old);
++}
++
++static VOID NpStandbyNotify(PVOID Context, ULONG Code)
++{
++    if (Code == NpAllDisplaysOff || Code == NpDisplayOn ||
++        Code == NpSleepEntry || Code == NpSleepExit || Code == NpWakeIntent)
++        NpStandbyEvent((PNP05J_PEP_CONTEXT)Context, Code);
++}
++#endif
++
+ static
+ NTSTATUS
+ Np05jModernStandbyPowerSettingCb(
+@@ -1995,48 +2117,18 @@
+     _Inout_opt_                 PVOID   Context
+     )
+ {
+-    UNREFERENCED_PARAMETER(SettingGuid);
+-    UNREFERENCED_PARAMETER(Context);
+-    if (Value != NULL && ValueLength >= sizeof(ULONG)) {
+-        /* GUID_CONSOLE_DISPLAY_STATE: 0=Display Off (Standby engaged=1), 1=On / 2=Dimmed (Active=0) */
+-        ULONG engaged = (*(const ULONG *)Value == 0U) ? 1U : 0U;
+-        PCALLBACK_OBJECT cb = gModernStandbyCbGlobal;
+-        LONG prev = InterlockedExchange(&gModernStandbyActive, (LONG)engaged);
+-        if (engaged != 0U && prev == 0L) {
+-            InterlockedIncrement(&gStandbyEnterCount);
+-        } else if (engaged == 0U && prev != 0L) {
+-            InterlockedIncrement(&gStandbyExitCount);
+-        }
+-        gModernStandbyPayload.Version   = 1U;
+-        gModernStandbyPayload.Reserved0 = 0U;
+-        gModernStandbyPayload.Reserved1 = 0U;
+-        InterlockedExchange((volatile LONG *)&gModernStandbyPayload.State, (LONG)engaged);
+-        if (cb != NULL && KeGetCurrentIrql() <= DISPATCH_LEVEL) {
+-            /* Authentic qcpep8480 ABI (0x146969168): Argument1 is a 16-byte QC_PEP_MODERN_STANDBY_PAYLOAD*,
+-             * NOT a scalar 0/1! Passing NULL/1 crashed qcpmicglink8480+0xDBC8 (ldr w5, [x1, #4]) with 0x7E. */
+-            ExNotifyCallback(cb, &gModernStandbyPayload, NULL);
+-        }
+-
+-        /* Immediately enforce Standby CPU floor on entry and restore Nominal/OS request on wake */
+-        if (gDisablePpmForCpc == 0U && InterlockedCompareExchange(&gScmiPepReady, 0, 0) != 0) {
+-            for (ULONG d = 0U; d < NP05J_SCMI_DOMAINS; d++) {
+-                NP05J_SCMI_DOMAIN_STATE *ds = &gDom[d];
+-                if (ds->Ready && ds->SetReg != NULL) {
+-                    ULONG targetMhz;
+-                    if (engaged != 0U) {
+-                        targetMhz = ds->MinFreqMhz;
+-                    } else {
+-                        LONG osReq = InterlockedCompareExchange(&ds->OsRequestedMhz, 0, 0);
+-                        targetMhz = (osReq > 0) ? (ULONG)osReq : ds->NominalFreqMhz;
+-                    }
+-                    Np05jApplyScmiDomainFreqMhz(d, targetMhz);
+-                }
+-            }
+-        }
+-        if (engaged != (ULONG)(prev != 0L ? 1U : 0U)) {
+-            Np05jTriggerDdrRescanImmediate();
+-        }
+-        Np05jPublishPldPepLimits();
++    ULONG value;
++    if (SettingGuid == NULL || Value == NULL || ValueLength != sizeof(value) ||
++        RtlCompareMemory(SettingGuid, &NP05J_GUID_CONSOLE_DISPLAY_STATE, sizeof(GUID)) != sizeof(GUID))
++        return STATUS_SUCCESS;
++    RtlCopyMemory(&value, Value, sizeof(value));
++    if (value <= 2U) {
++#ifdef NP05J_OLED_STANDBY
++        if (Context) NpStandbyEvent((PNP05J_PEP_CONTEXT)Context, value);
++#else
++        UNREFERENCED_PARAMETER(Context);
++        NpApplyStandby(value == 0U);
++#endif
+     }
+     return STATUS_SUCCESS;
+ }
+@@ -2146,15 +2238,33 @@
+         Ctx->BclCallbackReg = ExRegisterCallback(Ctx->BclCallbackObj, Np05jPepBclCriticalCallback, NULL);
+     }
+ 
+-    /* 4d. Subscribe to GUID_CONSOLE_DISPLAY_STATE to accurately drive \Callback\QcModernStandby */
++#ifdef NP05J_OLED_STANDBY
++    /* Unavailable notifications must leave the guest on the active policy. */
++    Ctx->StandbyStopping = FALSE;
++    Ctx->StandbyInD0 = FALSE;
++    Ctx->Oled.Version = 1;
++    Ctx->Oled.Size = sizeof(Ctx->Oled);
++    if (NT_SUCCESS(WdfFdoQueryForInterface(Device, &NpAcpiStandard2, (PINTERFACE)&Ctx->Acpi,
++                                           sizeof(Ctx->Acpi), 1, NULL))) {
++        if (Ctx->Acpi.RegisterForDeviceNotifications && Ctx->Acpi.UnregisterForDeviceNotifications &&
++            NT_SUCCESS(Ctx->Acpi.RegisterForDeviceNotifications(Ctx->Acpi.Context, NpStandbyNotify, Ctx)))
++            Ctx->Oled.Subscriptions |= 1U;
++    } else {
++        RtlZeroMemory(&Ctx->Acpi, sizeof(Ctx->Acpi));
++    }
++#endif
++    /* Console display state is only one input in the native OLED profile. */
+     (VOID)PoRegisterPowerSettingCallback(
+         NULL,
+         &NP05J_GUID_CONSOLE_DISPLAY_STATE,
+         Np05jModernStandbyPowerSettingCb,
+-        NULL,
++        Ctx,
+         &Ctx->ModernStandbyPowerReg
+     );
+ 
++#ifdef NP05J_OLED_STANDBY
++    if (Ctx->ModernStandbyPowerReg) Ctx->Oled.Subscriptions |= 2U;
++#endif
+     /* 5. Create & register \Callback\Np05jThermalCap (coordinates DVFS caps with Np05jThermalPerf) */
+     RtlInitUnicodeString(&name, NP05J_THERMAL_CAP_CALLBACK_NAME);
+     InitializeObjectAttributes(&oa, &name, OBJ_CASE_INSENSITIVE, NULL, NULL);
+@@ -2209,6 +2319,21 @@
+     UNREFERENCED_PARAMETER(Queue);
+     UNREFERENCED_PARAMETER(InputBufferLength);
+ 
++#ifdef NP05J_OLED_STANDBY
++    if (IoControlCode == NP05J_OLED_STATS) {
++        PNP05J_PEP_CONTEXT ctx = GetPepContext(WdfIoQueueGetDevice(Queue));
++        PVOID buffer;
++        NTSTATUS status = WdfRequestRetrieveOutputBuffer(Request, sizeof(ctx->Oled), &buffer, NULL);
++        if (NT_SUCCESS(status)) {
++            KIRQL old;
++            KeAcquireSpinLock(&ctx->StandbyLock, &old);
++            RtlCopyMemory(buffer, &ctx->Oled, sizeof(ctx->Oled));
++            KeReleaseSpinLock(&ctx->StandbyLock, old);
++        }
++        WdfRequestCompleteWithInformation(Request, status, NT_SUCCESS(status) ? sizeof(ctx->Oled) : 0);
++        return;
++    }
++#endif
+     if (IoControlCode == IOCTL_NP05J_PEP_GET_GPU_STATS) {
+         PNP05J_PEP_GPU_STATS outStats = NULL;
+         size_t outLen = 0;
+@@ -3180,9 +3305,13 @@
+     case PEP_DPM_POWER_CONTROL_COMPLETE:
+     case PEP_DPM_REGISTER_DEBUGGER:
+     case PEP_DPM_RESET_SOC_SUBSYSTEM_ACCOUNTING:
++        return TRUE;
+     case PEP_DPM_COMPONENT_IDLE_CONSTRAINTS:
++        /* No platform idle states advertised. Decline an inconsistent
++         * nonempty request rather than report uninitialized constraints. */
++        return ((PPEP_COMPONENT_PLATFORM_CONSTRAINTS)Data)->PlatformStateCount == 0;
+     case PEP_DPM_DEVICE_IDLE_CONSTRAINTS:
+-        return TRUE;
++        return ((PPEP_DEVICE_PLATFORM_CONSTRAINTS)Data)->PlatformStateCount == 0;
+     case PEP_DPM_DEVICE_POWER_STATE: {
+         PPEP_DEVICE_POWER_STATE ps = (PPEP_DEVICE_POWER_STATE)Data;
+         PNP05J_PEP_PERF_DEV dev = Np05jHandleToPerfDev(ps->DeviceHandle);
+@@ -3531,6 +3660,9 @@
+     return STATUS_SUCCESS;
+ }
+ 
++#ifdef NP05J_OLED_STANDBY
++#define Np05jPsciC4HaltRoutine Np05jWfiHaltRoutine
++#else
+ static
+ NTSTATUS
+ Np05jPsciC4HaltRoutine(
+@@ -3570,6 +3702,8 @@
+     }
+     return STATUS_SUCCESS;
+ }
++
++#endif
+ 
+ static
+ VOID
+@@ -4264,6 +4398,11 @@
+     _In_ WDFDRIVER Driver
+     )
+ {
++#ifdef NP05J_OLED_STANDBY
++    /* Do not inherit old lab opt-ins for C4, hardware clock collapse, AMU,
++     * GPIO parking or DDR transactions. Keep the existing EL1 WFI table. */
++    gEnableSleepGpioPark = gEnableAmuFeedback = gStandbyDdrFloorEnable = 0U;
++#endif
+     WDFKEY key = NULL;
+     if (!NT_SUCCESS(WdfDriverOpenParametersRegistryKey(Driver, KEY_READ, WDF_NO_OBJECT_ATTRIBUTES, &key)) || key == NULL) {
+         return;
+@@ -4271,6 +4410,7 @@
+     UNICODE_STRING valName;
+     ULONG val = 0;
+ 
++#ifndef NP05J_OLED_STANDBY
+     RtlInitUnicodeString(&valName, L"EnablePsciC4Retention");
+     if (NT_SUCCESS(WdfRegistryQueryULong(key, &valName, &val))) {
+         gEnablePsciC4Retention = (val != 0U) ? 1U : 0U;
+@@ -4299,6 +4439,7 @@
+     if (NT_SUCCESS(WdfRegistryQueryULong(key, &valName, &val))) {
+         gEnableSleepGpioPark = (val != 0U) ? 1U : 0U;
+     }
++#endif
+     RtlInitUnicodeString(&valName, L"StandbyPerfCapPct");
+     if (NT_SUCCESS(WdfRegistryQueryULong(key, &valName, &val))) {
+         gStandbyPerfCapPct = (val <= 100U) ? val : 100U;
+@@ -4307,10 +4448,12 @@
+     if (NT_SUCCESS(WdfRegistryQueryULong(key, &valName, &val))) {
+         gStandbyPrimeCapPct = (val <= 100U) ? val : 100U;
+     }
++#ifndef NP05J_OLED_STANDBY
+     RtlInitUnicodeString(&valName, L"StandbyDdrFloorEnable");
+     if (NT_SUCCESS(WdfRegistryQueryULong(key, &valName, &val))) {
+         gStandbyDdrFloorEnable = (val != 0U) ? 1U : 0U;
+     }
++#endif
+     WdfRegistryClose(key);
+ }
+ 
+@@ -4491,6 +4634,10 @@
+     UNREFERENCED_PARAMETER(Device);
+     UNREFERENCED_PARAMETER(PreviousState);
+     InterlockedExchange(&gSystemShutdownActive, 0);
++#ifdef NP05J_OLED_STANDBY
++    /* A fresh D0 epoch must not inherit an earlier display-off or cap. */
++    NpStandbyEvent(GetPepContext(Device), NpStandbyReset);
++#endif
+     return STATUS_SUCCESS;
+ }
+ 
+@@ -4502,6 +4649,16 @@
+     )
+ {
+     UNREFERENCED_PARAMETER(Device);
++#ifdef NP05J_OLED_STANDBY
++    {
++        PNP05J_PEP_CONTEXT ctx = GetPepContext(Device);
++        KIRQL old;
++        KeAcquireSpinLock(&ctx->StandbyLock, &old);
++        ctx->StandbyInD0 = FALSE;
++        KeReleaseSpinLock(&ctx->StandbyLock, old);
++        WdfWorkItemFlush(ctx->StandbyWork);
++    }
++#endif
+     if (TargetState >= WdfPowerDeviceD3) {
+         InterlockedExchange(&gSystemShutdownActive, 1);
+         if (KeRemoveQueueDpc(&gDdrDpc)) {
+@@ -4531,6 +4688,25 @@
+     )
+ {
+     PNP05J_PEP_CONTEXT ctx = GetPepContext(Device);
++#ifdef NP05J_OLED_STANDBY
++    KIRQL old;
++    KeAcquireSpinLock(&ctx->StandbyLock, &old);
++    ctx->StandbyStopping = TRUE;
++    ctx->StandbyInD0 = FALSE;
++    KeReleaseSpinLock(&ctx->StandbyLock, old);
++    if (ctx->Oled.Subscriptions & 1U)
++        ctx->Acpi.UnregisterForDeviceNotifications(ctx->Acpi.Context);
++    if (ctx->Acpi.InterfaceDereference)
++        ctx->Acpi.InterfaceDereference(ctx->Acpi.Context);
++    RtlZeroMemory(&ctx->Acpi, sizeof(ctx->Acpi));
++    if (ctx->ModernStandbyPowerReg) {
++        (VOID)PoUnregisterPowerSettingCallback(ctx->ModernStandbyPowerReg);
++        ctx->ModernStandbyPowerReg = NULL;
++    }
++    WdfWorkItemFlush(ctx->StandbyWork);
++    InterlockedExchange(&gModernStandbyActive, 0);
++    RtlZeroMemory(&ctx->Oled, sizeof(ctx->Oled));
++#endif
+     BOOLEAN keepBootMmio = (InterlockedCompareExchange(&gPepRegistered, 0, 0) != 0);
+     WDFWORKITEM ddrWi = (WDFWORKITEM)InterlockedExchangePointer((PVOID volatile *)&gDdrWorkItem, NULL);
+     WDFWORKITEM uarWi = (WDFWORKITEM)InterlockedExchangePointer((PVOID volatile *)&gUar1TelemWork, NULL);
+@@ -4692,6 +4868,18 @@
+         }
+     }
+ 
++#ifdef NP05J_OLED_STANDBY
++    {
++        PNP05J_PEP_CONTEXT ctx = GetPepContext(device);
++        KeInitializeSpinLock(&ctx->StandbyLock);
++        WDF_WORKITEM_CONFIG_INIT(&wiConfig, NpStandbyWorker);
++        wiConfig.AutomaticSerialization = FALSE;
++        WDF_OBJECT_ATTRIBUTES_INIT(&attrs);
++        attrs.ParentObject = device;
++        status = WdfWorkItemCreate(&wiConfig, &attrs, &ctx->StandbyWork);
++        if (!NT_SUCCESS(status)) return status;
++    }
++#endif
+     WDF_WORKITEM_CONFIG_INIT(&wiConfig, Np05jDdrRpmhWorkItemCallback);
+     WDF_OBJECT_ATTRIBUTES_INIT(&attrs);
+     attrs.ParentObject = device;
+--- /dev/null
++++ b/windows-drivers/Np05jStubPep/Np05jOledStandby.h
+@@ -0,0 +1,51 @@
++/* The caller holds the state lock. This policy has no WDF or MMIO dependencies. */
++#pragma once
++
++enum {
++    NpScreenOff = 0, NpScreenOn = 1, NpScreenDim = 2,
++    NpAllDisplaysOff = 0x83, NpDisplayOn = 0x84,
++    NpSleepEntry = 0x87, NpSleepExit = 0x88, NpWakeIntent = 0x89,
++    NpStandbyReset = 0x100
++};
++
++typedef struct {
++    unsigned ConsoleOff;
++    unsigned AllOff;
++    unsigned Sleeping;
++    unsigned WakePending;
++} NP05J_OLED_PHASE;
++
++static unsigned NpOledUpdate(NP05J_OLED_PHASE *p, unsigned event)
++{
++    switch (event) {
++    case NpScreenOff:
++        p->ConsoleOff = 1;
++        break;
++    case NpScreenOn:
++    case NpScreenDim:
++    case NpStandbyReset:
++        p->ConsoleOff = 0;
++        p->AllOff = p->Sleeping = p->WakePending = 0;
++        break;
++    case NpAllDisplaysOff:
++        if (!p->WakePending) p->AllOff = 1;
++        break;
++    case NpDisplayOn:
++        /* The next session needs a fresh console and all-display off pair. */
++        p->ConsoleOff = p->AllOff = p->Sleeping = p->WakePending = 0;
++        break;
++    case NpSleepEntry:
++        if (p->AllOff && !p->WakePending) p->Sleeping = 1;
++        break;
++    case NpSleepExit:
++        p->Sleeping = 0;
++        break;
++    case NpWakeIntent:
++        if (p->AllOff) p->WakePending = 1;
++        p->Sleeping = 0;
++        break;
++    default:
++        break;
++    }
++    return p->ConsoleOff && p->AllOff && p->Sleeping && !p->WakePending;
++}
+--- /dev/null
++++ b/windows-drivers/Np05jControlCenter/Read-Np05jOledStandby.ps1
+@@ -0,0 +1,75 @@
++# Read-only snapshot, run as Administrator before and after a sleep/wake cycle.
++# Do not poll during sleep. An open handle or poll timer could affect residency.
++[CmdletBinding()]
++param([switch]$SleepStudy)
++$ErrorActionPreference = 'Stop'
++if (-not ('Np05jOledSnapshot' -as [type])) {
++    Add-Type -TypeDefinition @'
++using System;
++using System.ComponentModel;
++using System.Runtime.InteropServices;
++using Microsoft.Win32.SafeHandles;
++public static class Np05jOledSnapshot {
++    [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
++    static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sa,
++                                             uint mode, uint attr, IntPtr template);
++    [DllImport("kernel32.dll", SetLastError=true)]
++    static extern bool DeviceIoControl(SafeFileHandle handle, uint ioctl, IntPtr input,
++            uint inSize, [Out] byte[] output, uint outSize, out uint count, IntPtr overlap);
++    [DllImport("kernel32.dll", SetLastError=true)]
++    static extern uint GetSystemFirmwareTable(uint provider, uint id, [Out] byte[] bytes, uint size);
++    public static uint FadtFlags() {
++        // 'ACPI' provider, little-endian FACP table signature.
++        byte[] table = new byte[4096];
++        uint count = GetSystemFirmwareTable(0x41435049, 0x50434146, table, (uint)table.Length);
++        if (count < 116 || count > table.Length || BitConverter.ToUInt32(table,0) != 0x50434146 ||
++            BitConverter.ToUInt32(table,4) != count) throw new InvalidOperationException("Invalid FACP");
++        int sum = 0;
++        for (int i = 0; i < count; ++i) sum += table[i];
++        if ((sum & 255) != 0) throw new InvalidOperationException("FACP checksum");
++        return BitConverter.ToUInt32(table,112);
++    }
++    public static uint[] Read() {
++        using (var h = CreateFile(@"\\.\QCOM_PEPDriver",0x80000000,3,IntPtr.Zero,3,0,IntPtr.Zero)) {
++            if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
++            byte[] raw = new byte[60];
++            uint count;
++            if (!DeviceIoControl(h,0x002261d4,IntPtr.Zero,0,raw,60,out count,IntPtr.Zero))
++                throw new Win32Exception(Marshal.GetLastWin32Error());
++            if (count != 60 || BitConverter.ToUInt32(raw,0) != 1 || BitConverter.ToUInt32(raw,4) != count)
++                throw new InvalidOperationException("Wrong standby statistics version");
++            uint[] words = new uint[15];
++            Buffer.BlockCopy(raw,0,words,0,60);
++            return words;
++        }
++    }
++}
++'@
++}
++$flags = [Np05jOledSnapshot]::FadtFlags()
++"FACP=0x{0:X8} LowPowerS0Idle={1}" -f $flags, [bool]($flags -band 0x200000)
++powercfg.exe /a
++powercfg.exe /requests
++$devices = Get-CimInstance Win32_PnPSignedDriver | Where-Object {
++    $_.DeviceID -match '^ACPI\\(QCOM0F17|QCOM0F36|NUBI0505|NUBI0506)\\'
++}
++$devices | Format-Table DeviceID,DriverVersion,InfName -AutoSize
++if ($SleepStudy) {
++    $report = Join-Path $env:TEMP ("np05j-sleep-{0:yyyyMMdd-HHmmss}.html" -f (Get-Date))
++    powercfg.exe /sleepstudy /output $report
++    if ($LASTEXITCODE -ne 0) { Write-Warning 'SleepStudy unavailable' }
++}
++$owners = @(Get-CimInstance Win32_SystemDriver | Where-Object {
++    $_.Name -in @('Np05jStubPep','qcpep8750','qcpep8480') -and $_.State -eq 'Running'
++})
++if ($owners.Count -ne 1 -or $owners[0].Name -ne 'Np05jStubPep') {
++    throw 'Expected Np05jStubPep as the only running PEP. No driver settings were changed.'
++}
++$v = [Np05jOledSnapshot]::Read()
++if ($v[2] -ne 3) { Write-Warning 'Incomplete ACPI or console subscription' }
++[pscustomobject]@{
++    Subscriptions=$v[2]; LastEvent=('0x{0:X}' -f $v[3])
++    ConsoleOff=$v[4]; AllDisplaysOff=$v[5]; SleepPhase=$v[6]; WakeIntent=$v[7]
++    OffCount=$v[8]; OnCount=$v[9]; SleepEntryCount=$v[10]; SleepExitCount=$v[11]
++    WakeIntentCount=$v[12]; RequestedCap=$v[13]; AppliedCap=$v[14]
++}
+--- a/tools/build_acpi.py
++++ b/tools/build_acpi.py
+@@ -234,7 +234,7 @@
+             print(f"  [PASS] {aslc_name:10s} -> {name}.aml ({len(raw):3d} B) + Decompiled/{name}.dsl synced & verified")
+ 
+ 
+-def compile_dsdt_stage(stage: int, install_default: bool = False, enable_its: bool = False):
++def compile_dsdt_stage(stage: int, install_default: bool = False, enable_its: bool = False, oled_standby: bool = False):
+     src = NP05J_DIR / "DSDT.asl"
+     with tempfile.TemporaryDirectory() as td:
+         tdp = Path(td)
+@@ -244,6 +244,7 @@
+                 "cpp",
+                 "-P",
+                 f"-DNP05J_ACPI_STAGE={stage}",
++                f"-DNP05J_OLED_STANDBY={int(oled_standby)}",
+                 f"-DNP05J_ENABLE_GIC_ITS={1 if enable_its else 0}",
+                 str(src),
+                 str(pp_asl),
+@@ -279,6 +280,9 @@
+         assert "Device (LLCC)" not in dsl_txt, "Forbidden hardcoded-Glymur LLCC device found!"
+         assert "Device (PPX0)" not in dsl_txt, "Forbidden second-PEP PPX0 device found!"
+         assert "QCOM0F9D" not in dsl_txt, "Forbidden SC8480XP qcusbcucsi8480 (QCOM0F9D) device found!"
++        standby = oled_standby and stage == 5
++        assert ("PNP0D80" in dsl_txt) == standby
++        assert ("11e00d56-ce64-47ce-837b-1f898f9aa461" in dsl_txt.lower()) == standby
+         aml_raw = aml.read_bytes()
+         sosi_off = aml_raw.find(b"\x08SOSI\x0e")
+         assert 0 <= sosi_off and (sosi_off + 14) <= 0x1000, (
+@@ -334,6 +338,8 @@
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--stage", type=int, default=1, choices=[0, 1, 2, 3, 4, 5, 6], help="Active DSDT.aml & IORT stage to install")
++    ap.add_argument("--oled-standby", action="store_true",
++                    help="Stage 5 lab only: PEP0 standby notifications for Np05jStubPep 5.3 and native HX8874")
+     ap.add_argument("--s0ix", action="store_true", help="Enable FACP Low Power S0 Idle (Bit 21)")
+     ap.add_argument("--enable-its", action="store_true", help="Opt-in: enable GICv3 ITS 0x16040000 in MADT/IORT")
+     ap.add_argument("--no-its", action="store_true", help="Disable GICv3 ITS in MADT/IORT (EL1 INTx default)")
+@@ -344,6 +350,8 @@
+     ap.add_argument("--verify-all", action="store_true", help="Compile & verify all 6 DSDT stages")
+     args = ap.parse_args()
+ 
++    if args.oled_standby and args.stage != 5:
++        ap.error("--oled-standby requires --stage 5")
+     enable_its = bool(args.enable_its and not args.no_its)
+     enable_msi_frame = bool((not args.no_msi_frame) and (not enable_its))
+     enable_qtmr = bool(args.enable_qtmr and not args.no_qtmr)
+@@ -357,7 +365,8 @@
+     print("=== Compiling NP05J Staged DSDT (Stages 1-6) ===")
+     stages = [1, 2, 3, 4, 5, 6] if args.verify_all else [args.stage]
+     for st in stages:
+-        compile_dsdt_stage(st, install_default=(st == args.stage), enable_its=enable_its)
++        compile_dsdt_stage(st, install_default=(st == args.stage), enable_its=enable_its,
++                           oled_standby=args.oled_standby)
+     print(
+         f"[PASS] All ACPI tables compiled cleanly! Active default DSDT.aml = Stage {args.stage} "
+         f"(s0ix={args.s0ix}, its={enable_its}, msi_frame={enable_msi_frame}, qtmr={enable_qtmr})."
+--- a/tools/build_custom_wdf_linux.py
++++ b/tools/build_custom_wdf_linux.py
+@@ -574,8 +574,7 @@
+     return info
+ 
+ 
+-def build_all():
+-    wdk_c, sdk_c, sdk_arm64_c, vfs_path = ensure_wdk_nuget()
++def signing_files():
+     crt_path = CERT_DIR / "np05j_testsign.crt"
+     leaf_key = CERT_DIR / "np05j_leaf.key"
+     chain_pem = CERT_DIR / "np05j_leaf_chain.pem"
+@@ -584,19 +583,25 @@
+     assert sign_key.exists() and crt_path.exists(), (
+         "Missing backdated 2015-2045 test-signing cert! Run tools/patch_qcpmicglink_adsp.py first."
+     )
+-
+-    BUILD_DIR.mkdir(parents=True, exist_ok=True)
++    return crt_path, sign_key, sign_crt
++
++
++def build_kmdf(drivers, source_root, obj_dir, kit):
++    """Build only the requested KMDF targets, including isolated lab builds."""
++    wdk_c, sdk_c, _, vfs_path = kit
++    crt_path, sign_key, sign_crt = signing_files()
++    obj_dir.mkdir(parents=True, exist_ok=True)
+     results = []
+ 
+-    for drv in DRIVERS:
++    for drv in drivers:
+         name = drv["name"]
+-        drv_dir = WIN_DRV / name
++        drv_dir = source_root / name
+         src_rels = [f"{name}.c", *drv.get("extra_srcs", [])]
+         extra_inc_flags: list[str] = []
+         for inc_rel in drv.get("extra_includes", []):
+             extra_inc_flags.extend(["-I", str(drv_dir / inc_rel)])
+ 
+-        unsigned_sys = BUILD_DIR / f"{name}.unsigned.sys"
++        unsigned_sys = obj_dir / f"{name}.unsigned.sys"
+         final_sys = drv_dir / f"{name}.sys"
+ 
+         base_compile_flags = [
+@@ -618,6 +623,7 @@
+             "-imsvc", str(sdk_c / "Include" / KIT_VER / "shared"),
+             "-imsvc", str(sdk_c / "Include" / KIT_VER / "ucrt"),
+             *extra_inc_flags,
++            *drv.get("cflags", []),
+         ]
+ 
+         obj_files: list[Path] = []
+@@ -625,12 +631,12 @@
+             src_c = drv_dir / rel_src
+             assert src_c.is_file(), f"Missing driver C source: {src_c}"
+             stem = Path(rel_src).with_suffix("").as_posix().replace("/", "__")
+-            obj_file = BUILD_DIR / f"{name}__{stem}.obj"
++            obj_file = obj_dir / f"{name}__{stem}.obj"
+             run_checked([*base_compile_flags, f"/Fo{obj_file}", str(src_c)])
+             obj_files.append(obj_file)
+ 
+         rc_file = drv_dir / f"{name}.rc"
+-        res_file = BUILD_DIR / f"{name}.res"
++        res_file = obj_dir / f"{name}.res"
+         if rc_file.exists():
+             run_checked([
+                 "/usr/lib/llvm-18/bin/llvm-rc",
+@@ -698,6 +704,15 @@
+             f"KMDF={info['kmdf_version']} | osslsigncode=PASS ({sign_crt.name})"
+         )
+ 
++    return results
++
++
++def build_all():
++    kit = ensure_wdk_nuget()
++    results = build_kmdf(DRIVERS, WIN_DRV, BUILD_DIR, kit)
++    wdk_c, sdk_c, sdk_arm64_c, vfs_path = kit
++    crt_path, sign_key, sign_crt = signing_files()
++
+     # 10. Build & verify UMDF 2.35 + IddCx 1.11 Path B Display Driver (Np05jIddDisplay.dll)
+     idd_info = build_and_verify_idd_umdf(wdk_c, sdk_c, sdk_arm64_c, vfs_path, sign_crt, sign_key, crt_path)
+     results.append(idd_info)
+--- a/tools/emulate_bootshim_chain.py
++++ b/tools/emulate_bootshim_chain.py
+@@ -379,6 +379,7 @@
+ 
+ 
+ def main() -> int:
++    label = pathlib.Path(IMAGES).resolve().name if IMAGES else "OPT_V29"
+     print("=== Building BootShim EL2/EL1 Emulator & Real DXE Host ===")
+     mk = subprocess.run(
+         ["make", "-C", str(EMU_DIR), "clean", "all"],
+@@ -425,7 +426,7 @@
+     print(
+         f"Loaded BootShim ({len(shim_rel)} B) + Real GunyahRmDxe.efi ({len(real_rm_efi)} B) "
+         f"+ Real Np05jUsbCTypeCDxe.efi ({len(real_usbc_efi)} B) "
+-        f"+ opt-v29 RELEASE & DEBUG FDs ({len(real_fd_rel)} B).\n"
++        f"+ {label} RELEASE & DEBUG FDs ({len(real_fd_rel)} B).\n"
+     )
+ 
+     results: list[tuple[str, bool, bool, str, float]] = []
+@@ -533,7 +534,7 @@
+ 
+     # 10a..10b: Unmodified real UEFI images + XBL_DT + lossless FrameBuffer decode
+     add_case(
+-        "10a_REAL_UEFI_OPT_V29_DEBUG", True, real_img_dbg, 0xA8000000,
++        f"10a_REAL_UEFI_{label}_DEBUG", True, real_img_dbg, 0xA8000000,
+         dict(mode=MODE_REAL_UEFI_FD, load_addr=0xA8000000, dtb_addr=0xAA000000,
+              is_debug_uefi=1, capture_fb=True),
+         valid_fdt, 0xAA000000, xbl_dt_bytes=xbl_dt_fdt, timeout_s=15.0,
+@@ -545,7 +546,7 @@
+     )
+ 
+     add_case(
+-        "10b_REAL_UEFI_OPT_V29_RELEASE", True, real_img_rel, 0xA8000000,
++        f"10b_REAL_UEFI_{label}_RELEASE", True, real_img_rel, 0xA8000000,
+         dict(mode=MODE_REAL_UEFI_FD, load_addr=0xA8000000, dtb_addr=0xAA000000,
+              is_debug_uefi=0),
+         valid_fdt, 0xAA000000, xbl_dt_bytes=xbl_dt_fdt, timeout_s=15.0,
+--- /dev/null
++++ b/tools/build_oled_standby.py
+@@ -0,0 +1,88 @@
++#!/usr/bin/env python3
++"""Isolated ARM64 Np05jStubPep lab package. Never change the installed or staged PEP."""
++
++import hashlib
++import json
++import shutil
++from pathlib import Path
++
++import capstone
++import pefile
++from build_custom_wdf_linux import CERT_DIR, WDK_ROOT, WIN_DRV, build_kmdf, run_checked
++from qcdx8480_analyzer.build_cat_v2 import build_signed_cat_v2
++
++ROOT = Path(__file__).resolve().parents[1]
++LAB = ROOT / "out" / "oled_standby_v30"
++NAME = "Np05jStubPep"
++PKG = LAB / NAME
++
++
++def build():
++    PKG.mkdir(parents=True, exist_ok=True)
++    src = WIN_DRV / NAME
++    for name in (NAME + ".c", "Np05jOledStandby.h", NAME + ".inf", NAME + ".rc"):
++        text = (src / name).read_text()
++        if name.endswith(".inf"):
++            assert "12/14/2026,5.2.0.0" in text
++            text = text.replace("12/14/2026,5.2.0.0", "12/15/2026,5.3.0.0")
++            text = text.replace(
++                "Minimal Stub Power Engine Plug-in", "Native OLED Standby PEP (Lab)"
++            )
++            text = text.replace("\n", "\r\n")
++        if name.endswith(".rc"):
++            assert "5,2,0,0" in text
++            text = text.replace("5,2,0,0", "5,3,0,0")
++        (PKG / name).write_text(text.replace("5.2.0.0", "5.3.0.0"))
++    # Use an existing WDK overlay read-only. No UMDF compatibility edits.
++    kit = tuple(WDK_ROOT / d / "c" for d in ("wdk", "sdk", "sdk_arm64")) + (
++        WDK_ROOT / "vfs_overlay.json",
++    )
++    driver = {"name": NAME, "extra_libs": [], "cflags": ["-DNP05J_OLED_STANDBY=1"]}
++    (info,) = build_kmdf([driver], LAB, LAB / "obj", kit)
++    sys, inf, cat = (PKG / (NAME + ext) for ext in (".sys", ".inf", ".cat"))
++    pe = pefile.PE(str(sys))
++    version = pe.VS_FIXEDFILEINFO[0]
++    assert version.FileVersionMS == 0x50003 and version.FileVersionLS == 0
++    dis = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_LITTLE_ENDIAN)
++    dis.skipdata = True
++    for sec in pe.sections:
++        if sec.IMAGE_SCN_MEM_EXECUTE:
++            for _, _, insn, _ in dis.disasm_lite(sec.get_data(), sec.VirtualAddress):
++                assert insn not in ("smc", "hvc"), insn
++    print("ARM64 v5.3.0.0, no SMC/HVC in executable sections")
++    ca = CERT_DIR / "np05j_testsign.crt"
++    build_signed_cat_v2(
++        [(p.name, str(p), False) for p in (sys, inf)],
++        [r"ACPI\QCOM0F17", r"ACPI\VEN_QCOM&DEV_0F17"],
++        str(cat),
++        str(CERT_DIR / "np05j_leaf.crt"),
++        str(CERT_DIR / "np05j_leaf.key"),
++        str(ca),
++    )
++    run_checked(["osslsigncode", "verify", "-CAfile", str(ca), "-in", str(cat)])
++    run_checked(
++        [
++            "osslsigncode",
++            "verify",
++            "-CAfile",
++            str(ca),
++            "-catalog",
++            str(cat),
++            "-in",
++            str(sys),
++        ]
++    )
++    # osslsigncode 2.8 cannot parse standalone INF input. Check both flat
++    # subject identifiers inside the signed catalog, as used by SetupAPI.
++    for alg in ("sha1", "sha256"):
++        assert hashlib.new(alg, inf.read_bytes()).digest() in cat.read_bytes()
++    print("CAT signature, SYS catalog, INF SHA-1 and SHA-256 members verified")
++    (LAB / "build.json").write_text(json.dumps(info, indent=2))
++    stage = LAB / "stage" / NAME
++    stage.mkdir(parents=True, exist_ok=True)
++    for p in (sys, inf, cat):
++        shutil.copyfile(p, stage / p.name)
++
++
++if __name__ == "__main__":
++    build()
+--- /dev/null
++++ b/tools/verify_oled_standby.py
+@@ -0,0 +1,320 @@
++#!/usr/bin/env python3
++"""NP05J lab. Test ACPI, the portable PEP policy and native qcdx soft blank offline."""
++
++import argparse
++import hashlib
++import re
++import struct
++import subprocess
++import tempfile
++from pathlib import Path
++from uuid import UUID
++
++import emulate_bootshim_chain as em
++import pefile
++import unicorn as uc
++from dxe_patcher.audit_pakala_handoff import mu_volume, parse_fv, require
++from unicorn import arm64_const as arm
++from verify_v29_handoff import evaluate
++
++ROOT = em.ROOT
++GUID = UUID("11e00d56-ce64-47ce-837b-1f898f9aa461").bytes_le.hex(" ")
++DRIVERS = ROOT / "out/np05j_driver_staging"
++GPU = DRIVERS / "Stage5_GpuAdreno830Full/qcdx8480"
++PEP = ROOT / "windows-drivers/Np05jStubPep"
++
++
++def qcdx():
++    """Stop at the existing DSIDriver_Write entry, capture arguments and simulate return."""
++    data = (GPU / "qcdxkm8480.sys").read_bytes()
++    inf = (GPU / "qcdx8480.inf").read_text(
++        encoding="utf-16"
++        if (GPU / "qcdx8480.inf").read_bytes().startswith(b"\xff\xfe")
++        else "latin1"
++    )
++    require(
++        re.search(
++            r"(?im)^HKR,\s*Miniport\\DISPLAY,\s*PreventPowerCollapse,\s*%REG_DWORD%,\s*1\s*$",
++            inf,
++        ),
++        "missing native MDSS retention setting",
++    )
++    pe = pefile.PE(data=data, fast_load=True)
++    for rva, value in [
++        (0x19A814, "cbb50414"),
++        (0x1B2FB4, "03000014"),
++        (0x1B2FD0, "24008052"),
++        (0x1B30D0, "4b000014"),
++    ]:
++        require(
++            pe.get_data(rva, 4).hex() == value,
++            f"native display handoff changed at {rva:x}",
++        )
++    require(
++        hashlib.sha256(pe.get_data(0x2C7F40, 188)).hexdigest()
++        == "cd3163e9a4aa33dba66f88b5224437ffc86459a8360d8e2aba9fe9ce33b38a4c",
++        "review soft-blank routine",
++    )
++    cpu = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
++    for base in [0x19A000, 0x2C7000, 0x1B3000, 0x5C0000, 0x5D0000, 0x900000, 0x910000]:
++        cpu.mem_map(base, 4096)
++    cpu.mem_write(0x19A814, pe.get_data(0x19A814, 4))
++    cpu.mem_write(0x2C7F40, pe.get_data(0x2C7F40, 188))
++    calls = []
++
++    def trace(machine, pc, size, ctx):
++        if pc in (0x19A818, 0x19A88C, 0x19A95C):
++            machine.emu_stop()
++        elif pc == 0x1B3280:
++            ident, panel, kind, buf, length, flags = [
++                machine.reg_read(arm.UC_ARM64_REG_X0 + i) for i in range(6)
++            ]
++            require(
++                (ident, panel, flags) == (1, 0x901234, 0x3010),
++                "unexpected write target",
++            )
++            calls.append((kind, bytes(machine.mem_read(buf, length))))
++            machine.reg_write(arm.UC_ARM64_REG_X0, 0)
++            machine.reg_write(
++                arm.UC_ARM64_REG_PC, machine.reg_read(arm.UC_ARM64_REG_LR)
++            )
++
++    cpu.hook_add(uc.UC_HOOK_CODE, trace)
++    count = 0
++    for display, valid in [(1, True), (1, False), (2, True)]:
++        for power in (0, 1, 2):
++            for dbv in (0, 1, 0x800, 0xFFF, 0x1B20):
++                calls.clear()
++                cpu.mem_write(0x5D0AF8, struct.pack("<Q", 0x900000 if valid else 0))
++                cpu.mem_write(0x900008, struct.pack("<QQQ", 1, 0, 1))
++                cpu.mem_write(0x5C0058, struct.pack("<I", dbv))
++                for reg, val in [
++                    (arm.UC_ARM64_REG_SP, 0x910F00),
++                    (arm.UC_ARM64_REG_X21, 0x901234),
++                    (arm.UC_ARM64_REG_X23, power),
++                    (arm.UC_ARM64_REG_X24, display),
++                ]:
++                    cpu.reg_write(reg, val)
++                cpu.emu_start(0x19A814, 0, count=100)
++                if not valid or display != 1:
++                    stop, expected = 0x19A818, []
++                elif power == 1:
++                    stop, expected = (
++                        0x19A88C,
++                        [
++                            (5, b"\x29\0"),
++                            (0x39, struct.pack(">BH", 0x51, dbv or 0x800)),
++                        ],
++                    )
++                else:
++                    stop, expected = 0x19A95C, [(5, b"\x28\0")]
++                require(
++                    calls == expected
++                    and cpu.reg_read(arm.UC_ARM64_REG_PC) == stop
++                    and cpu.reg_read(arm.UC_ARM64_REG_SP) == 0x910F00,
++                    f"qcdx {display=} {power=} {dbv=} {calls=}",
++                )
++                count += 1
++    print(
++        f"PASS native qcdx {count} ARM64 paths, mocked DSI write, sha256={hashlib.sha256(data).hexdigest()}"
++    )
++
++
++def aml_run(path, commands):
++    res = subprocess.run(
++        [
++            "acpiexec",
++            "-di",
++            "-b",
++            ";".join("evaluate _SB." + x for x in commands),
++            str(path),
++        ],
++        text=True,
++        capture_output=True,
++        check=True,
++        timeout=30,
++    )
++    raw = res.stdout + res.stderr
++    require(
++        "ACPI Warning" not in raw and "Error" not in raw and "failed" not in raw,
++        raw[-1600:],
++    )
++    return raw
++
++
++def buffers(raw):
++    out = []
++    for chunk in raw.split("[Buffer] Length ")[1:]:
++        count = int(chunk.split()[0], 16)
++        lines = re.findall(r"\b[0-9A-F]{4}: ((?:[0-9A-F]{2} )+)", chunk)
++        value = bytes.fromhex(" ".join(lines))
++        require(len(value) == count, f"buffer length {len(value)}/{count}")
++        out.append(value)
++    return out
++
++
++def dsm(path):
++    def command(fn, rev=0, guid=GUID):
++        return f"PEP0._DSM ({guid}) {rev} {fn} [0]"
++
++    raw = aml_run(
++        path, [command(0), command(0, 1), command(3, 0, "00 " * 16), command(10)]
++    )
++    require(
++        buffers(raw) == [b"\xf9\x03", b"\x00", b"\x00", b"\x00"]
++        and "Notify on" not in raw,
++        "_DSM contract",
++    )
++    for seq, phases, notify in [
++        ([3, 7, 5, 6, 8, 4], [1, 3, 7, 3, 1, 0], [3, 7, 8, 4]),
++        ([3, 7, 9, 7, 8, 4], [1, 3, 9, 9, 9, 0], [3, 7, 9, 4]),
++        ([7, 5, 8, 9, 4], [0] * 5, []),
++        ([3, 3, 7, 7, 4, 4], [1, 1, 3, 3, 0, 0], [3, 7, 4]),
++        ([3, 4, 7], [1, 0, 0], [3, 4]),
++        ([3, 7, 8, 7, 8, 4], [1, 3, 1, 3, 1, 0], [3, 7, 8, 7, 8, 4]),
++    ]:
++        raw = aml_run(path, [c for fn in seq for c in (command(fn), "PEP0.PHAS")])
++        states = [int(x, 16) for x in re.findall(r"\[Integer\] = ([\dA-F]+)", raw)]
++        actual = [
++            int(x, 16) - 128
++            for x in re.findall(r"Notify on \[PEP0\].*?Value 0x([\dA-F]+)", raw)
++        ]
++        require(
++            states[1::2] == phases and actual == notify, f"{seq=} {states=} {actual=}"
++        )
++    print(
++        "PASS _DSM rev 0 mask, invalid inputs, 6 traces including wake intent and duplicate callbacks"
++    )
++
++
++def panel(path):
++    raw = aml_run(path, ["GPU0._STA", "DISP._STA", "IDD0._STA", "PEP0._STA"])
++    require(
++        [int(v, 16) for v in re.findall(r"\[Integer\] = ([\dA-F]+)", raw)]
++        == [15, 0, 0, 15],
++        "native ownership",
++    )
++    raw = aml_run(
++        path,
++        [
++            f"GPU0.ROM_ {args} 0"
++            for args in ("0 0x2000", "0x1000 0x1000", "0 0", "0x16FD 1", "0x16FC 16")
++        ],
++    )
++    first, last, empty, outside, tail = buffers(raw)
++    require(
++        len(first) == 4096
++        and len(last) == 0x6FD
++        and empty == b""
++        and outside == tail == b"\0",
++        "_ROM bounds",
++    )
++    blob = first + last
++    require(path.read_bytes().count(blob) == 1, "mismatched panel XML")
++    xml = blob.decode("ascii")
++    dt = (ROOT / "extracted/dtbo_dts/dtbo_35_id0x0.dts").read_text()
++    dt = dt.rsplit("qcom,mdss_dsi_himax_hx8874_9p06_dsc_cmd {", 1)[1].split(
++        "\n\t\t\t\t};", 1
++    )[0]
++    require(
++        "qcom,dsi-ctrl-num = <0x00 0x01>" in dt and 'panel-type = "dsi_cmd_mode"' in dt,
++        "DTB interface",
++    )
++    for tag, field, mult in [
++        ("HorizontalActive", "dsi-panel-width", 2),
++        ("VerticalActive", "dsi-panel-height", 1),
++        ("DSIDSCSliceWidth", "dsc-slice-width", 1),
++        ("DSIDSCSliceHeight", "dsc-slice-height", 1),
++    ]:
++        values = re.findall(r"qcom,mdss-" + field + r" = <(0x[0-9a-f]+)>", dt)
++        require(
++            values
++            and all(f"<{tag}>{mult * int(n, 16)}</{tag}>" in xml for n in values),
++            field,
++        )
++    require(
++        re.search(r"<DSIControllerMapping>\s*00 01\s*</DSIControllerMapping>", xml)
++        and "<DSIDSCEnable>True" in xml
++        and "<PanelName>HX8874 TM" in xml,
++        "Dual DSI XML",
++    )
++    print(
++        f"PASS GPU0 native only, HX8874 two-link XML + bounds, sha256={hashlib.sha256(blob).hexdigest()}"
++    )
++
++
++def check_image(img, s0ix):
++    fv = mu_volume(img)
++    rows = []
++    parse_fv(fv, 0, rows, [])
++    names = [row.get("ui_name") for row in rows]
++    require(
++        names.count("DisplayDxe") == 1 and "SimpleFbDxe" not in names,
++        "UEFI display ownership",
++    )
++    signature = b"FACP" + struct.pack("<I", 276)
++    require(fv.count(signature) == 1, "FACP missing")
++    flags = struct.unpack_from("<I", fv, fv.index(signature) + 112)[0]
++    require(
++        (flags & 0x300000) == (0x300000 if s0ix else 0x100000), "FACP standby mismatch"
++    )
++    print(
++        f"PASS {img.name} FACP={flags:#x} native DisplayDxe sha256={hashlib.sha256(img.read_bytes()).hexdigest()}"
++    )
++    return em.handoff_parts(img)[-1]
++
++
++def worker_test(tmp):
++    # Compile the actual worker and power callbacks with small host shims.
++    src = (PEP / "Np05jStubPep.c").read_text()
++    i = src.index("typedef struct {", src.index("#define NP05J_OLED_STATS"))
++    (tmp / "stats.h").write_text(src[i : src.index("C_ASSERT", i)])
++    i = src.index("static VOID NpApplyStandby(")
++    (tmp / "worker.h").write_text(
++        src[i : src.index("DRIVER_INITIALIZE DriverEntry;", i)]
++    )
++    for name in ("test_oled_standby", "test_oled_worker"):
++        subprocess.run(
++            [
++                "gcc",
++                "-O2",
++                "-Wall",
++                "-Wextra",
++                "-Werror",
++                "-fsanitize=address,undefined",
++                "-no-pie",
++                "-I",
++                str(tmp),
++                str(ROOT / "tools" / (name + ".c")),
++                "-o",
++                str(tmp / name),
++            ],
++            check=True,
++        )
++        subprocess.run([str(tmp / name)], check=True, timeout=20)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument(
++        "images", type=Path, help="directory containing DEBUG.img and RELEASE.img"
++    )
++    parser.add_argument("--expect-s0ix", action="store_true")
++    args = parser.parse_args()
++    debug, release = [
++        check_image(args.images / (mode + ".img"), args.expect_s0ix)
++        for mode in ("DEBUG", "RELEASE")
++    ]
++    require(debug == release, "different DSDTs")
++    with tempfile.TemporaryDirectory() as tmp:
++        worker_test(Path(tmp))
++        path = Path(tmp) / "DSDT.aml"
++        path.write_bytes(debug)
++        evaluate(debug)
++        dsm(path)
++        panel(path)
++    qcdx()
++
++
++if __name__ == "__main__":
++    main()
+--- /dev/null
++++ b/tools/test_oled_standby.c
+@@ -0,0 +1,52 @@
++/* Exercise the same policy the PEP compiles. Run with cc and sanitizers. */
++#include "../windows-drivers/Np05jStubPep/Np05jOledStandby.h"
++#include <assert.h>
++#include <stdio.h>
++
++static unsigned count;
++static void walk(NP05J_OLED_PHASE state, unsigned depth)
++{
++    static const unsigned inputs[] = {
++        NpScreenOff, NpScreenOn, NpScreenDim, NpAllDisplaysOff, NpDisplayOn,
++        NpSleepEntry, NpSleepExit, NpWakeIntent, NpStandbyReset, 0x99
++    };
++    if (!depth) return;
++    for (unsigned i = 0; i < sizeof(inputs)/sizeof(inputs[0]); ++i) {
++        NP05J_OLED_PHASE next = state;
++        unsigned event = inputs[i];
++        unsigned before = state.ConsoleOff && state.AllOff && state.Sleeping && !state.WakePending;
++        unsigned active = NpOledUpdate(&next, event);
++        ++count;
++        assert(!next.Sleeping || (next.AllOff && !next.WakePending));
++        if (active && !before) {
++            assert((event == NpSleepEntry && state.AllOff && state.ConsoleOff) ||
++                   (event == NpScreenOff && state.AllOff && state.Sleeping));
++        }
++        if (event == NpScreenOn || event == NpScreenDim || event == NpDisplayOn ||
++            event == NpSleepExit || event == NpWakeIntent || event == NpStandbyReset)
++            assert(!active);
++        if (event == 0x99) assert(before == active);
++        assert(NpOledUpdate(&next, event) == active);
++        walk(next, depth-1);
++    }
++}
++
++int main(void)
++{
++    NP05J_OLED_PHASE p = {0};
++    walk(p, 6);
++    for (unsigned i = 0; i < 10000; ++i) {
++        unsigned first = i & 1 ? NpAllDisplaysOff : NpScreenOff;
++        assert(!NpOledUpdate(&p, first));
++        assert(!NpOledUpdate(&p, first == NpScreenOff ? NpAllDisplaysOff : NpScreenOff));
++        assert(NpOledUpdate(&p, NpSleepEntry));
++        assert(!NpOledUpdate(&p, NpSleepExit));
++        assert(NpOledUpdate(&p, NpSleepEntry));
++        assert(!NpOledUpdate(&p, NpWakeIntent));
++        assert(!NpOledUpdate(&p, NpSleepEntry));
++        assert(!NpOledUpdate(&p, NpDisplayOn));
++        assert(!NpOledUpdate(&p, NpScreenOn));
++    }
++    printf("PASS %u transitions plus 10000 standby cycles\n", count);
++    return 0;
++}
+--- /dev/null
++++ b/tools/test_oled_worker.c
+@@ -0,0 +1,123 @@
++/* Build with the extracted production callback functions from verify_oled_standby.py. */
++#include "../windows-drivers/Np05jStubPep/Np05jOledStandby.h"
++#include <assert.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#define NP05J_OLED_STANDBY 1
++#define VOID void
++#define _In_
++#define _Inout_opt_
++#define _In_reads_bytes_(n)
++#define NP05J_SCMI_DOMAINS 2
++#define FALSE 0
++#define TRUE 1
++#define STATUS_SUCCESS 0
++#define DISPATCH_LEVEL 2
++#define RtlCompareMemory(a,b,n) (memcmp(a,b,n) ? 0 : (n))
++#define RtlCopyMemory memcpy
++#define InterlockedExchange(p,v) __atomic_exchange_n(p,v,__ATOMIC_SEQ_CST)
++#define InterlockedIncrement(p) __atomic_add_fetch(p,1,__ATOMIC_SEQ_CST)
++#define InterlockedCompareExchange(p,v,c) __atomic_load_n(p,__ATOMIC_SEQ_CST)
++#define GetPepContext(x) (x)
++#define WdfWorkItemGetParentObject(x) (x)
++#define KeGetCurrentIrql() 0
++#define Np05jTriggerDdrRescanImmediate() ((void)0)
++#define Np05jPublishPldPepLimits() ((void)0)
++typedef int KIRQL, NTSTATUS;
++typedef uint32_t ULONG;
++typedef int32_t LONG;
++typedef void *PVOID, *PCALLBACK_OBJECT, *WDFWORKITEM;
++typedef struct { ULONG v[4]; } GUID;
++typedef const GUID *LPCGUID;
++static GUID NP05J_GUID_CONSOLE_DISPLAY_STATE = {{1}};
++#include "stats.h"
++typedef struct {
++    NP05J_OLED_STATS_V1 Oled;
++    int StandbyLock, StandbyStopping, StandbyQueued, StandbyInD0;
++    WDFWORKITEM StandbyWork;
++} CTX, *PNP05J_PEP_CONTEXT;
++static CTX device;
++static ULONG queued, events, race, target[2];
++static LONG gModernStandbyActive, gStandbyEnterCount, gStandbyExitCount, gSystemShutdownActive;
++static LONG gScmiPepReady = 1, gDisablePpmForCpc;
++static PCALLBACK_OBJECT gModernStandbyCbGlobal = &device;
++static struct { ULONG Version, State, Reserved0, Reserved1; } gModernStandbyPayload;
++typedef struct {
++    int Ready;
++    void *SetReg;
++    ULONG MinFreqMhz, NominalFreqMhz;
++    LONG OsRequestedMhz;
++} NP05J_SCMI_DOMAIN_STATE;
++static NP05J_SCMI_DOMAIN_STATE gDom[2] = {{1,&device,10,20,30},{1,&device,40,50,0}};
++static void KeAcquireSpinLock(int *p, int *old) { assert(!*p); *old=0; *p=1; }
++static void KeReleaseSpinLock(int *p, int old) { assert(*p && !old); *p=0; }
++static void WdfWorkItemEnqueue(void *p) { assert(p==&device && !queued); queued=1; }
++static void Np05jApplyScmiDomainFreqMhz(ULONG d,ULONG mhz) { assert(!device.StandbyLock); target[d]=mhz; }
++static void NpStandbyNotify(void *, ULONG);
++static void ExNotifyCallback(void *cb, void *payload, void *unused)
++{
++    assert(cb==&device && !unused && !device.StandbyLock);
++    assert(payload==&gModernStandbyPayload && sizeof(gModernStandbyPayload)==16);
++    assert(gModernStandbyPayload.Version==1 && !gModernStandbyPayload.Reserved0 && !gModernStandbyPayload.Reserved1);
++    assert(gModernStandbyPayload.State == (ULONG)gModernStandbyActive);
++    assert(target[0]==(gModernStandbyActive?10:30) && target[1]==(gModernStandbyActive?40:50));
++    events++;
++    if (race && gModernStandbyActive) NpStandbyNotify(cb,NpWakeIntent);
++}
++#include "worker.h"
++static void service(void) { assert(queued); queued=0; NpStandbyWorker(&device); assert(!queued && !device.StandbyQueued); }
++static void display(ULONG value) {
++    Np05jModernStandbyPowerSettingCb(&NP05J_GUID_CONSOLE_DISPLAY_STATE,&value,sizeof(value),&device);
++}
++int main(void)
++{
++    ULONG off=0;
++    GUID wrong={{2}};
++    device.StandbyWork=&device;
++    NpStandbyEvent(&device,NpStandbyReset);
++    Np05jModernStandbyPowerSettingCb(&wrong,&off,4,&device);
++    Np05jModernStandbyPowerSettingCb(&NP05J_GUID_CONSOLE_DISPLAY_STATE,&off,1,&device);
++    display(99);
++    assert(!device.Oled.Phase.ConsoleOff);
++    display(0);
++    NpStandbyNotify(&device,0x83);
++    assert(!queued);
++    NpStandbyNotify(&device,0x87);
++    NpStandbyNotify(&device,0x89);
++    service();
++    assert(!events && !device.Oled.Applied);
++    for (unsigned i=0; i<10000; ++i) {
++        race=i&1;
++        display(1);
++        NpStandbyNotify(&device,0x83);
++        NpStandbyNotify(&device,0x87);
++        assert(!queued);
++        display(0);
++        service();
++        if (!race) {
++            assert(device.Oled.Applied);
++            NpStandbyNotify(&device,0x87);
++            assert(!queued);
++            NpStandbyNotify(&device,0x88);
++            service();
++        }
++        assert(!device.Oled.Applied && !gModernStandbyActive);
++        NpStandbyNotify(&device,0x84);
++    }
++    assert(gStandbyEnterCount==10000 && gStandbyExitCount==10000 && events==20000);
++    display(0);
++    NpStandbyNotify(&device,0x83);
++    NpStandbyNotify(&device,0x87);
++    device.StandbyInD0=FALSE;
++    service();
++    NpStandbyEvent(&device,NpStandbyReset);
++    assert(!queued && !device.Oled.Target);
++    display(0);
++    NpStandbyNotify(&device,0x83);
++    NpStandbyNotify(&device,0x87);
++    device.StandbyStopping=TRUE;
++    service();
++    assert(events==20000);
++    puts("PASS PEP worker with simulated WDF, SCMI and callback subscribers: 5000 ordinary + 5000 reentrant wakes, cancel, D0 exit, teardown");
++}

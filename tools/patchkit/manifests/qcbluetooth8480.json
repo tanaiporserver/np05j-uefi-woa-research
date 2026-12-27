@@ -1,0 +1,48 @@
+{
+  "input": {
+    "name": "qcbluetooth8480.sys",
+    "path": "extracted/hp_sc8480/unpacked/sp171771/src/Driver/qcbluetooth8480_WHQL/qcbluetooth8480.sys",
+    "sha256": "5044c4a29f45b355278f3444c4abd03383873aa47592952962d9406cfbbb0b76",
+    "machine": "0xAA64"
+  },
+  "output": {
+    "paths": [
+      "out/patchkit_built/qcbluetooth8480.sys"
+    ],
+    "sign": "leaf",
+    "sign_desc": "NP05J SM8750 WCN7861 Peach BT qcbluetooth8480.sys",
+    "timestamp": 1704067200
+  },
+  "patches": [
+    {
+      "id": "bt_peach_product_id_to_cln20_site1",
+      "kind": "insn",
+      "rva": "0x3bbc",
+      "file_off": "0x2fbc",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "e84b40b9",
+      "new_hex": "08048052",
+      "expect_asm": ["ldr w8, [sp, #0x48]"],
+      "asm_new": ["mov w8, #0x20"],
+      "context_sha256": "ed0e6241e28b677797d01d04c41949b7a9f0811c51cfc9a6c0c7507a01c7697f",
+      "desc": "Force WCN7861 Peach BT Product_ID (0x21/0x1E) -> 0x20 (Cologne v2.0) so clnbtfw20.tlv/clnbtnv20.bin load cleanly"
+    },
+    {
+      "id": "bt_peach_product_id_to_cln20_site2",
+      "kind": "insn",
+      "rva": "0x3984",
+      "file_off": "0x2d84",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "e96341b8",
+      "new_hex": "09048052",
+      "expect_asm": ["ldur w9, [sp, #0x16]"],
+      "asm_new": ["mov w9, #0x20"],
+      "context_sha256": "6a016bb0139721750b74351d174d0d1e2ecd3576b0d2487083693c6d3a44e36e",
+      "desc": "Force WCN7861 Peach BT Product_ID (secondary read) -> 0x20 (Cologne v2.0)"
+    }
+  ]
+}

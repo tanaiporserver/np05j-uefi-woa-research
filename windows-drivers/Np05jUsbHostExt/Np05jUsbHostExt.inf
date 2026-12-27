@@ -1,0 +1,87 @@
+;
+; Np05jUsbHostExt.inf — nubia REDMAGIC Astra (NP05J, SM8750 EL1) USB 3.2 Gen 2 Host Extension INF v2.2.1.0
+; Attaches Np05jUsbFnFilter.sys as Lower Filter under inbox usbxhci.sys for URS Host mode
+; (URS\VEN_PNP&DEV_0CA1&HOST / URS\PNP0CA1&HOST / URS\QCOMFFE1&HOST) and disables D3Cold/IdleInWorkingState.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+Provider    = %Company%
+ExtensionId = {9e6e5801-4a7d-4e3f-9d12-87500ca10002}
+DriverVer   = 12/21/2026,2.2.1.0
+CatalogFile = Np05jUsbHostExt.cat
+PnpLockDown = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[DestinationDirs]
+Np05jUsbHostExt_CopyFiles = 13
+DefaultDestDir            = 13
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+Np05jUsbFnFilter.sys = 1,,
+
+[Manufacturer]
+%Company% = Standard,NTARM64.10.0...18362
+
+[Standard.NTARM64.10.0...18362]
+%DeviceDesc% = Np05jUsbHostExt_Install, URS\VEN_PNP&DEV_0CA1&HOST
+%DeviceDesc% = Np05jUsbHostExt_Install, URS\PNP0CA1&HOST
+%DeviceDesc% = Np05jUsbHostExt_Install, URS\QCOMFFE1&HOST
+
+[Np05jUsbHostExt_Install.NT]
+CopyFiles = Np05jUsbHostExt_CopyFiles
+
+[Np05jUsbHostExt_Install.NT.Filters]
+AddFilter = Np05jUsbFnFilter,,Np05jUsbHostLowerFilter
+
+[Np05jUsbHostLowerFilter]
+FilterPosition = Lower
+
+[Np05jUsbHostExt_Install.NT.HW]
+AddReg = Np05jUsbHostExt_HW_AddReg
+
+[Np05jUsbHostExt_Install.NT.Services]
+AddService = Np05jUsbFnFilter, , Np05jUsbHostExt_Service_Inst
+
+[Np05jUsbHostExt_Install.NT.Wdf]
+KmdfService = Np05jUsbFnFilter, Np05jUsbHostExt_wdfsect
+
+[Np05jUsbHostExt_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Np05jUsbHostExt_CopyFiles]
+Np05jUsbFnFilter.sys
+
+[Np05jUsbHostExt_HW_AddReg]
+HKR,,"Np05jFilterRole",0x00010001,1
+HKR,,"D3ColdSupported",0x00010001,0
+HKR,"WDF","IdleInWorkingState",0x00010001,0
+
+[Np05jUsbHostExt_Service_Inst]
+DisplayName   = %ServiceDesc%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+Group         = filter
+ServiceBinary = %13%\Np05jUsbFnFilter.sys
+AddReg        = Np05jUsbHostExt_Service_AddReg
+
+[Np05jUsbHostExt_Service_AddReg]
+HKR,Parameters,"EnableGen2Ssp",0x00010001,1
+HKR,Parameters,"DisableU1U2",0x00010001,1
+HKR,Parameters,"DisableLpm",0x00010001,1
+HKR,Parameters,"ManageRepeater",0x00010001,1
+HKR,Parameters,"ManageQmpPhy",0x00010001,1
+
+[Strings]
+Company     = "NP05J WoA"
+DiskName    = "NP05J USB 3.2 Gen 2 Host Extension Installation Disk"
+DeviceDesc  = "NP05J SM8750 USB 3.2 Gen 2 Host Controller Extension (eUSB2 + QMP PHY)"
+ServiceDesc = "NP05J SM8750 USB 3.2 Gen 2 Host + Function Filter Service"

@@ -1,0 +1,48 @@
+{
+  "input": {
+    "name": "qcwlancol8480.sys",
+    "path": "extracted/hp_sc8480/unpacked/sp171771/src/Driver/qcwlancol8480_Enable_WHQL/qcwlancol8480.sys",
+    "sha256": "360c44179efe9ee7dc9c773b7b5e8baf6e718f61858f90ef8d3e068da98c1302",
+    "machine": "0xAA64"
+  },
+  "output": {
+    "paths": [
+      "out/patchkit_built/qcwlancol8480.sys"
+    ],
+    "sign": "leaf",
+    "sign_desc": "NP05J SM8750 WCN7861 Peach Wi-Fi 7 qcwlancol8480.sys",
+    "timestamp": 1704067200
+  },
+  "patches": [
+    {
+      "id": "wlancol_peach_dev110e_hw_ver_branch1",
+      "kind": "insn",
+      "rva": "0x1c6cec",
+      "file_off": "0x1c60ec",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "08048052",
+      "new_hex": "a8048052",
+      "expect_asm": ["mov w8, #0x20"],
+      "asm_new": ["mov w8, #0x25"],
+      "context_sha256": "49534794b1df06c1c58d15031214ddc725b513875752d1b6667bc965771ec5eb",
+      "desc": "Map WCN7861 Peach PCI 17CB:110E to valid Cologne v2.0 HAL target (0x25) to prevent NULL-deref BSOD"
+    },
+    {
+      "id": "wlancol_peach_dev110e_hw_ver_branch2",
+      "kind": "insn",
+      "rva": "0x1c6cf4",
+      "file_off": "0x1c60f4",
+      "section": ".text",
+      "require_flags_set": ["MEM_EXECUTE", "MEM_READ", "MEM_NOT_PAGED"],
+      "require_flags_clear": ["MEM_WRITE"],
+      "expect_hex": "a8048052",
+      "new_hex": "48058052",
+      "expect_asm": ["mov w8, #0x25"],
+      "asm_new": ["mov w8, #0x2a"],
+      "context_sha256": "34a345490b54d90a7c7146acf64caf912bc52934e3af615eadc1e55ef71d931b",
+      "desc": "Map WCN7861 Peach Rev 2.0 target enum to 0x2a so HAL/firmware table resolves cleanly"
+    }
+  ]
+}

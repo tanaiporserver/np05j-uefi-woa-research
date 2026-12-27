@@ -1,0 +1,43 @@
+##
+#  Np05jGpuPrepDxe — Stage 5 Adreno 830v2 (0x44050001) GPU Power/Clock Prep DXE
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jGpuPrepDxe
+  FILE_GUID                      = 4E503035-4A04-4750-5500-000000008750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jGpuPrepEntry
+
+[Sources]
+  Np05jGpuPrepDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  ArmLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  TimerLib
+
+[Guids]
+  gEfiEventExitBootServicesGuid
+  gEfiEventBeforeExitBootServicesGuid
+  gEfiEventReadyToBootGuid
+  gEfiGlobalVariableGuid
+
+[Protocols]
+  gEfiClockProtocolGuid
+
+[Depex]
+  gEfiClockProtocolGuid
