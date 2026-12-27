@@ -35,6 +35,7 @@
 
 [Protocols]
   gNp05jUsbCTypeCProtocolGuid
+  gNp05jGpuDiagProtocolGuid
   gQcomAcpiPlatformProtocolGuid
   gEfiAcpiTableProtocolGuid
   gEfiAcpiSdtProtocolGuid

@@ -33,6 +33,7 @@
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/DevicePath.h>
 #include <Protocol/EFIClock.h>
+#include <Protocol/Np05jGpuDiag.h>
 
 #define ADRENO_830V2_CHIP_ID          0x44050001U
 #define SM8750_GMU_CLK_HZ             500000000U
@@ -101,10 +102,18 @@ STATIC CONST UINT32 mEbsQuiesceSpis[] = {
 #define SM8750_GICR_ICACTIVER0          0x0380ULL
 #define SM8750_GICR_MAX_FRAMES          16U
 
-STATIC EFI_EVENT mExitBootServicesEvent       = NULL;
-STATIC EFI_EVENT mBeforeExitBootServicesEvent = NULL;
-STATIC EFI_EVENT mReadyToBootEvent            = NULL;
-STATIC BOOLEAN   mGpuPrepDone                 = FALSE;
+STATIC EFI_EVENT           mExitBootServicesEvent       = NULL;
+STATIC EFI_EVENT           mBeforeExitBootServicesEvent = NULL;
+STATIC EFI_EVENT           mReadyToBootEvent            = NULL;
+STATIC BOOLEAN             mGpuPrepDone                 = FALSE;
+STATIC NP05J_GPU_DIAG_DATA mGpuDiag = {
+  NP05J_GPU_DIAG_MAGIC,
+  NP05J_GPU_DIAG_VERSION,
+  0U, 0U, 0U,
+  0U, 0U,
+  0U, 0U,
+  0U, 0U, 0U
+};
 
 /* Primary DT-verified GPU CX GDSC (vendor_boot_5.dts: qcom,gdsc@3d99080, used by stock CPRDxe.efi).
  * gx_clkctl_gx_gdsc stays owned by WinGMU_5 (0x50020025). */
@@ -594,11 +603,27 @@ Np05jGpuIsCurrentBootOptionUefiTool (
 }
 
 STATIC
-VOID
+EFI_STATUS
 EFIAPI
-OnReadyToBootGpuPrep (
-  IN EFI_EVENT Event,
-  IN VOID     *Context
+Np05jGpuPublishDiagVar (
+  IN NP05J_GPU_DIAG_PROTOCOL *This
+  )
+{
+  (VOID)This;
+  return gRT->SetVariable (
+                NP05J_GPU_DIAG_VAR_NAME,
+                &gNp05jGpuDiagProtocolGuid,
+                EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                sizeof (mGpuDiag),
+                &mGpuDiag
+                );
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+Np05jGpuEnsurePrepared (
+  IN NP05J_GPU_DIAG_PROTOCOL *This
   )
 {
   EFI_STATUS          Status;
@@ -611,26 +636,35 @@ OnReadyToBootGpuPrep (
   UINT32              SmmuGdsOk  = 0;
   BOOLEAN             CxEnabled  = FALSE;
 
-  (VOID)Event;
-  (VOID)Context;
+  (VOID)This;
+
+  mGpuDiag.Magic        = NP05J_GPU_DIAG_MAGIC;
+  mGpuDiag.Version      = NP05J_GPU_DIAG_VERSION;
+  mGpuDiag.SmmuGdsTotal = (UINT32)ARRAY_SIZE (mGpuSmmuVoteGdscs);
+  mGpuDiag.ClksTotal    = (UINT32)ARRAY_SIZE (mGpuClocks);
 
   if (mGpuPrepDone) {
-    return;
+    return EFI_SUCCESS;
   }
 
   /* Keep GPU CX rail & 500 MHz GMU clock cold when launching UEFI tools (Fastboot/MassStorage/Shell).
    * Do NOT set mGpuPrepDone so a subsequent OS boot after exiting Shell still brings GPU CX online. */
   if (Np05jGpuIsCurrentBootOptionUefiTool ()) {
+    mGpuDiag.UefiToolSkipped = 1U;
+    (VOID)Np05jGpuPublishDiagVar (NULL);
     DEBUG ((DEBUG_INFO, "[Np05jGpuPrepDxe] ReadyToBoot: UEFI tool active; keeping GPU CX cold.\n"));
-    return;
+    return EFI_SUCCESS;
   }
 
-  mGpuPrepDone = TRUE;
+  mGpuPrepDone             = TRUE;
+  mGpuDiag.PrepAttempted   = 1U;
+  mGpuDiag.UefiToolSkipped = 0U;
 
   Status = gBS->LocateProtocol (&gEfiClockProtocolGuid, NULL, (VOID **)&Clock);
   if (EFI_ERROR (Status) || Clock == NULL) {
+    (VOID)Np05jGpuPublishDiagVar (NULL);
     DEBUG ((DEBUG_WARN, "[Np05jGpuPrepDxe] EFI_CLOCK_PROTOCOL unavailable (%r); skipping GPU prep.\n", Status));
-    return;
+    return Status;
   }
 
   /* 1. Enable gcc_gpu_cfg_ahb_clk first so GPUCC AHB bus (0x03D90000) is clocked before GDSCs */
@@ -681,9 +715,36 @@ OnReadyToBootGpuPrep (
   Np05jPreAuthGpuZapPas13 ();
 #endif
 
+  mGpuDiag.CxEnabled = CxEnabled ? 1U : 0U;
+  mGpuDiag.SmmuGdsOk = SmmuGdsOk;
+  mGpuDiag.ClksOk    = ClksOk;
+  mGpuDiag.GmuFreqHz = ResultFreq;
+  (VOID)Np05jGpuPublishDiagVar (NULL);
+
   DEBUG ((DEBUG_WARN, "[Np05jGpuPrepDxe] ReadyToBoot Done: CX=%d SmmuGds=%u/%u clks=%u/%u (CX_GMU=%u Hz).\n",
     CxEnabled, SmmuGdsOk, (UINT32)ARRAY_SIZE (mGpuSmmuVoteGdscs),
     ClksOk, (UINT32)ARRAY_SIZE (mGpuClocks), ResultFreq));
+  return EFI_SUCCESS;
+}
+
+STATIC NP05J_GPU_DIAG_PROTOCOL mGpuDiagProtocol = {
+  NP05J_GPU_DIAG_REVISION,
+  &mGpuDiag,
+  Np05jGpuEnsurePrepared,
+  Np05jGpuPublishDiagVar
+};
+
+STATIC
+VOID
+EFIAPI
+OnReadyToBootGpuPrep (
+  IN EFI_EVENT Event,
+  IN VOID     *Context
+  )
+{
+  (VOID)Event;
+  (VOID)Context;
+  (VOID)Np05jGpuEnsurePrepared (&mGpuDiagProtocol);
 }
 
 EFI_STATUS
@@ -694,6 +755,7 @@ Np05jGpuPrepEntry (
   )
 {
   EFI_STATUS Status;
+  EFI_HANDLE DiagHandle = NULL;
 
   (VOID)ImageHandle;
   (VOID)SystemTable;
@@ -703,6 +765,16 @@ Np05jGpuPrepEntry (
 
   /* Layer-4 Watchdog Guard: disarm 5-minute EFI watchdog early in Np05jGpuPrepEntry */
   (VOID)gBS->SetWatchdogTimer (0, 0x0000ULL, 0, NULL);
+
+  /* Install Np05jGpuDiag protocol so Np05jAcpiPlatformDxe can gate GUOK deterministically */
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &DiagHandle,
+                  &gNp05jGpuDiagProtocolGuid,
+                  &mGpuDiagProtocol,
+                  NULL
+                  );
+  DEBUG ((DEBUG_INFO, "[Np05jGpuPrepDxe] Np05jGpuDiag protocol installed -> %r\n", Status));
+  (VOID)Np05jGpuPublishDiagVar (&mGpuDiagProtocol);
 
   /* Always register ExitBootServices() IPCC/QUP/SPI/GICR IRQ quiesce callback */
   Status = gBS->CreateEventEx (

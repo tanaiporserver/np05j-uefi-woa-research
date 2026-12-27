@@ -268,6 +268,13 @@ InstallPcie0DiagProtocol (
                &mPcie0Diag,
                NULL
                );
+  (VOID)gRT->SetVariable (
+               L"Np05jPcieDiag",
+               &mNp05jPcie0DiagGuid,
+               EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+               sizeof (mPcie0Diag),
+               &mPcie0Diag
+               );
 }
 
 /* ============================================================================

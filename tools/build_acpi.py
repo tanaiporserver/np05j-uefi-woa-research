@@ -398,7 +398,7 @@ def main():
                     help="Stage 5 lab only: PEP0 notifications for the native HX8874 standby profile")
     ap.add_argument("--coord-s0ix", action="store_true",
                     help="Stage 5 qcpep8750 lab only, expose the read-only RPMh statistics resource")
-    ap.add_argument("--vpu-pilot", action="store_true",
+    ap.add_argument("--vpu-pilot", "--vpu", dest="vpu_pilot", action="store_true",
                     help="Stage 5 Iris VPU35 pilot only: expose SCM0/PIL0/TREE alongside Stage 5 GPU0")
     ap.add_argument("--s0ix", action="store_true", help="Enable FACP Low Power S0 Idle (Bit 21)")
     ap.add_argument("--enable-reset-reg", action="store_true",

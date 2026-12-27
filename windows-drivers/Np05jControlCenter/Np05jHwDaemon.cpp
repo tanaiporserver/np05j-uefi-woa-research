@@ -457,6 +457,77 @@ static void EnsureUcmUcsiHealthyOnce(void)
     }
 }
 
+/* TB522FU-inspired AbandonedBatteryCount=1 Self-Healing:
+ * Wait 20s after boot, then check every 60s (max 2 attempts/boot).
+ * If GetSystemPowerStatus reports BatteryFlag==128 (no system battery) or BatteryLifePercent==255
+ * while ADSP is confirmed alive via Np05jThermalPerf or Np05jChargeBypass, restart ACPI\QCOM0F2A\0. */
+static void CheckAndHealAbandonedBattery(void)
+{
+    static volatile LONG sAttempts = 0;
+    if (sAttempts >= 2) return;
+    DWORD regAttempts = Np05jRegGetRuntimeDw(L"BattHealAttempts", 0U);
+    if (regAttempts >= 2U) {
+        sAttempts = (LONG)regAttempts;
+        return;
+    }
+
+    SYSTEM_POWER_STATUS sps = {};
+    if (!GetSystemPowerStatus(&sps)) return;
+    DWORD packedFlag = (DWORD)sps.BatteryFlag | ((DWORD)sps.BatteryLifePercent << 8);
+    (void)Np05jRegSetRuntimeDw(L"BattLastPowerFlag", packedFlag);
+    if (sps.BatteryFlag != 128 && sps.BatteryLifePercent != 255) return;
+
+    /* Confirm ADSP/PMIC stack is responding before restarting battery miniclass */
+    BOOL adspLive = FALSE;
+    NP05J_ADAPTIVE_STATUS adap = {};
+    NP05J_CHARGE_STATE chg = {};
+    if (SendDevIoctl(NP05J_THERM_WIN32_PATH, IOCTL_NP05J_GET_ADAPTIVE_STATUS, NULL, 0, &adap, sizeof(adap))) {
+        adspLive = TRUE;
+    } else if (SendDevIoctl(NP05J_CHG_WIN32_PATH, IOCTL_NP05J_CHARGE_GET_STATE, NULL, 0, &chg, sizeof(chg))) {
+        adspLive = TRUE;
+    }
+    if (!adspLive) {
+        WriteDaemonLogDec("BATT_HEAL_SKIP_NO_ADSP flag=", packedFlag);
+        return;
+    }
+
+    DWORD nextAttempt = regAttempts + 1U;
+    sAttempts = (LONG)nextAttempt;
+    (void)Np05jRegSetRuntimeDw(L"BattHealAttempts", nextAttempt);
+    (void)Np05jRegSetRuntimeDw(L"BattLastHealTick", GetTickCount());
+    WriteDaemonLogDec("BATT_HEAL_RESTART attempt=", nextAttempt);
+
+    WCHAR cmd[] = L"pnputil.exe /restart-device \"ACPI\\QCOM0F2A\\0\"";
+    STARTUPINFOW si = {};
+    PROCESS_INFORMATION pi = {};
+    si.cb = sizeof(si);
+    if (CreateProcessW(L"C:\\Windows\\System32\\pnputil.exe", cmd, NULL, NULL, FALSE,
+            CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 10000);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+static DWORD WINAPI BatteryHealThread(LPVOID)
+{
+    if (gStopEvent) {
+        if (WaitForSingleObject(gStopEvent, 20000) == WAIT_OBJECT_0) return 0;
+    } else {
+        Sleep(20000);
+    }
+    while (!gStopping) {
+        CheckAndHealAbandonedBattery();
+        if (Np05jRegGetRuntimeDw(L"BattHealAttempts", 0U) >= 2U) break;
+        if (gStopEvent) {
+            if (WaitForSingleObject(gStopEvent, 60000) == WAIT_OBJECT_0) break;
+        } else {
+            Sleep(60000);
+        }
+    }
+    return 0;
+}
+
 /* Overlapped IOCTL helper that wakes immediately on gStopEvent OR PnP QueryRemove via CancelIoEx */
 static BOOL OverlappedIoctlWaitStop(HANDLE h, HANDLE hExtraAbort, DWORD ioctl, PVOID inBuf, DWORD inSz, PVOID outBuf, DWORD outSz, DWORD* outRet)
 {
@@ -1323,11 +1394,12 @@ static void RunOrchestrator()
         gDispPowerNotify = gRegPowerNotify((HANDLE)gSvcStatusHandle, &GUID_CONSOLE_DISPLAY_STATE_Loc, DEVICE_NOTIFY_SERVICE_HANDLE);
     }
 
-    HANDLE threads[4];
+    HANDLE threads[5];
     threads[0] = CreateThread(NULL, 0, ButtonEventThread,     NULL, 0, NULL);
     threads[1] = CreateThread(NULL, 0, OrientationSyncThread, NULL, 0, NULL);
     threads[2] = CreateThread(NULL, 0, Haptics4DThread,       NULL, 0, NULL);
     threads[3] = CreateThread(NULL, 0, GpuPolicyThread,       NULL, 0, NULL);
+    threads[4] = CreateThread(NULL, 0, BatteryHealThread,     NULL, 0, NULL);
 
     EnsureCoolPowerSettingsOnce();
     StartWinEffectivePowerModeMonitor();
@@ -1344,8 +1416,8 @@ static void RunOrchestrator()
         (void)gUnregPowerNotify(gDispPowerNotify);
         gDispPowerNotify = NULL;
     }
-    DWORD wr = WaitForMultipleObjects(4, threads, TRUE, 5000);
-    for (int i = 0; i < 4; i++) if (threads[i]) CloseHandle(threads[i]);
+    DWORD wr = WaitForMultipleObjects(5, threads, TRUE, 5000);
+    for (int i = 0; i < 5; i++) if (threads[i]) CloseHandle(threads[i]);
     if (wr == WAIT_OBJECT_0) {
         if (gGameSpaceEvent)   { CloseHandle(gGameSpaceEvent);   gGameSpaceEvent = NULL; }
         if (gDisplayWakeEvent) { CloseHandle(gDisplayWakeEvent); gDisplayWakeEvent = NULL; }

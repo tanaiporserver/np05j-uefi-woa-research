@@ -1,0 +1,33 @@
+<Window
+    x:Class="Np05jControlCenterUi.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="NP05J REDMAGIC Astra Control Center">
+    <Grid Background="#14161B">
+        <NavigationView
+            x:Name="NavView"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            SelectionChanged="NavView_SelectionChanged"
+            PaneDisplayMode="Left">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Power &amp; Profile" Tag="power" Icon="Setting" />
+                <NavigationViewItem Content="Fan &amp; Charge" Tag="fan" Icon="Repair" />
+                <NavigationViewItem Content="Display &amp; Touch" Tag="display" Icon="CellPhone" />
+                <NavigationViewItem Content="RGB &amp; Haptics" Tag="rgb" Icon="Highlight" />
+                <NavigationViewItem Content="Audio &amp; Camera" Tag="audio" Icon="Audio" />
+                <NavigationViewItem Content="USB &amp; UEFI Diag" Tag="diag" Icon="Diagnostic" />
+            </NavigationView.MenuItems>
+            <ScrollViewer Padding="24">
+                <StackPanel Spacing="14">
+                    <TextBlock x:Name="SectionTitle" Text="Power &amp; Profile" FontSize="24" FontWeight="SemiBold" Foreground="#E6EDF3" />
+                    <Border Background="#1E222B" CornerRadius="8" Padding="16">
+                        <TextBlock x:Name="TelemetryText" FontFamily="Consolas" FontSize="13" Foreground="#E6EDF3" TextWrapping="Wrap" Text="Loading..." />
+                    </Border>
+                    <StackPanel x:Name="ActionPanel" Orientation="Horizontal" Spacing="10" />
+                    <TextBlock x:Name="StatusText" FontSize="13" Foreground="#E63946" Text="Ready" />
+                </StackPanel>
+            </ScrollViewer>
+        </NavigationView>
+    </Grid>
+</Window>

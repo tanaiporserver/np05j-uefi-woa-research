@@ -2731,6 +2731,10 @@ DefinitionBlock ("DSDT.aml", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
             Method (_STA, 0, NotSerialized) { Return (0x0F) }
         }
 
+        /* Dynamic UEFI GPU0 CX gating (BytePrefix 0x0F -> 0x00 keeps AML length invariant).
+         * Defaults ON if unpatched; Np05jAcpiPlatformDxe sets 0x00 when OS-boot CX prep fails. */
+        Name (GUOK, 0x0F)
+
         Device (GPU0)
         {
             Name (_HID, "QCOM0F36")
@@ -2754,7 +2758,11 @@ DefinitionBlock ("DSDT.aml", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
                 \_SB.LLC0
             })
 #endif
-            Method (_STA, 0, NotSerialized) { Return (0x0F) }
+            Method (_STA, 0, NotSerialized)
+            {
+                If (LEqual (GUOK, 0x0F)) { Return (0x0F) }
+                Return (Zero)
+            }
             Name (_CRS, ResourceTemplate ()
             {
                 Memory32Fixed (ReadWrite, 0x0AE00000, 0x00200000) // [0] MDP_REGS (2 MB)

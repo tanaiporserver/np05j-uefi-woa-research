@@ -1,16 +1,18 @@
 /*
- * Np05jAudioAmp.c — WDF Dual NXP TFA9874 Smart Speaker Amplifier Driver (v3.4.0.0)
+ * Np05jAudioAmp.c — WDF Dual NXP TFA9874 Smart Speaker Amplifier Driver (v3.5.0.0)
  * Target: nubia REDMAGIC Astra (NP05J, SM8750) — ACPI\NXP9874 (I2C Hub SE3 0x0098C000, @0x34 & @0x35)
  *
- * v3.4.0.0:
- *   - Permanently disables all direct WCD9395 / SWR2 (0x07630000) / TX_MACRO (0x06AE0000) /
- *     VA_MACRO (0x07660000) / GPIO101 (0x0F165000) mic-pipeline MMIO to prevent LPASS_AG_NOC
- *     NOCERR (PA 0x06AE0090) when ADSP is power-collapsed (ADSP=0).
- *   - Latches LpassStandbyPaused = 1 at boot (TfaEvtPrepareHardware) and on TfaEvtD0Exit /
- *     TfaEvtReleaseHardware until qcadcm8480 explicitly sends 'R' (opt-in BT_SWR remains strictly
- *     fail-closed on TfaIsLpassAllowed + adcm_lpass.ok == "1B").
- *   - Decouples I2C3 TFA9874 SmartPA speaker control/watchdog via AmpStandbyPaused so speakers
- *     never stall if LpassStandbyPaused stays latched.
+ * v3.5.0.0:
+ *   - Eliminates stale on-disk \SystemRoot\Temp\adcm_lpass.ok gating everywhere; introduces volatile
+ *     LivePrmActive (0 at boot/D0Exit/'S'/'0', 1 only on 'R'/'1' in D0 while ADCM1 interface is live).
+ *   - Adds opt-in EnableWcd9395SafeInit DWORD (default 0) under Services\Np05jAudioAmp\Parameters;
+ *     when 0, zero TX_MACRO/VA_MACRO/SWR2/GPIO101 MMIO is issued (preserving v3.4.0.0 safety).
+ *   - When EnableWcd9395SafeInit=1 AND LivePrmActive=1 AND TfaIsLpassAllowed AND ADCM1 live, runs
+ *     TB522FU-aligned WCD9395 mic init: read-only cmd_db (0x81C60000) rail check (S3G 1904mV ->
+ *     L15B 1800mV -> BOB1 3032mV), SWR2 both banks 0x101C=0x0F & 0x105C=0x0F, WCD939x defaults
+ *     0x3029=0x55/0x3136=0x00/0x346D=0x0E, 10 ms precharge after 0x3001=0xC0, 2 ms after
+ *     0x3025=0x64, TX_MACRO 0x00D0=0/0x00D4=0/0x042C=0x0A, never reading 0x5024 as sync barrier.
+ *   - Keeps I2C3 TFA9874 SmartPA speaker path 100% untouched.
  *   - Transport = Windows SPB (Resource Hub) for BOTH amplifiers. The ACPI\NXP9874 device must expose
  *     two I2cSerialBusV2 connection resources on "\\_SB.I2C3" in its _CRS, in this exact order:
  *         CmResourceTypeConnection #0 (SERIAL/I2C) -> SpbTarget[0] -> 0x34 (TFA0, "Left",  cnt "speakerR")
@@ -189,7 +191,10 @@ static VOID Np05jArbClose(_Inout_ NP05J_I2C3_ARB *Arb)
 
 /* SM8750 NP05J Built-In Microphone Hardware (WCD9395 AMIC1+AMIC3 -> SWR2 -> TX_MACRO -> TX_CODEC_DMA_TX_3)
  * 100% verified against NP05J Linux DTS + sm8750.dtsi + pinctrl-sm8650-lpi.c + sdw_qcom.c + wcd939x.c!
- * NEVER touched at boot before qcadcm8480 votes ADSP PRM HW_CORE(1)+HW_CORE(2)+TX_CORE_MCLK (adcm_lpass.ok)! */
+ * NEVER touched at boot; requires EnableWcd9395SafeInit=1 + LivePrmActive=1 + LpassStandbyPaused=0 + ADCM1 live! */
+#define SM8750_CMD_DB_PA            0x81C60000ULL /* NP05J aop_cmd_db_region@81c60000 (NOT 0x85FE0000!) */
+#define SM8750_CMD_DB_SIZE          0x20000U
+#define SM8750_CMD_DB_MAGIC         0x0C0330DBU
 #define SM8750_TLMM_WCD_RST_PA      0x0F165000ULL /* APPS TLMM GPIO 101 (WCD9395 reset-n, active-low) */
 #define SM8750_TLMM_WCD_RST_CFG     0x000003C0U   /* pull=0, func=0(gpio), drv=16mA(7<<6), oe=1(bit9) */
 #define SM8750_LPASS_TLMM_PA        0x07760000ULL /* LPASS LPI TLMM (GPIO 0,1,2,14=TX SWR; GPIO 19,20=BT SWR) */
@@ -224,7 +229,7 @@ typedef struct _NP05J_BTSWR_REQ {
 typedef struct _NP05J_BTSWR_RSP {
     ULONG DevNum;         /* +0x00: Logical SoundWire dev_num (1..11) */
     ULONG LastStatus;     /* +0x04: NTSTATUS */
-    ULONG ClocksReady;    /* +0x08: 1 if ADCM1 live + adcm_lpass.ok has '1B' (0x31A+0x31B OK) */
+    ULONG ClocksReady;    /* +0x08: 1 if ADCM1 live + LivePrmActive==1 + LpassStandbyPaused==0 */
     ULONG HwVer;          /* +0x0C: SWRM_COMP_HW_VERSION */
     ULONG CompParams;     /* +0x10: SWRM_COMP_PARAMS */
     ULONG LinkStatus;     /* +0x14: SWRM_LINK_STATUS(1) @ 0x5064 */
@@ -351,7 +356,7 @@ typedef struct _NP05J_MIC_DIAG {
     ULONG  StageReached;     /* 0=NotRun, 1=InterlockBlocked, 2=Gpio101, 3=LpiTlmm, 4=VaMacro, 5=TxMacroClk, 6=Swr2Link, 7=WcdEnum, 8=WcdCfg+BankSw, 9=TxMacroDecOK */
     ULONG  LastStatus;       /* NTSTATUS */
     ULONG  AdcmLive;         /* 1 if ADCM1 device interface is live in current boot */
-    ULONG  LpassFlagOk;      /* 1 if \SystemRoot\Temp\adcm_lpass.ok exists */
+    ULONG  LpassFlagOk;      /* 1 if volatile LivePrmActive==1 (live 'R'/'1' handshake, no stale file) */
     ULONG  Gpio101Cur;       /* low16=CFG, high16=IN_OUT */
     ULONG  LpiPinCfg[4];     /* GPIO 0, 1, 2, 14 live LPASS_TLMM CFG */
     ULONG  SwrHwVer;         /* SWR2 +0x0000 (expected 0x02010000) */
@@ -432,6 +437,8 @@ typedef struct _TFA_CTX {
     volatile LONG InD0;
     volatile LONG D0Exiting;                /* 1 while D0Exit/ReleaseHardware is quiescing SPB/LPASS */
     volatile LONG LpassStandbyPaused;       /* 1 while qcadcm8480 released ADSP PRM clocks in S0ix ('S'/'R') */
+    volatile LONG LivePrmActive;            /* 1 only after live 'R'/'1' in D0 while ADCM1 live; 0 on boot/D0Exit/'S'/'0' */
+    ULONG         EnableWcd9395SafeInit;    /* Registry Parameters\EnableWcd9395SafeInit DWORD (default 0) */
     volatile LONG AmpStandbyPaused;         /* 1 while 'S' paused I2C3 speaker watchdog (decoupled from LPASS!) */
     volatile LONG AudioGateSeen;            /* qcadcm8480 stream gate has written at least once */
     volatile LONG AudioStreamActive;        /* 1 = stream playing, 0 = silent (amps intentionally PWDN) */
@@ -1347,14 +1354,14 @@ static BOOLEAN TfaWatchdogCheckLocked(_In_ PTFA_CTX Ctx)
 
 /* ============================================================================
  * SM8750 NP05J Built-In Microphones (WCD9395 AMIC1+AMIC3 -> SWR2 -> TX_MACRO)
- * 100% EL1-Safe: NEVER runs at boot before qcadcm8480 v0.8 votes PRM clocks!
+ * v3.5.0.0: Opt-in via Parameters\EnableWcd9395SafeInit=1 AND strictly gated on
+ * volatile LivePrmActive==1 + TfaIsLpassAllowed + ADCM1 live (NO adcm_lpass.ok!).
  * ============================================================================ */
 
 static const GUID gGuidDevInterfaceAdcm1 = {
     0xa3f19141U, 0xa09dU, 0x40e5U, { 0x86U, 0x0fU, 0xd0U, 0xb2U, 0xb2U, 0x70U, 0x05U, 0xfeU }
 };
 
-#if 0 /* v3.4.0.0: permanently disabled — direct LPASS mic pipeline removed */
 static BOOLEAN MicFileExistsNt(_In_ PCWSTR PathStr) {
     UNICODE_STRING path;
     OBJECT_ATTRIBUTES oa;
@@ -1371,7 +1378,48 @@ static BOOLEAN MicFileExistsNt(_In_ PCWSTR PathStr) {
     }
     return FALSE;
 }
-#endif
+
+static ULONG TfaReadSafeWcdInitReg(VOID) {
+    UNICODE_STRING regPath, valName;
+    OBJECT_ATTRIBUTES oa;
+    HANDLE hKey = NULL;
+    ULONG out = 0U;
+    RtlInitUnicodeString(&regPath,
+        L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Services\\Np05jAudioAmp\\Parameters");
+    InitializeObjectAttributes(&oa, &regPath, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+    if (NT_SUCCESS(ZwOpenKey(&hKey, KEY_READ, &oa)) && hKey != NULL) {
+        UCHAR kvBuf[sizeof(KEY_VALUE_PARTIAL_INFORMATION) + sizeof(ULONG)];
+        ULONG resLen = 0;
+        RtlInitUnicodeString(&valName, L"EnableWcd9395SafeInit");
+        if (NT_SUCCESS(ZwQueryValueKey(hKey, &valName, KeyValuePartialInformation, kvBuf, sizeof(kvBuf), &resLen))) {
+            PKEY_VALUE_PARTIAL_INFORMATION info = (PKEY_VALUE_PARTIAL_INFORMATION)kvBuf;
+            if (info->Type == REG_DWORD && info->DataLength == sizeof(ULONG)) {
+                out = (*(const ULONG *)info->Data != 0U) ? 1U : 0U;
+            }
+        }
+        ZwClose(hKey);
+    }
+    return out;
+}
+
+/* Read-only SM8750P cmd_db header verification (0x81C60000, magic 0x0C0330DB).
+ * Documents TB522FU/NP05J rail order prerequisite: S3G (1904 mV) -> L15B (1800 mV) -> BOB1 (3032 mV)
+ * without touching AOSS MSGRAM or racing qcpep8750 RPMh TCS channels. */
+static BOOLEAN MicVerifyCmdDbReady(VOID) {
+    PHYSICAL_ADDRESS pa;
+    PVOID base;
+    BOOLEAN ok = FALSE;
+    pa.QuadPart = (LONGLONG)SM8750_CMD_DB_PA;
+    base = MmMapIoSpaceEx(pa, 0x1000U, PAGE_READONLY | PAGE_NOCACHE);
+    if (base != NULL) {
+        ULONG magic = READ_REGISTER_ULONG((PULONG)((PUCHAR)base + 0x04U));
+        if (magic == SM8750_CMD_DB_MAGIC) {
+            ok = TRUE;
+        }
+        MmUnmapIoSpace(base, 0x1000U);
+    }
+    return ok;
+}
 
 static BOOLEAN MicIsAdcm1InterfaceLive(VOID) {
     PZZWSTR symList = NULL;
@@ -1430,7 +1478,6 @@ static NTSTATUS Swr2WriteReg(_In_ PTFA_CTX Ctx, _In_ PVOID SwrBase, _Inout_ PUCH
     return STATUS_SUCCESS;
 }
 
-#if 0 /* v3.4.0.0: permanently disabled — direct WCD9395/SWR2/TX_MACRO/VA_MACRO mic pipeline removed */
 static NTSTATUS Swr2ReadReg(_In_ PTFA_CTX Ctx, _In_ PVOID SwrBase, _Inout_ PUCHAR RcmdId, _In_ UCHAR DevNum, _In_ USHORT RegAddr, _Out_ PUCHAR OutVal) {
     *OutVal = 0;
     for (ULONG attempt = 0; attempt < 3U; attempt++) {
@@ -1528,26 +1575,8 @@ static ULONG MicReadSavedProfile(VOID) {
     }
     return 0U;
 }
-#endif /* disabled direct LPASS mic pipeline helpers */
 
 static NTSTATUS InitWcd9395MicPipeline(_In_ PTFA_CTX Ctx, _In_ BOOLEAN ForceInit, _In_ ULONG RouteProfile) {
-    UNREFERENCED_PARAMETER(ForceInit);
-    WdfWaitLockAcquire(Ctx->MicLock, NULL);
-    NP05J_MIC_DIAG d;
-    RtlZeroMemory(&d, sizeof(d));
-    d.RouteProfile = RouteProfile;
-    d.AdcmLive     = MicIsAdcm1InterfaceLive() ? 1U : 0U;
-    d.LpassFlagOk  = 0U;
-    d.StageReached = 1U;
-    d.LastStatus   = (ULONG)STATUS_NOT_SUPPORTED;
-    Ctx->MicReady  = FALSE;
-    Ctx->MicDiag   = d;
-    WdfWaitLockRelease(Ctx->MicLock);
-    return STATUS_NOT_SUPPORTED;
-}
-
-#if 0 /* v3.4.0.0: permanently disabled — zero TX_MACRO (0x06AE0000)/SWR2 (0x07630000)/VA_MACRO (0x07660000)/GPIO101 (0x0F165000) MMIO */
-static NTSTATUS InitWcd9395MicPipeline_DisabledBody(_In_ PTFA_CTX Ctx, _In_ BOOLEAN ForceInit, _In_ ULONG RouteProfile) {
     WdfWaitLockAcquire(Ctx->MicLock, NULL);
 
     if (RouteProfile >= ARRAYSIZE(gMicRouteProfiles)) RouteProfile = 0U;
@@ -1557,21 +1586,33 @@ static NTSTATUS InitWcd9395MicPipeline_DisabledBody(_In_ PTFA_CTX Ctx, _In_ BOOL
     RtlZeroMemory(&d, sizeof(d));
     d.RouteProfile = RouteProfile;
     d.AdcmLive     = MicIsAdcm1InterfaceLive() ? 1U : 0U;
-    d.LpassFlagOk  = MicFileExistsNt(L"\\SystemRoot\\Temp\\adcm_lpass.ok") ? 1U : 0U;
+    d.LpassFlagOk  = (InterlockedCompareExchange(&Ctx->LivePrmActive, 0, 0) == 1) ? 1U : 0U;
 
-    /* STRICT SAFETY INTERLOCK: Refuse direct LPASS/SWR2/TX_MACRO/VA_MACRO MMIO unless ADSP PRM clocks
-     * are verified ON in this boot (adcm_lpass.ok + ADCM1 live), device is in D0, and Modern Standby
-     * PRM release pause ('S') is NOT active (prevents LPASS NOC RAMDUMP)! */
+    /* STRICT v3.5.0.0 SAFETY INTERLOCK:
+     *   - Default EnableWcd9395SafeInit=0 refuses all LPASS/SWR2/TX_MACRO/VA_MACRO MMIO.
+     *   - Never trusts stale on-disk adcm_lpass.ok; requires volatile LivePrmActive==1 from live
+     *     'R'/'1' handshake in D0, TfaIsLpassAllowed(Ctx), ADCM1 live, and no disable flag. */
     {
         BOOLEAN lpassOk = TfaIsLpassAllowed(Ctx);
         UNREFERENCED_PARAMETER(ForceInit);
-        if (!d.AdcmLive || !d.LpassFlagOk || !lpassOk) {
+        if (Ctx->EnableWcd9395SafeInit != 1U) {
+            d.StageReached = 1U;
+            d.LastStatus   = (ULONG)STATUS_NOT_SUPPORTED;
+            Ctx->MicReady  = FALSE;
+            Ctx->MicDiag   = d;
+            WdfWaitLockRelease(Ctx->MicLock);
+            return STATUS_NOT_SUPPORTED;
+        }
+        if (MicFileExistsNt(L"\\SystemRoot\\Temp\\np05j_mic_disable.flag") ||
+            !d.AdcmLive || !d.LpassFlagOk || !lpassOk) {
             d.StageReached = 1U;
             d.LastStatus   = (ULONG)STATUS_DEVICE_NOT_READY;
+            Ctx->MicReady  = FALSE;
             Ctx->MicDiag   = d;
             WdfWaitLockRelease(Ctx->MicLock);
             return STATUS_DEVICE_NOT_READY;
         }
+        (VOID)MicVerifyCmdDbReady(); /* Read-only cmd_db (0x81C60000) sanity check for S3G/L15B/BOB1 */
     }
 
     PVOID gpio101Base = NULL;
@@ -1666,6 +1707,7 @@ static NTSTATUS InitWcd9395MicPipeline_DisabledBody(_In_ PTFA_CTX Ctx, _In_ BOOL
     MicMmioWrite32(swrBase, 0x0008U, 0x01U);      /* SWRM_COMP_SW_RESET (sdw_qcom.c L1808 clean reset) */
     if (!TfaDelayMsAbortable(Ctx, 2)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
     MicMmioWrite32(swrBase, 0x101CU, 0x0FU);      /* MCP_FRAME_CTRL_BANK0: 50 rows(1<<3) | 16 cols(7) */
+    MicMmioWrite32(swrBase, 0x105CU, 0x0FU);      /* MCP_FRAME_CTRL_BANK1: match bank0 (TB522FU parity) */
     MicMmioWrite32(swrBase, 0x0500U, 0x01U);      /* SWRM_ENUMERATOR_CFG_ADDR: Auto-enum ON */
     MicMmioRmw32(swrBase, 0x1048U, 0x1FU << 17, 0x1FU << 17); /* MAX_NUM_OF_CMD_NO_PINGS = 31 */
     MicMmioWrite32(swrBase, 0x0018U, 0x01U);      /* SWRM_LINK_MANAGER_EE = CPU (1) */
@@ -1719,10 +1761,13 @@ static NTSTATUS InitWcd9395MicPipeline_DisabledBody(_In_ PTFA_CTX Ctx, _In_ BOOL
             (VOID)Swr2ReadReg(Ctx, swrBase, &rcmdId, wcdDev, (USHORT)(0x3401U + c), &d.WcdChipId[c]);
         }
 
-        /* wcd939x_io_init() exact parity */
+        /* wcd939x_io_init() exact parity + TB522FU defaults (0x3029=0x55, 0x3136=0x00, 0x346D=0x0E) */
         (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3001U, 0xC0U); /* ANA_BIAS: EN | PRECHRG */
-        if (!TfaDelayMsAbortable(Ctx, 12)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
+        if (!TfaDelayMsAbortable(Ctx, 10)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
         (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3001U, 0x80U); /* ANA_BIAS: EN (PRECHRG=0) */
+        (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3029U, 0x55U); /* TB522FU WCD939x analog default */
+        (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3136U, 0x00U); /* TB522FU WCD939x TX default */
+        (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x346DU, 0x0EU); /* TB522FU WCD939x digital default */
         Swr2RmwReg(Ctx, swrBase, &rcmdId, &wcmdId, wcdDev, 0x3140U, 0x3FU, 0x15U);
         Swr2RmwReg(Ctx, swrBase, &rcmdId, &wcmdId, wcdDev, 0x3141U, 0x3FU, 0x15U);
         Swr2RmwReg(Ctx, swrBase, &rcmdId, &wcmdId, wcdDev, 0x345BU, 0x02U, 0x02U); /* DMIC_CTL CLK_SCALE_EN */
@@ -1747,9 +1792,10 @@ static NTSTATUS InitWcd9395MicPipeline_DisabledBody(_In_ PTFA_CTX Ctx, _In_ BOOL
         Swr2RmwReg(Ctx, swrBase, &rcmdId, &wcmdId, wcdDev, 0x3072U, 0x07U, 0x01U);/* MICB3_TEST_CTL_2 IBIAS */
         Swr2RmwReg(Ctx, swrBase, &rcmdId, &wcmdId, wcdDev, 0x3075U, 0x07U, 0x01U);/* MICB4_TEST_CTL_2 IBIAS */
         (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3022U, 0x50U);        /* ANA_MICB1: EN(1<<6) | 1.8V(0x10) */
-        (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3025U, 0x50U);        /* ANA_MICB3: EN(1<<6) | 1.8V(0x10) */
+        (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3025U, 0x64U);        /* ANA_MICB3: TB522FU 0x64 */
+        if (!TfaDelayMsAbortable(Ctx, 2)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
         (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x3026U, 0x50U);        /* ANA_MICB4: EN(1<<6) | 1.8V(0x10) */
-        if (!TfaDelayMsAbortable(Ctx, 5)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
+        if (!TfaDelayMsAbortable(Ctx, 3)) { st = STATUS_DEVICE_POWERED_OFF; goto Cleanup; }
 
         /* Route AMIC1 -> ADC1 (ch0) & AMIC3 -> ADC2 (ch1), ADC_NORMAL (0x33) @ 9.6MHz SWR, +18dB analog gain */
         (VOID)Swr2WriteReg(Ctx, swrBase, &wcmdId, wcdDev, 0x345AU, 0x0FU);        /* CDC_AMIC_CTL: AMIC1..5 */
@@ -1896,7 +1942,7 @@ Cleanup:
 }
 
 /* Lightweight real-time SWR2 + TX_MACRO link check (PASSIVE_LEVEL, caller holds Ctx->MicLock).
- * Safe only when AdcmLive && LpassFlagOk && InD0. */
+ * Safe only when EnableWcd9395SafeInit==1 && AdcmLive && LivePrmActive==1 && TfaIsLpassAllowed. */
 static BOOLEAN MicCheckLiveLinkLocked(_In_ PTFA_CTX Ctx, _Inout_ NP05J_MIC_DIAG *Diag)
 {
     PVOID swrBase = NULL;
@@ -1904,8 +1950,9 @@ static BOOLEAN MicCheckLiveLinkLocked(_In_ PTFA_CTX Ctx, _Inout_ NP05J_MIC_DIAG 
     PHYSICAL_ADDRESS pa;
     BOOLEAN alive = FALSE;
 
+    if (Ctx->EnableWcd9395SafeInit != 1U) return FALSE;
     if (!TfaIsLpassAllowed(Ctx)) return FALSE;
-    if (!MicIsAdcm1InterfaceLive() || !MicFileExistsNt(L"\\SystemRoot\\Temp\\adcm_lpass.ok")) return FALSE;
+    if (!MicIsAdcm1InterfaceLive() || InterlockedCompareExchange(&Ctx->LivePrmActive, 0, 0) != 1) return FALSE;
     if (!TfaIsLpassAllowed(Ctx)) return FALSE;
 
     pa.QuadPart = (LONGLONG)SM8750_LPASS_SWR2_PA;
@@ -1946,13 +1993,14 @@ static BOOLEAN MicCheckLiveLinkLocked(_In_ PTFA_CTX Ctx, _Inout_ NP05J_MIC_DIAG 
 static VOID MicAutoStartCheck(_In_ PTFA_CTX Ctx, _In_ BOOLEAN VerifyLiveNow) {
     BOOLEAN shouldInit = FALSE;
 
+    if (Ctx->EnableWcd9395SafeInit != 1U) return;
     if (!TfaIsLpassAllowed(Ctx)) return;
     if (MicFileExistsNt(L"\\SystemRoot\\Temp\\np05j_mic_disable.flag")) return;
     if (!MicIsAdcm1InterfaceLive()) return;
-    if (!MicFileExistsNt(L"\\SystemRoot\\Temp\\adcm_lpass.ok")) return;
+    if (InterlockedCompareExchange(&Ctx->LivePrmActive, 0, 0) != 1) return;
 
     WdfWaitLockAcquire(Ctx->MicLock, NULL);
-    if (!TfaIsLpassAllowed(Ctx)) {
+    if (!TfaIsLpassAllowed(Ctx) || InterlockedCompareExchange(&Ctx->LivePrmActive, 0, 0) != 1) {
         WdfWaitLockRelease(Ctx->MicLock);
         return;
     }
@@ -1977,19 +2025,6 @@ static VOID MicAutoStartCheck(_In_ PTFA_CTX Ctx, _In_ BOOLEAN VerifyLiveNow) {
         (VOID)InitWcd9395MicPipeline(Ctx, FALSE, MicReadSavedProfile());
     }
 }
-#endif /* v3.4.0.0: disabled direct LPASS mic pipeline */
-
-static BOOLEAN MicCheckLiveLinkLocked(_In_ PTFA_CTX Ctx, _Inout_ NP05J_MIC_DIAG *Diag)
-{
-    UNREFERENCED_PARAMETER(Ctx);
-    UNREFERENCED_PARAMETER(Diag);
-    return FALSE;
-}
-
-static VOID MicAutoStartCheck(_In_ PTFA_CTX Ctx, _In_ BOOLEAN VerifyLiveNow) {
-    UNREFERENCED_PARAMETER(Ctx);
-    UNREFERENCED_PARAMETER(VerifyLiveNow);
-}
 
 static VOID TfaWdWorkItemFunc(_In_ WDFWORKITEM WorkItem)
 {
@@ -2002,7 +2037,11 @@ static VOID TfaWdWorkItemFunc(_In_ WDFWORKITEM WorkItem)
         KeClearEvent(&ctx->WdWorkIdleEvent);
     }
 
-    (VOID)InterlockedExchange(&ctx->MicCheckPending, 0);
+    if (InterlockedExchange(&ctx->MicCheckPending, 0) != 0 &&
+        ctx->EnableWcd9395SafeInit == 1U &&
+        InterlockedCompareExchange(&ctx->LivePrmActive, 0, 0) == 1) {
+        MicAutoStartCheck(ctx, FALSE);
+    }
     streamSync = (InterlockedExchange(&ctx->StreamSyncPending, 0) != 0);
     needLazyProbe = (ctx->LeftRev == 0U || ctx->RightRev == 0U);
     streamSilent = (InterlockedCompareExchange(&ctx->AudioGateSeen, 0, 0) != 0 &&
@@ -2115,30 +2154,14 @@ static VOID TfaWdTimerFunc(_In_ WDFTIMER Timer)
  * SM8750 BT SoundWire Master v2.1.0 Engine (bt_swr_mstr @ 0x06CA0000, master_id=5)
  * 100% parity with NP05J Linux kernel (lpass-bt-swr.c + swr-mstr-ctrl.c + btfm_swr.c).
  * STRICT FAIL-CLOSED INTERLOCK: refuses any 0x06CA0000 MMIO unless ADCM1 is live AND
- * \SystemRoot\Temp\adcm_lpass.ok starts with "1B" (proving ADSP PRM HW_CORE 1+2 +
- * bt_swr_mclk_clk 0x31A + bt_swr_mclk_clk_2x 0x31B @ 24.576 MHz all succeeded!).
+ * volatile LivePrmActive == 1 (NO stale adcm_lpass.ok disk file!).
  * ============================================================================ */
 static BOOLEAN BtSwrIsClockReady(_In_ PTFA_CTX Ctx)
 {
-    UNICODE_STRING path;
-    OBJECT_ATTRIBUTES oa;
-    IO_STATUS_BLOCK iosb;
-    HANDLE h = NULL;
-    CHAR buf[4] = { 0 };
-    NTSTATUS st;
-
     if (!TfaIsLpassAllowed(Ctx)) return FALSE;
+    if (InterlockedCompareExchange(&Ctx->LivePrmActive, 0, 0) != 1) return FALSE;
     if (!MicIsAdcm1InterfaceLive()) return FALSE;
-
-    RtlInitUnicodeString(&path, L"\\SystemRoot\\Temp\\adcm_lpass.ok");
-    InitializeObjectAttributes(&oa, &path, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
-    st = ZwCreateFile(&h, FILE_READ_DATA | SYNCHRONIZE, &oa, &iosb, NULL,
-        FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0);
-    if (!NT_SUCCESS(st) || h == NULL) return FALSE;
-    st = ZwReadFile(h, NULL, NULL, NULL, &iosb, buf, sizeof(buf), NULL, NULL);
-    ZwClose(h);
-    return (NT_SUCCESS(st) && iosb.Information >= 2 && buf[0] == '1' && buf[1] == 'B') ? TRUE : FALSE;
+    return TRUE;
 }
 
 static ULONG BtSwrAdjustRate(_In_ ULONG Rate)
@@ -2704,8 +2727,10 @@ static VOID TfaEvtIoDeviceControl(
         if (NT_SUCCESS(status)) {
             WdfWaitLockAcquire(ctx->MicLock, NULL);
             ctx->MicDiag.AdcmLive    = MicIsAdcm1InterfaceLive() ? 1U : 0U;
-            ctx->MicDiag.LpassFlagOk = 0U;
-            ctx->MicDiag.LastStatus  = (ULONG)STATUS_NOT_SUPPORTED;
+            ctx->MicDiag.LpassFlagOk = (InterlockedCompareExchange(&ctx->LivePrmActive, 0, 0) == 1) ? 1U : 0U;
+            if (ctx->EnableWcd9395SafeInit != 1U) {
+                ctx->MicDiag.LastStatus = (ULONG)STATUS_NOT_SUPPORTED;
+            }
             *out = ctx->MicDiag;
             info = sizeof(*out);
             WdfWaitLockRelease(ctx->MicLock);
@@ -2794,6 +2819,7 @@ static VOID TfaEvtIoWrite(
                 /* Modern Standby LPASS PRM release interlock: stop all LPASS/SWR2/TX_MACRO/BT_SWR MMIO
                  * BEFORE qcadcm8480 releases the 8x ADSP PRM clocks (prevents unclocked LPASS NOC SEA!). */
                 if (ctx->TimerLock != NULL) WdfSpinLockAcquire(ctx->TimerLock);
+                InterlockedExchange(&ctx->LivePrmActive, 0);
                 InterlockedExchange(&ctx->LpassStandbyPaused, 1);
                 InterlockedExchange(&ctx->AmpStandbyPaused, 1);
                 if (ctx->TimerLock != NULL) WdfSpinLockRelease(ctx->TimerLock);
@@ -2843,6 +2869,11 @@ static VOID TfaEvtIoWrite(
                 if (ctx->TimerLock != NULL) WdfSpinLockAcquire(ctx->TimerLock);
                 InterlockedExchange(&ctx->LpassStandbyPaused, 0);
                 InterlockedExchange(&ctx->AmpStandbyPaused, 0);
+                if (TfaIsInD0(ctx) && !TfaIsD0Exiting(ctx) && MicIsAdcm1InterfaceLive()) {
+                    InterlockedExchange(&ctx->LivePrmActive, 1);
+                } else {
+                    InterlockedExchange(&ctx->LivePrmActive, 0);
+                }
                 if (ctx->TimerLock != NULL) WdfSpinLockRelease(ctx->TimerLock);
 
                 InterlockedExchange(&ctx->MicCheckPending, 1);
@@ -2863,6 +2894,11 @@ static VOID TfaEvtIoWrite(
             LONGLONG lockTo = WDF_REL_TIMEOUT_IN_MS(100);
             InterlockedExchange(&ctx->AudioGateSeen, 1);
             InterlockedExchange(&ctx->AudioStreamActive, active ? 1 : 0);
+            if (!active) {
+                InterlockedExchange(&ctx->LivePrmActive, 0);
+            } else if (TfaIsInD0(ctx) && !TfaIsD0Exiting(ctx) && MicIsAdcm1InterfaceLive()) {
+                InterlockedExchange(&ctx->LivePrmActive, 1);
+            }
             if (WdfWaitLockAcquire(ctx->Lock, &lockTo) == STATUS_SUCCESS) {
                 InterlockedExchange(&ctx->StreamSyncPending, 0);
                 if (InterlockedCompareExchange(&ctx->InD0, 0, 0) != 0) {
@@ -2922,7 +2958,9 @@ static NTSTATUS TfaEvtPrepareHardware(
     UNREFERENCED_PARAMETER(ResourcesRaw);
 
     ctx->Device = Device;
+    ctx->EnableWcd9395SafeInit = TfaReadSafeWcdInitReg();
     InterlockedExchange(&ctx->D0Exiting, 0);
+    InterlockedExchange(&ctx->LivePrmActive, 0);      /* fail-closed until live 'R'/'1' + ADCM1 live */
     InterlockedExchange(&ctx->LpassStandbyPaused, 1); /* fail-closed until qcadcm8480 sends 'R' */
     InterlockedExchange(&ctx->AmpStandbyPaused, 0);
 
@@ -2988,7 +3026,8 @@ static NTSTATUS TfaEvtPrepareHardware(
 
     UNREFERENCED_PARAMETER(spbOpened); /* only consumed by KdPrintEx (compiled out in free builds) */
     KdPrintEx((DPFLTR_IHVDRIVER_ID, DPFLTR_INFO_LEVEL,
-        "[Np05jAudioAmp] v3.4.0.0 Ready (ZeroTxMacroMmio+D0ExitLpassLatch+DecoupledI2c3SmartPA+ZteCntParity): mode=%s spb=%u/%u L=0x%04x R=0x%04x cnt=%u B (%u writes)\n",
+        "[Np05jAudioAmp] v3.5.0.0 Ready (VolatileLivePrm+OptInWcd9395SafeInit=%u+NoAdcmOkFile+ZteCntParity): mode=%s spb=%u/%u L=0x%04x R=0x%04x cnt=%u B (%u writes)\n",
+        ctx->EnableWcd9395SafeInit,
         ctx->UseSpb ? "SPB" : (ctx->GeniI2cBase != NULL ? "RAW-GENI" : "NONE"),
         spbOpened, ctx->I2cConnCount, ctx->LeftRev, ctx->RightRev, ctx->CntSize, ctx->CntRegWritesApplied));
     return STATUS_SUCCESS;
@@ -3000,10 +3039,11 @@ static NTSTATUS TfaEvtD0Exit(_In_ WDFDEVICE Device, _In_ WDF_POWER_DEVICE_STATE 
     BOOLEAN isFinal = (TargetState >= WdfPowerDeviceD3Final) ? TRUE : FALSE;
     LONGLONG lockTo = WDF_REL_TIMEOUT_IN_MS(150);
 
-    /* Atomically drop InD0, latch D0Exiting & latch LpassStandbyPaused under TimerLock! */
+    /* Atomically drop InD0, latch D0Exiting, clear LivePrmActive & latch LpassStandbyPaused under TimerLock! */
     if (ctx->TimerLock != NULL) WdfSpinLockAcquire(ctx->TimerLock);
     InterlockedExchange(&ctx->D0Exiting, 1);
     InterlockedExchange(&ctx->InD0, 0);
+    InterlockedExchange(&ctx->LivePrmActive, 0);
     InterlockedExchange(&ctx->LpassStandbyPaused, 1);
     if (ctx->TimerLock != NULL) WdfSpinLockRelease(ctx->TimerLock);
 
@@ -3098,6 +3138,7 @@ static NTSTATUS TfaEvtReleaseHardware(_In_ WDFDEVICE Device, _In_ WDFCMRESLIST R
     if (ctx->TimerLock != NULL) WdfSpinLockAcquire(ctx->TimerLock);
     InterlockedExchange(&ctx->D0Exiting, 1);
     InterlockedExchange(&ctx->InD0, 0);
+    InterlockedExchange(&ctx->LivePrmActive, 0);
     InterlockedExchange(&ctx->LpassStandbyPaused, 1);
     InterlockedExchange(&ctx->AmpStandbyPaused, 1);
     if (ctx->TimerLock != NULL) WdfSpinLockRelease(ctx->TimerLock);

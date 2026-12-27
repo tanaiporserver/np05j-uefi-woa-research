@@ -76,6 +76,7 @@ READ_LOCK_STATUS   = TRUE
   INF np05jPkg/Drivers/Np05jPcie0Dxe/Np05jPcie0Dxe.inf
   INF np05jPkg/Drivers/Np05jGpuPrepDxe/Np05jGpuPrepDxe.inf
   INF np05jPkg/Drivers/Np05jTouchInitDxe/Np05jTouchInitDxe.inf
+  INF np05jPkg/Drivers/Np05jCrashDumpDxe/Np05jCrashDumpDxe.inf
   INF np05jPkg/Applications/Np05jFastbootApp/Np05jFastbootApp.inf
 
   !include QcomPkg/Extra.fdf.inc

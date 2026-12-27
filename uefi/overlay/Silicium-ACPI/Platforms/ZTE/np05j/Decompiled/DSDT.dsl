@@ -5,13 +5,13 @@
  * 
  * Disassembling to symbolic ASL+ operators
  *
- * Disassembly of /tmp/tmp2sogjgl8/DSDT_stage5.aml, Fri Dec 25 22:11:06 2026
+ * Disassembly of /tmp/tmp5onss4wf/DSDT_stage5.aml, Sun Dec 27 15:19:11 2026
  *
  * Original Table Header:
  *     Signature        "DSDT"
- *     Length           0x000068F7 (26871)
+ *     Length           0x00006A06 (27142)
  *     Revision         0x02
- *     Checksum         0x82
+ *     Checksum         0x26
  *     OEM ID           "QCOM  "
  *     OEM Table ID     "NP05J875"
  *     OEM Revision     0x00008750 (34640)
@@ -1924,6 +1924,8 @@ DefinitionBlock ("", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
                 Return (0x0F)
             }
 
+            Name (_CID, EisaId ("PNP0D80") /* Windows-compatible System Power Management Controller */)  // _CID: Compatible ID
+            Name (PHAS, Zero)
             Method (_DSM, 4, Serialized)  // _DSM: Device-Specific Method
             {
                 If ((Arg0 == ToUUID ("8d5ca34c-ae83-4a2a-9dd1-a74ffead548b") /* Unknown UUID */))
@@ -1945,10 +1947,80 @@ DefinitionBlock ("", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
                     Return (Zero)
                 }
 
-                Return (Buffer (One)
+                If (((Arg0 != ToUUID ("11e00d56-ce64-47ce-837b-1f898f9aa461") /* Unknown UUID */) || (Arg1 != Zero)))
                 {
-                     0x00                                             // .
-                })
+                    Return (Buffer (One)
+                    {
+                         0x00                                             // .
+                    })
+                }
+
+                If ((Arg2 == Zero))
+                {
+                    Return (Buffer (0x02)
+                    {
+                         0xF9, 0x03                                       // ..
+                    })
+                }
+
+                Local0 = PHAS /* \_SB_.PEP0.PHAS */
+                If ((Arg2 == 0x03))
+                {
+                    If ((PHAS == Zero))
+                    {
+                        PHAS = One
+                    }
+                }
+                ElseIf ((Arg2 == 0x04))
+                {
+                    PHAS = Zero
+                }
+                ElseIf ((Arg2 == 0x07))
+                {
+                    If ((PHAS == One))
+                    {
+                        PHAS = 0x03
+                    }
+                }
+                ElseIf ((Arg2 == 0x08))
+                {
+                    PHAS &= 0x09
+                }
+                ElseIf ((Arg2 == 0x09))
+                {
+                    If ((PHAS != Zero))
+                    {
+                        PHAS = 0x09
+                    }
+                }
+                ElseIf ((Arg2 == 0x05))
+                {
+                    If ((PHAS == 0x03))
+                    {
+                        PHAS = 0x07
+                    }
+
+                    Return (Zero)
+                }
+                ElseIf ((Arg2 == 0x06))
+                {
+                    PHAS &= 0x0B
+                    Return (Zero)
+                }
+                Else
+                {
+                    Return (Buffer (One)
+                    {
+                         0x00                                             // .
+                    })
+                }
+
+                If ((PHAS != Local0))
+                {
+                    Notify (PEP0, (0x80 + Arg2))
+                }
+
+                Return (Zero)
             }
         }
 
@@ -4944,6 +5016,7 @@ DefinitionBlock ("", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
             }
         }
 
+        Name (GUOK, 0x0F)
         Device (GPU0)
         {
             Name (_HID, "QCOM0F36")  // _HID: Hardware ID
@@ -4960,7 +5033,12 @@ DefinitionBlock ("", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
             })
             Method (_STA, 0, NotSerialized)  // _STA: Status
             {
-                Return (0x0F)
+                If ((GUOK == 0x0F))
+                {
+                    Return (0x0F)
+                }
+
+                Return (Zero)
             }
 
             Name (_CRS, ResourceTemplate ()  // _CRS: Current Resource Settings
@@ -5976,6 +6054,11 @@ DefinitionBlock ("", "DSDT", 2, "QCOM  ", "NP05J875", 0x00008750)
                     /* 1C00 */  0x72, 0x3E, 0x0A, 0x3C, 0x2F, 0x47, 0x72, 0x6F,  // r>.</Gro
                     /* 1C08 */  0x75, 0x70, 0x3E, 0x0A, 0x00                     // up>..
                 })
+                If ((Arg1 == Zero))
+                {
+                    Return (Buffer (Zero){})
+                }
+
                 If ((Arg0 >= SizeOf (PCFG)))
                 {
                     Return (Buffer (One)

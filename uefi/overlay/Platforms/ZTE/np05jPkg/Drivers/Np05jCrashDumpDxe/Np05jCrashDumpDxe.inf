@@ -1,0 +1,39 @@
+##
+#  Np05jCrashDumpDxe — UEFI GOP Framebuffer Crash Dumper (EL1-safe, no VBAR overwrite)
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Np05jCrashDumpDxe
+  FILE_GUID                      = 4E503035-4A05-4352-4153-484458458750
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Np05jCrashDumpEntry
+
+[Sources]
+  Np05jCrashDumpDxe.c
+  Np05jCrashCache.S
+
+[Packages]
+  MdePkg/MdePkg.dec
+  np05jPkg/np05j.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  PrintLib
+
+[Protocols]
+  gEfiCpuArchProtocolGuid
+  gEfiGraphicsOutputProtocolGuid
+
+[Guids]
+  gEfiEventExitBootServicesGuid
+
+[Depex]
+  gEfiCpuArchProtocolGuid

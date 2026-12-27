@@ -1,0 +1,32 @@
+name: Build WinUI 3 Control Center (ARM64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "windows-drivers/Np05jControlCenterUi/**"
+      - ".github/workflows/build-winui3-cc.yml"
+
+jobs:
+  build-winui3-arm64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish self-contained win-arm64 WinUI 3 app
+        working-directory: windows-drivers/Np05jControlCenterUi
+        run: >
+          dotnet publish Np05jControlCenterUi.csproj
+          -c Release
+          -r win-arm64
+          -p:Platform=ARM64
+          -p:WindowsAppSDKSelfContained=true
+          -p:SelfContained=true
+          -p:WindowsPackageType=None
+          -o publish/win-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Np05jControlCenterUi-win-arm64
+          path: windows-drivers/Np05jControlCenterUi/publish/win-arm64

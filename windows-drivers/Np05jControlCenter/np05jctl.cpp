@@ -986,10 +986,143 @@ static int ApplyProfile(const char* name)
     return 0;
 }
 
+static int HandleUefiDiagCommand()
+{
+    HANDLE hTok = NULL;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hTok)) {
+        TOKEN_PRIVILEGES tp = {};
+        if (LookupPrivilegeValueW(NULL, L"SeSystemEnvironmentPrivilege", &tp.Privileges[0].Luid)) {
+            tp.PrivilegeCount = 1;
+            tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            AdjustTokenPrivileges(hTok, FALSE, &tp, sizeof(tp), NULL, NULL);
+        }
+        CloseHandle(hTok);
+    }
+
+    struct {
+        ULONG Magic, Version, PrepAttempted, UefiToolSkipped;
+        ULONG CxEnabled, SmmuGdsOk, SmmuGdsTotal, ClksOk;
+        ULONG ClksTotal, GmuFreqHz, AcpiGated, Reserved;
+    } gd = {};
+    DWORD n = GetFirmwareEnvironmentVariableW(
+        L"Np05jGpuDiag", L"{4E503035-4A04-4750-5544-494147000001}", &gd, sizeof(gd));
+    if (n >= sizeof(gd) && gd.Magic == 0x50474A4EU) {
+        printf("[UEFI GPU ] v%lu Prep=%lu Skip=%lu CX=%lu SmmuGds=%lu/%lu Clks=%lu/%lu GMU=%luHz AcpiGated=%lu\n",
+            gd.Version, gd.PrepAttempted, gd.UefiToolSkipped, gd.CxEnabled,
+            gd.SmmuGdsOk, gd.SmmuGdsTotal, gd.ClksOk, gd.ClksTotal, gd.GmuFreqHz, gd.AcpiGated);
+    } else {
+        printf("[UEFI GPU ] Np05jGpuDiag absent / needs Admin + new UEFI (len=%lu err=%lu)\n", n, GetLastError());
+    }
+
+    ULONG pd[24] = {};
+    n = GetFirmwareEnvironmentVariableW(
+        L"Np05jPcieDiag", L"{4E503035-4A03-5043-4945-444941470001}", pd, sizeof(pd));
+    if (n >= 22U * sizeof(ULONG)) {
+        printf("[UEFI PCIe] v%lu Pcie=%lu Phy=%lu CfgAhb=%lu PipeClk=%lu Clks=%lu/%lu InitLTSSM=0x%08lX PostLTSSM=0x%08lX B0D0=0x%08lX B1D0=0x%08lX\n",
+            pd[0], pd[5], pd[6], pd[7], pd[10], pd[11], pd[12], pd[14], pd[17], pd[18], pd[20]);
+    } else {
+        printf("[UEFI PCIe] Np05jPcieDiag absent / needs Admin + new UEFI (len=%lu err=%lu)\n", n, GetLastError());
+    }
+
+    struct {
+        ULONG Magic, Version, Installed, GopReady;
+        ULONGLONG FbBase;
+        ULONG FbWidth, FbHeight, FbPitch, Reserved;
+    } cd = {};
+    n = GetFirmwareEnvironmentVariableW(
+        L"Np05jCrashDiag", L"{4E503035-4A05-4352-4153-484449414701}", &cd, sizeof(cd));
+    if (n >= sizeof(cd) && cd.Magic == 0x52434A4EU) {
+        printf("[UEFI Crsh] v%lu Installed=%lu GopReady=%lu FB=0x%016llX %lux%lu pitch=%lu\n",
+            cd.Version, cd.Installed, cd.GopReady, (unsigned long long)cd.FbBase,
+            cd.FbWidth, cd.FbHeight, cd.FbPitch);
+    } else {
+        printf("[UEFI Crsh] Np05jCrashDiag absent / needs Admin + new UEFI (len=%lu err=%lu)\n", n, GetLastError());
+    }
+    return 0;
+}
+
+static int HandleCamDiagCommand()
+{
+    static const struct { const char* Label; LPCWSTR SvcKey; LPCWSTR ParamKey; LPCWSTR BinPath; } kCams[2] = {
+        {
+            "Rear ",
+            L"SYSTEM\\CurrentControlSet\\Services\\Np05jCamRear",
+            L"SYSTEM\\CurrentControlSet\\Services\\Np05jCamRear\\Parameters",
+            L"C:\\Windows\\System32\\drivers\\np05j_cam_rear.bin",
+        },
+        {
+            "Front",
+            L"SYSTEM\\CurrentControlSet\\Services\\Np05jCamFront",
+            L"SYSTEM\\CurrentControlSet\\Services\\Np05jCamFront\\Parameters",
+            L"C:\\Windows\\System32\\drivers\\np05j_cam_front.bin",
+        },
+    };
+    for (int i = 0; i < 2; i++) {
+        char imgPath[256] = "not-installed";
+        BOOL svcOk = ReadRegStringAscii(kCams[i].SvcKey, L"ImagePath", imgPath, sizeof(imgPath));
+        DWORD rot = ReadRegDword(kCams[i].ParamKey, L"RotationDeg", 0xFFFFFFFFU);
+        DWORD pat = ReadRegDword(kCams[i].ParamKey, L"TestPattern", 0xFFFFFFFFU);
+        WIN32_FILE_ATTRIBUTE_DATA fad = {};
+        BOOL hasBin = GetFileAttributesExW(kCams[i].BinPath, GetFileExInfoStandard, &fad);
+        char magicStr[16] = "none";
+        if (hasBin) {
+            HANDLE hf = CreateFileW(kCams[i].BinPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (hf != INVALID_HANDLE_VALUE) {
+                char hdr[4] = {}; DWORD got = 0;
+                if (ReadFile(hf, hdr, 4, &got, NULL) && got == 4 &&
+                    hdr[0] == 'N' && hdr[1] == 'J' && hdr[2] == 'C' && hdr[3] == 'M') {
+                    snprintf(magicStr, sizeof(magicStr), "NJCM(%luB)", fad.nFileSizeLow);
+                } else {
+                    snprintf(magicStr, sizeof(magicStr), "BAD(%luB)", fad.nFileSizeLow);
+                }
+                CloseHandle(hf);
+            }
+        }
+        printf("[Cam %s] Svc=%s Image=%s | Rot=%lu TestPat=%lu | Table=%s\n",
+            kCams[i].Label, svcOk ? "OK" : "MISSING", imgPath,
+            rot == 0xFFFFFFFFU ? 0UL : rot, pat == 0xFFFFFFFFU ? 0UL : pat, magicStr);
+    }
+    return 0;
+}
+
+static int HandleUsbRoleCommand(int argc, char** argv)
+{
+    static const LPCWSTR kUrsKey  = L"SYSTEM\\CurrentControlSet\\Enum\\ACPI\\PNP0CA1\\0\\Device Parameters";
+    static const LPCWSTR kLinkKey = L"SYSTEM\\CurrentControlSet\\Services\\Np05jLink\\Parameters";
+    const char* sub = (argc >= 3) ? argv[2] : "status";
+    if (_stricmp(sub, "status") == 0) {
+        DWORD urs = ReadRegDword(kUrsKey, L"RoleSwitchMode", 0xFFFFFFFFU);
+        DWORD des = ReadRegDword(kLinkKey, L"DesiredRole", 0xFFFFFFFFU);
+        printf("[USB Role] ACPI\\PNP0CA1\\0 RoleSwitchMode=%lu | Np05jLink DesiredRole=%lu (1=Host 2=Function 6=UCM-Auto)\n",
+            urs == 0xFFFFFFFFU ? 0UL : urs, des == 0xFFFFFFFFU ? 0UL : des);
+        return 0;
+    }
+    DWORD target = 0;
+    LPCWSTR flagName = NULL;
+    if (_stricmp(sub, "host") == 0)          { target = 1U; flagName = L"C:\\ProgramData\\Np05jLink\\force_host.flag"; }
+    else if (_stricmp(sub, "function") == 0) { target = 2U; flagName = L"C:\\ProgramData\\Np05jLink\\force_function.flag"; }
+    else if (_stricmp(sub, "ucm") == 0)      { target = 6U; flagName = L"C:\\ProgramData\\Np05jLink\\force_ucm.flag"; }
+    else {
+        printf("Usage: np05jctl usb-role <status|ucm|host|function>\n");
+        return 1;
+    }
+    BOOL ok1 = WriteRegDword(kUrsKey, L"RoleSwitchMode", target);
+    BOOL ok2 = WriteRegDword(kLinkKey, L"DesiredRole", target);
+    if (flagName && GetFileAttributesW(L"C:\\ProgramData\\Np05jLink") != INVALID_FILE_ATTRIBUTES) {
+        HANDLE hf = CreateFileW(flagName, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hf != INVALID_HANDLE_VALUE) CloseHandle(hf);
+    }
+    printf("[%s] USB Role set to %s (%lu) (URS=%d Link=%d; reboot manually to apply — no auto-reboot)\n",
+        (ok1 && ok2) ? "OK" : "ERR", sub, target, ok1 ? 1 : 0, ok2 ? 1 : 0);
+    return (ok1 && ok2) ? 0 : 1;
+}
+
 static void Usage()
 {
     printf(
-        "np05jctl v2.20 — REDMAGIC Astra (NP05J SM8750P) Native ARM64 Hardware Control CLI\n"
+        "np05jctl v2.21 — REDMAGIC Astra (NP05J SM8750P) Native ARM64 Hardware Control CLI\n"
         "Usage:\n"
         "  np05jctl status\n"
         "  np05jctl --version\n"
@@ -1010,6 +1143,9 @@ static void Usage()
         "  np05jctl haptics <click|double|ram <id>|rtp <L> <R> <ms>|stop|4d <on|off|status>|soft|medium|firm|strength <10..100> [bst 5..15] [wave 1..6]>\n"
         "  np05jctl audio <status|diag|rearm|reinit|speaker|voice|game|standby> [vol_pct]\n"
         "  np05jctl mic <diag|init [0..5] [force]>\n"
+        "  np05jctl uefi-diag\n"
+        "  np05jctl cam-diag\n"
+        "  np05jctl usb-role <status|ucm|host|function>\n"
         "  np05jctl phase7 <smmu <0..3> [mask_hex] | c4 <0|1> | ddr <0|1> | cpc <0|1> | dryrun <0|1> | s0ix <0|1> | qmp <0|1> | kep5 <0|1|2> | nopark <0|1>>\n"
     );
 }
@@ -1021,7 +1157,7 @@ int main(int argc, char** argv)
         return 0;
     }
     if (_stricmp(argv[1], "--version") == 0 || _stricmp(argv[1], "-v") == 0) {
-        printf("np05jctl v2.20\n");
+        printf("np05jctl v2.21\n");
         return 0;
     }
 
@@ -1192,6 +1328,15 @@ int main(int argc, char** argv)
     }
     if (_stricmp(argv[1], "mic") == 0) {
         return HandleMicCommand(argc, argv);
+    }
+    if (_stricmp(argv[1], "uefi-diag") == 0) {
+        return HandleUefiDiagCommand();
+    }
+    if (_stricmp(argv[1], "cam-diag") == 0) {
+        return HandleCamDiagCommand();
+    }
+    if (_stricmp(argv[1], "usb-role") == 0) {
+        return HandleUsbRoleCommand(argc, argv);
     }
     if (_stricmp(argv[1], "buttons") == 0 && argc >= 3 && _stricmp(argv[2], "watch") == 0) {
         ULONG sec = (argc >= 4) ? (ULONG)atoi(argv[3]) : 15U;

@@ -1,0 +1,57 @@
+;
+; Np05jCamRear.inf — NP05J (nubia REDMAGIC Astra / SM8750P) Rear Camera (AVStream NV12)
+; NOTE: Do NOT set FSSensorOrientation here — FrameServer enters a 0.8s start/stop black-screen loop.
+;       Rotation is performed cleanly in-driver via RotationDeg DWORD (default 90 from DTBO roll=0x5A).
+;
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=Camera
+ClassGuid={ca3e7ab9-b4c3-4ae6-8251-579ef933890f}
+Provider=%ProviderName%
+CatalogFile=Np05jCamRear.cat
+DriverVer=12/27/2026,1.0.0.0
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+Np05jCamRear.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc%=Np05jCamRear_Install, Root\Np05jCamRear
+
+[Np05jCamRear_Install.NT]
+CopyFiles=Np05jCamRear_CopyFiles
+AddReg=Np05jCamRear_ParamsReg
+
+[Np05jCamRear_CopyFiles]
+Np05jCamRear.sys
+
+[Np05jCamRear_ParamsReg]
+HKR,Parameters,RotationDeg,0x00010001,90
+HKR,Parameters,TestPattern,0x00010001,1
+
+[Np05jCamRear_Install.NT.Services]
+AddService = Np05jCamRear,0x00000002,Np05jCamRear_Service
+
+[Np05jCamRear_Service]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\Np05jCamRear.sys
+
+[Strings]
+ProviderName     = "NP05J WoA Project"
+ManufacturerName = "NP05J WoA Project"
+DiskName         = "NP05J Rear Camera Install Disk"
+DeviceDesc       = "NP05J SM8750P Rear Camera (CAMSS AVStream NV12)"
+ServiceDesc      = "NP05J Rear Camera Driver"

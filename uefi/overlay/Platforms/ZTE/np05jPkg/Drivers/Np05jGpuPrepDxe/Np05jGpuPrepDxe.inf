@@ -38,6 +38,7 @@
 
 [Protocols]
   gEfiClockProtocolGuid
+  gNp05jGpuDiagProtocolGuid
 
 [Depex]
   gEfiClockProtocolGuid

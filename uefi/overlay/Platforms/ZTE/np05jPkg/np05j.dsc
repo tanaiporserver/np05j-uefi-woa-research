@@ -162,4 +162,5 @@
   np05jPkg/Drivers/Np05jPcie0Dxe/Np05jPcie0Dxe.inf
   np05jPkg/Drivers/Np05jGpuPrepDxe/Np05jGpuPrepDxe.inf
   np05jPkg/Drivers/Np05jTouchInitDxe/Np05jTouchInitDxe.inf
+  np05jPkg/Drivers/Np05jCrashDumpDxe/Np05jCrashDumpDxe.inf
   np05jPkg/Applications/Np05jFastbootApp/Np05jFastbootApp.inf

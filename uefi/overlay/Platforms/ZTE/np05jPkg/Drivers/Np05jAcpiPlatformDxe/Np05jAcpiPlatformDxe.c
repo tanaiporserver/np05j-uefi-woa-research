@@ -31,6 +31,7 @@
 #include <Protocol/EFISmem.h>
 #include <Protocol/Np05jQcomAcpiPlatform.h>
 #include <Protocol/Np05jUsbCTypeC.h>
+#include <Protocol/Np05jGpuDiag.h>
 
 #include "Np05jAcpiPlatformCore.h"
 
@@ -621,7 +622,27 @@ ApplyAllAcpiUpdates (
   // (or non-gate builtin/AML/STA patches dirtied the DSDT).
   // Fail-closed: all Tier 1B/1C/2B gates stay 0x00 unless Np05jTierMask opts in and probe passes.
   if (ReadyToBoot) {
-    int Changed = 0;
+    int                      Changed   = 0;
+    BOOLEAN                  ExposeGpu = TRUE;
+    NP05J_GPU_DIAG_PROTOCOL *GpuDiag   = NULL;
+
+    if (!EFI_ERROR (gBS->LocateProtocol (&gNp05jGpuDiagProtocolGuid, NULL, (VOID **)&GpuDiag)) &&
+        GpuDiag != NULL && GpuDiag->EnsurePrepared != NULL && GpuDiag->Diag != NULL) {
+      (VOID)GpuDiag->EnsurePrepared (GpuDiag);
+      if (GpuDiag->Diag->PrepAttempted &&
+          !GpuDiag->Diag->UefiToolSkipped &&
+          !GpuDiag->Diag->CxEnabled) {
+        ExposeGpu = FALSE;
+        GpuDiag->Diag->AcpiGated = 1U;
+        if (GpuDiag->PublishVar != NULL) {
+          (VOID)GpuDiag->PublishVar (GpuDiag);
+        }
+      }
+    }
+    if (Np05jAcpiSetIntegerVarIfChangedNoChecksum ((UINT8 *)Dsdt, Dsdt->Length,
+                                                   "GUOK", ExposeGpu ? 0x0FU : 0U, &Changed) == 0 && Changed != 0) {
+      DsdtDirty = TRUE;
+    }
 
     if (Np05jAcpiSetIntegerVarIfChangedNoChecksum ((UINT8 *)Dsdt, Dsdt->Length,
                                                    "CDOK", ExposeCdsp ? 0x0FU : 0U, &Changed) == 0 && Changed != 0) {
