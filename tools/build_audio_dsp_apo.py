@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pefile
 
-REPO = Path("/home/antigravity/np05j-woa")
+REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 import build_custom_wdf_linux as wdf_bld
 

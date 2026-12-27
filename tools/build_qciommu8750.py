@@ -20,7 +20,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "qcdx8480_analyzer"))
 

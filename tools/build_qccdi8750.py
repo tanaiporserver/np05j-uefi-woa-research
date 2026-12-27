@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pefile
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 DRV_DIR = ROOT / "windows-drivers" / "qccdi8750"
 BUILD_DIR = ROOT / "out" / "custom_wdf_build"
 CERT_DIR = ROOT / "out" / "testsign_certs"

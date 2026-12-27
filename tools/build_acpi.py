@@ -19,13 +19,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 MU_ROOT = ROOT / "Mu-Silicium"
 MDE_INC = MU_ROOT / "Mu_Basecore" / "MdePkg" / "Include"
 MDE_A64_INC = MDE_INC / "AArch64"
 ACPI_ROOT = MU_ROOT / "Silicium-ACPI"
 PAKALA_DIR = ACPI_ROOT / "Silicon" / "Qualcomm" / "Pakala"
 NP05J_DIR = ACPI_ROOT / "Platforms" / "ZTE" / "np05j"
+CLANG = shutil.which("clang-18") or shutil.which("clang") or "clang-18"
 
 ASLC_MAP = [
     ("FACP", "FADT.aslc"),
@@ -139,7 +140,7 @@ def compile_fixed_tables(stage: int = 5, s0ix: bool = False, enable_its: bool = 
             encoding="utf-8",
         )
         emitter_o = tdp / "emit_main.o"
-        run_checked(["clang-18", "-O2", "-c", str(emitter_c), "-o", str(emitter_o)])
+        run_checked([CLANG, "-O2", "-c", str(emitter_c), "-o", str(emitter_o)])
 
         for name, aslc_name in ASLC_MAP:
             aslc_path = PAKALA_DIR / aslc_name
@@ -149,7 +150,7 @@ def compile_fixed_tables(stage: int = 5, s0ix: bool = False, enable_its: bool = 
             aml_out = PAKALA_DIR / f"{name}.aml"
 
             run_checked([
-                "clang-18",
+                CLANG,
                 "-O2",
                 "-x", "c",
                 "-fshort-wchar",
@@ -161,7 +162,7 @@ def compile_fixed_tables(stage: int = 5, s0ix: bool = False, enable_its: bool = 
                 "-c", str(aslc_path),
                 "-o", str(obj),
             ])
-            run_checked(["clang-18", str(obj), str(emitter_o), "-o", str(exe)])
+            run_checked([CLANG, str(obj), str(emitter_o), "-o", str(exe)])
             run_checked([str(exe), str(aml_out)])
 
             raw = aml_out.read_bytes()

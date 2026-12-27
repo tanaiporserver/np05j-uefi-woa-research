@@ -1,0 +1,111 @@
+name: Build & Publish Combined Release Pack
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag name (e.g. v2026.12.27) when publish_release=true"
+        required: false
+        default: ""
+        type: string
+      build_mode:
+        description: "UEFI build target"
+        required: false
+        default: "RELEASE"
+        type: choice
+        options:
+          - RELEASE
+          - DEBUG
+          - BOTH
+      acpi_stage:
+        description: "Active DSDT/IORT stage (1-6)"
+        required: false
+        default: "5"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+      publish_release:
+        description: "Create/update GitHub Release with packed assets"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-drivers:
+    uses: ./.github/workflows/build-pack-drivers.yml
+    secrets: inherit
+
+  build-uefi:
+    uses: ./.github/workflows/build-pack-uefi.yml
+    with:
+      build_mode: ${{ inputs.build_mode || 'RELEASE' }}
+      acpi_stage: ${{ inputs.acpi_stage || '5' }}
+      acpi_s0ix: true
+    secrets: inherit
+
+  pack-release:
+    name: Combine Artifacts & Publish Release
+    runs-on: ubuntu-24.04
+    needs: [build-drivers, build-uefi]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download driver & UEFI artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+
+      - name: Flatten release assets & generate combined SHA256SUMS.txt
+        run: |
+          mkdir -p dist
+          find release_assets -type f \( -name "*.zip" -o -name "*.json" \) -exec cp -v {} dist/ \;
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          echo "=== dist/ ==="
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload combined release pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: np05j-combined-release-pack
+          path: dist/
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag_name }}
+          REF_PATH: ${{ github.ref }}
+        run: |
+          if [[ "$REF_PATH" == refs/tags/v* ]]; then
+            TAG="$EVENT_TAG"
+          else
+            TAG="$INPUT_TAG"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "[ERROR] tag_name is required when publish_release=true via workflow_dispatch."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "NP05J SM8750P WoA Build Pack ${TAG}" \
+              --generate-notes
+          fi

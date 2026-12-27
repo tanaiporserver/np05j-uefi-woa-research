@@ -1155,7 +1155,7 @@ def main() -> int:
         "-o",
         "--output",
         type=Path,
-        default=Path("/home/antigravity/np05j-woa/out/ppmsettings_8750/PPMSettings-8750Profiles.wd.ppkg"),
+        default=Path(__file__).resolve().parent.parent / "out" / "ppmsettings_8750" / "PPMSettings-8750Profiles.wd.ppkg",
         help="Output .ppkg path",
     )
     ap.add_argument("--keep-tree", type=Path, default=None, help="Optional directory to keep expanded XML tree")

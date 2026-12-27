@@ -83,7 +83,7 @@ def main():
     memmap_path = Path(
         sys.argv[1]
         if len(sys.argv) > 1
-        else "/home/antigravity/np05j-woa/Mu-Silicium/Platforms/ZTE/np05jPkg/Library/MemoryMapLib/MemoryMapLib.c"
+        else str(Path(__file__).resolve().parent.parent / "Mu-Silicium/Platforms/ZTE/np05jPkg/Library/MemoryMapLib/MemoryMapLib.c")
     )
     if not memmap_path.exists():
         print(f"[ERROR] File not found: {memmap_path}", file=sys.stderr)

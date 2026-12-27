@@ -23,6 +23,7 @@ and SHA-256 Authenticode Leaf-signs (-st 1704067200) ALL 10 custom NP05J SM8750 
 
 import hashlib
 import json
+import shutil
 import struct
 import subprocess
 import sys
@@ -32,7 +33,7 @@ from pathlib import Path
 
 import pefile
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 WIN_DRV = ROOT / "windows-drivers"
 WDK_ROOT = ROOT / "extracted" / "wdk_nuget"
 CERT_DIR = ROOT / "out" / "testsign_certs"
@@ -44,8 +45,19 @@ KMDF_VER = "1.33"
 UMDF_VER = "2.25"
 IDDCX_VER = "1.10"
 
-CLANG_CL = "/usr/lib/llvm-18/bin/clang-cl"
-LLD_LINK = "/usr/lib/llvm-18/bin/lld-link"
+
+def _tool(name: str) -> str:
+    pinned = Path(f"/usr/lib/llvm-18/bin/{name}")
+    if pinned.exists():
+        return str(pinned)
+    return shutil.which(f"{name}-18") or shutil.which(name) or str(pinned)
+
+
+CLANG_CL = _tool("clang-cl")
+LLD_LINK = _tool("lld-link")
+CLANG = _tool("clang")
+LLVM_DLLTOOL = _tool("llvm-dlltool")
+LLVM_RC = _tool("llvm-rc")
 
 DRIVERS = [
     {"name": "Np05jStubPep", "extra_libs": []},
@@ -243,7 +255,7 @@ def ensure_arm64_chkstk_obj() -> Path:
     obj = BUILD_DIR / "arm64_chkstk.obj"
     src = WIN_DRV / "Common" / "arm64_chkstk.S"
     run_checked([
-        "/usr/lib/llvm-18/bin/clang",
+        CLANG,
         "--target=aarch64-pc-windows-msvc",
         "-c",
         str(src),
@@ -502,14 +514,14 @@ def build_smmu500_export(sign_crt: Path, sign_key: Path, crt_path: Path) -> dict
     final_sys = out_dir / "np05j_smmu500.sys"
 
     run_checked([
-        "/usr/lib/llvm-18/bin/llvm-dlltool",
+        LLVM_DLLTOOL,
         "-m", "arm64",
         "-d", str(def_ntos),
         "-l", str(ntos_lib),
     ])
 
     run_checked([
-        "/usr/lib/llvm-18/bin/clang",
+        CLANG,
         "--target=aarch64-windows-msvc",
         "-ffreestanding",
         "-fno-builtin",
@@ -667,7 +679,7 @@ def build_kmdf(drivers, source_root, obj_dir, kit):
         res_file = obj_dir / f"{name}.res"
         if rc_file.exists():
             run_checked([
-                "/usr/lib/llvm-18/bin/llvm-rc",
+                LLVM_RC,
                 "/I", str(sdk_c / "Include" / KIT_VER / "um"),
                 "/I", str(sdk_c / "Include" / KIT_VER / "shared"),
                 "/FO", str(res_file),

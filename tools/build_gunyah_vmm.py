@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pefile
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "qcdx8480_analyzer"))
 
@@ -29,7 +29,7 @@ def build_sys(kit, crt_path, sign_key, sign_crt) -> dict:
     # 1. Assemble Np05jGunyahHcall.S (KPCR x18-safe ARM64 COFF with .pdata SEH)
     asm_obj = OBJ_DIR / "Np05jGunyahHcall.obj"
     bld.run_checked([
-        "/usr/lib/llvm-18/bin/clang",
+        bld.CLANG,
         "--target=aarch64-pc-windows-msvc",
         "-c",
         str(DRV_DIR / "Np05jGunyahHcall.S"),

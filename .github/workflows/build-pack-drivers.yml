@@ -1,0 +1,163 @@
+name: Build & Pack Windows ARM64 Drivers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows-drivers/**"
+      - "tools/build_custom_wdf_linux.py"
+      - "tools/build_qcsmmu8750.py"
+      - "tools/build_qciommu8750.py"
+      - "tools/build_qccdi8750.py"
+      - "tools/build_audio_dsp_apo.py"
+      - "tools/build_gunyah_vmm.py"
+      - "tools/build_ppmsettings_8750_ppkg.py"
+      - "tools/build_adc1_8750_bin.py"
+      - "tools/build_smmc_8750_bin.py"
+      - "tools/ci_ensure_testsign_certs.py"
+      - "tools/ci_pack_drivers.py"
+      - "tools/qcdx8480_analyzer/build_cat_v2.py"
+      - ".github/workflows/build-pack-drivers.yml"
+  pull_request:
+    paths:
+      - "windows-drivers/**"
+      - "tools/build_custom_wdf_linux.py"
+      - "tools/build_qcsmmu8750.py"
+      - "tools/build_qciommu8750.py"
+      - "tools/build_qccdi8750.py"
+      - "tools/build_audio_dsp_apo.py"
+      - "tools/build_gunyah_vmm.py"
+      - "tools/build_ppmsettings_8750_ppkg.py"
+      - "tools/build_adc1_8750_bin.py"
+      - "tools/build_smmc_8750_bin.py"
+      - "tools/ci_ensure_testsign_certs.py"
+      - "tools/ci_pack_drivers.py"
+      - "tools/qcdx8480_analyzer/build_cat_v2.py"
+      - ".github/workflows/build-pack-drivers.yml"
+  workflow_dispatch:
+    inputs:
+      drivers_only:
+        description: "Optional comma-separated driver names for build_custom_wdf_linux.py --only (empty = build ALL)"
+        required: false
+        default: ""
+        type: string
+  workflow_call:
+    inputs:
+      drivers_only:
+        description: "Optional comma-separated driver names for build_custom_wdf_linux.py --only"
+        required: false
+        default: ""
+        type: string
+    secrets:
+      NP05J_TESTSIGN_CA_CRT_B64:
+        required: false
+      NP05J_TESTSIGN_LEAF_CRT_B64:
+        required: false
+      NP05J_TESTSIGN_LEAF_KEY_B64:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-drivers:
+    name: Cross-compile, Sign & Pack ARM64 Drivers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux ARM64 cross-build toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 lld-18 llvm-18 \
+            osslsigncode wimtools openssl \
+            build-essential gcc zip python3-pip
+          python3 -m pip install --break-system-packages --upgrade pefile
+
+      - name: Cache Microsoft WDK/SDK NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: extracted/wdk_nuget
+          key: wdk-nuget-10.0.28000.3231
+
+      - name: Prepare test-signing certificates (repo secrets or ephemeral backdated CI PKI)
+        env:
+          NP05J_TESTSIGN_CA_CRT_B64: ${{ secrets.NP05J_TESTSIGN_CA_CRT_B64 }}
+          NP05J_TESTSIGN_LEAF_CRT_B64: ${{ secrets.NP05J_TESTSIGN_LEAF_CRT_B64 }}
+          NP05J_TESTSIGN_LEAF_KEY_B64: ${{ secrets.NP05J_TESTSIGN_LEAF_KEY_B64 }}
+        run: python3 tools/ci_ensure_testsign_certs.py
+
+      - name: Build & sign core custom WDF/UMDF/WDM drivers
+        env:
+          DRIVERS_ONLY: ${{ inputs.drivers_only }}
+        run: |
+          if [ -n "$DRIVERS_ONLY" ]; then
+            echo "Building selected drivers: $DRIVERS_ONLY"
+            python3 tools/build_custom_wdf_linux.py --only "$DRIVERS_ONLY"
+          else
+            echo "Building ALL core custom WDF/UMDF/WDM drivers + Control Center EXEs"
+            python3 tools/build_custom_wdf_linux.py
+          fi
+
+      - name: Build standalone native SM8750 drivers, APO & Gunyah VMM
+        if: ${{ inputs.drivers_only == '' }}
+        run: |
+          python3 tools/build_qcsmmu8750.py
+          python3 tools/build_qciommu8750.py
+          python3 tools/build_qccdi8750.py
+          python3 tools/build_audio_dsp_apo.py
+          python3 tools/build_gunyah_vmm.py
+
+      - name: Generate auxiliary payloads, CatalogVersion 2.0 .cat & pack zip
+        run: python3 tools/ci_pack_drivers.py --out-dir out/ci-artifacts
+
+      - name: Upload driver pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: np05j-custom-drivers-arm64
+          path: out/ci-artifacts/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Write build summary
+        if: always()
+        run: |
+          {
+            echo "## NP05J Windows ARM64 Driver Build Pack"
+            echo ""
+            if [ -f out/ci-artifacts/drivers_manifest.json ]; then
+              python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          art = Path("out/ci-artifacts")
+          man = json.loads((art / "drivers_manifest.json").read_text(encoding="utf-8"))
+          print(f"- **Drivers staged:** {man['drivers_count']}")
+          print(f"- **Extras staged:** {len(man.get('extras', {}))}")
+          print(f"- **Warnings:** {len(man.get('warnings', []))}")
+          print("")
+          print("### Artifact Archives")
+          print("| File | Size (bytes) | SHA-256 |")
+          print("| --- | ---: | --- |")
+          for f in sorted(art.glob("*.zip")):
+              h = hashlib.sha256(f.read_bytes()).hexdigest()
+              print(f"| `{f.name}` | {f.stat().st_size:,} | `{h}` |")
+          print("")
+          print("### Drivers")
+          print("| Driver | INF | Catalog Verified | Files |")
+          print("| --- | --- | :---: | ---: |")
+          for d in man["drivers"]:
+              print(f"| `{d['name']}` | `{d['inf']}` | {'PASS' if d['catalog_verified'] else 'SKIP'} | {len(d['files'])} |")
+          if man.get("warnings"):
+              print("")
+              print("### Warnings")
+              for w in man["warnings"]:
+                  print(f"- {w}")
+          PY
+            else
+              echo "No `drivers_manifest.json` produced (build failed before packaging)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

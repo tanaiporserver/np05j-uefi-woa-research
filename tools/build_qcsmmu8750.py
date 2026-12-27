@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pefile
 
-ROOT = Path("/home/antigravity/np05j-woa")
+ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "qcdx8480_analyzer"))
 from build_cat_v2 import (  # noqa: E402
     build_signed_cat_v2,
@@ -42,9 +42,16 @@ DELIV_DIR   = ROOT / "out" / "qcsmmu8750_v1000"
 KIT_VER     = "10.0.28000.0"
 KMDF_VER    = "1.33"
 
-CLANG_CL    = "/usr/lib/llvm-18/bin/clang-cl"
-LLD_LINK    = "/usr/lib/llvm-18/bin/lld-link"
-LLVM_RC     = "/usr/lib/llvm-18/bin/llvm-rc"
+def _tool(name: str) -> str:
+    pinned = Path(f"/usr/lib/llvm-18/bin/{name}")
+    if pinned.exists():
+        return str(pinned)
+    return shutil.which(f"{name}-18") or shutil.which(name) or str(pinned)
+
+
+CLANG_CL    = _tool("clang-cl")
+LLD_LINK    = _tool("lld-link")
+LLVM_RC     = _tool("llvm-rc")
 
 CORE_SRCS = [
     "core/qcsmmu8750_pofx.c",

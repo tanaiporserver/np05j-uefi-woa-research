@@ -1,0 +1,184 @@
+name: Build & Pack NP05J UEFI & ACPI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "uefi/**"
+      - "tools/build_acpi.py"
+      - "tools/verify_memory_map.py"
+      - "tools/ci_prepare_uefi.py"
+      - ".github/workflows/build-pack-uefi.yml"
+  pull_request:
+    paths:
+      - "uefi/**"
+      - "tools/build_acpi.py"
+      - "tools/verify_memory_map.py"
+      - "tools/ci_prepare_uefi.py"
+      - ".github/workflows/build-pack-uefi.yml"
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "UEFI build target"
+        required: false
+        default: "RELEASE"
+        type: choice
+        options:
+          - RELEASE
+          - DEBUG
+          - BOTH
+      acpi_stage:
+        description: "Active DSDT/IORT stage (1-6)"
+        required: false
+        default: "5"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+      acpi_s0ix:
+        description: "Enable FACP Low Power S0 Idle (S0ix bit 21)"
+        required: false
+        default: true
+        type: boolean
+      binaries_url:
+        description: "Optional URL to archive containing Binaries/np05j/ for full bootable .img build"
+        required: false
+        default: ""
+        type: string
+  workflow_call:
+    inputs:
+      build_mode:
+        required: false
+        default: "RELEASE"
+        type: string
+      acpi_stage:
+        required: false
+        default: "5"
+        type: string
+      acpi_s0ix:
+        required: false
+        default: true
+        type: boolean
+      binaries_url:
+        required: false
+        default: ""
+        type: string
+    secrets:
+      NP05J_BINARIES_URL:
+        required: false
+      NP05J_BINARIES_AUTH_HEADER:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-uefi:
+    name: Build & Pack UEFI, ACPI, DTB & BootShim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install EDK2 / Mu-Silicium & ACPI toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang clang-18 lld lld-18 llvm llvm-18 \
+            acpica-tools device-tree-compiler \
+            gcc-aarch64-linux-gnu build-essential nasm uuid-dev mono-devel \
+            python3-pip python3-venv curl zip zstd ca-certificates
+
+      - name: Download optional proprietary Binaries/np05j archive
+        env:
+          INPUT_BIN_URL: ${{ inputs.binaries_url }}
+          SECRET_BIN_URL: ${{ secrets.NP05J_BINARIES_URL }}
+          SECRET_AUTH_HDR: ${{ secrets.NP05J_BINARIES_AUTH_HEADER }}
+        run: |
+          BIN_URL="${INPUT_BIN_URL:-$SECRET_BIN_URL}"
+          if [ -z "$BIN_URL" ]; then
+            echo "No binaries archive configured -> running open-source UEFI DXE + ACPI + DTB + BootShim build."
+            exit 0
+          fi
+          case "$BIN_URL" in
+            *.tar.zst*|*.tzst*) EXT=".tar.zst" ;;
+            *.tar.gz*|*.tgz*)   EXT=".tar.gz" ;;
+            *.tar.xz*|*.txz*)   EXT=".tar.xz" ;;
+            *.zip*)             EXT=".zip" ;;
+            *)                  EXT=".tar.gz" ;;
+          esac
+          OUT_ARC="/tmp/np05j_binaries_archive${EXT}"
+          if [ -n "$SECRET_AUTH_HDR" ]; then
+            curl -fSL -H "$SECRET_AUTH_HDR" -o "$OUT_ARC" "$BIN_URL"
+          else
+            curl -fSL -o "$OUT_ARC" "$BIN_URL"
+          fi
+          echo "BINARIES_ARCHIVE=$OUT_ARC" >> "$GITHUB_ENV"
+          echo "Downloaded binaries archive to $OUT_ARC ($(stat -c%s "$OUT_ARC") bytes)"
+
+      - name: Prepare Mu-Silicium, verify ACPI/MemoryMap, compile & pack UEFI
+        env:
+          CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
+          BUILD_MODE: ${{ inputs.build_mode || 'RELEASE' }}
+          ACPI_STAGE: ${{ inputs.acpi_stage || '5' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_S0IX: ${{ inputs.acpi_s0ix }}
+        run: |
+          S0IX_FLAG="--s0ix"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "workflow_call" ]; then
+            if [ "$INPUT_S0IX" = "false" ]; then
+              S0IX_FLAG="--no-s0ix"
+            fi
+          fi
+          CMD=(python3 tools/ci_prepare_uefi.py --stage "$ACPI_STAGE" --build-mode "$BUILD_MODE" "$S0IX_FLAG" --out-dir out/ci-artifacts)
+          if [ -n "${BINARIES_ARCHIVE:-}" ] && [ -f "${BINARIES_ARCHIVE:-}" ]; then
+            CMD+=(--binaries-archive "$BINARIES_ARCHIVE")
+          fi
+          "${CMD[@]}"
+
+      - name: Upload UEFI & ACPI pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: np05j-uefi-pack
+          path: out/ci-artifacts/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Write build summary
+        if: always()
+        run: |
+          {
+            echo "## NP05J UEFI & ACPI Build Pack"
+            echo ""
+            if [ -f out/ci-artifacts/uefi_build_manifest.json ]; then
+              python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          art = Path("out/ci-artifacts")
+          man = json.loads((art / "uefi_build_manifest.json").read_text(encoding="utf-8"))
+          print(f"- **Build kind:** `{man['kind']}`")
+          print(f"- **ACPI stage:** `{man['stage']}` (s0ix=`{man['s0ix']}`)")
+          print(f"- **Build mode:** `{man['build_mode']}`")
+          print("")
+          print("### Artifact Archives")
+          print("| File | Size (bytes) | SHA-256 |")
+          print("| --- | ---: | --- |")
+          for f in sorted(art.glob("*.zip")):
+              h = hashlib.sha256(f.read_bytes()).hexdigest()
+              print(f"| `{f.name}` | {f.stat().st_size:,} | `{h}` |")
+          if man.get("modes"):
+              print("")
+              print("### Build Modes")
+              for mode, info in man["modes"].items():
+                  print(f"- **{mode}:** `{info}`")
+          PY
+            else
+              echo "No `uefi_build_manifest.json` produced (build failed before packaging)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
